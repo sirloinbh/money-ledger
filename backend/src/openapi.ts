@@ -30,6 +30,7 @@ import * as income from './portfolio/income.js';
 import * as netWorth from './portfolio/net-worth.js';
 import * as trades from './portfolio/trades.js';
 import * as prices from './prices/router.js';
+import { searchQuery } from './search.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 const accounts = '/api/mock/accounts';
@@ -239,6 +240,12 @@ const table: Record<string, Operation> = {
   'DELETE /api/portfolio/income/:id': {
     summary: 'Delete a dividend or interest record',
     status: [204, 400, 404],
+  },
+  'GET /api/search': {
+    summary:
+      'Search ledger entries, assets and savings goals for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+    query: searchQuery,
+    status: [200, 400],
   },
   'GET /api/goals': {
     summary: 'List the savings goals with their progress',
