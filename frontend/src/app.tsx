@@ -29,6 +29,7 @@ import { Page } from './page';
 import { PortfolioPage } from './portfolio';
 import { ReportPage, ReportsPage } from './reports';
 import { makeReportsOnce } from './reports-api';
+import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 
 // Every page URL lives here (central docs/directory-rules.md).
@@ -94,7 +95,12 @@ function Workspace() {
   }, []);
   return (
     <>
-      <AppShell appName="Ledger, Assets, Mock Trading" nav={nav} actions={<AccountActions />}>
+      <AppShell
+        appName="Ledger, Assets, Mock Trading"
+        nav={nav}
+        actions={<AccountActions />}
+        searchContent={searchContent}
+      >
         <Routes>
           <Route path={pages.dayLog} element={<DayLogPage health={health} />} />
           {/* #398 The Week and 12 weeks pages are views of the Dashboard. */}

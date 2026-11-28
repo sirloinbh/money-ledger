@@ -43,6 +43,7 @@ const mounts: Record<string, string[]> = {
     assets,
     '/api/portfolio/net-worth',
     '/api/portfolio/income',
+    '/api/search',
     '/api/kakao',
     `${accounts}/:accountId/orders`,
     `${accounts}/:accountId/holdings`,
