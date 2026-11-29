@@ -16,6 +16,7 @@ import { Page } from './page';
 import { Payslips } from './payslips';
 import { RecurringSuggestions } from './recurring-suggestions';
 import { SavingsManager } from './savings';
+import { GovernmentSupport } from './support';
 import { YearEndSettlement } from './year-end';
 
 /**
@@ -67,6 +68,7 @@ export function LedgerPage({ health }: { health: Health }) {
             <Payslips />
             <CardDeductionEstimate />
             <YearEndSettlement />
+            <GovernmentSupport />
           </>
         ) : (
           <>

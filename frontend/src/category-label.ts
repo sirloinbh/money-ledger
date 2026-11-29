@@ -16,6 +16,7 @@ const defaultLabels: Record<string, string> = {
   대출이자: 'Loan interest',
   급여: 'Salary',
   부수입: 'Side income',
+  정부지원금: 'Government support',
   '세금 환급': 'Tax refund',
   '납부 세금': 'Tax paid',
 };
