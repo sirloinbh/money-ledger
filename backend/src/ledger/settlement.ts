@@ -108,7 +108,7 @@ function present(row: Row) {
 }
 
 /** The settlement of a year with the numbers it is compared to; `settlement` is null until it is saved. */
-export async function settlementOf(db: Pick<Pool, 'query'>, taxYear: number) {
+async function settlementOf(db: Pick<Pool, 'query'>, taxYear: number) {
   const [saved, payslips, card] = await Promise.all([
     db.query<Row>(`${select} WHERE tax_year = $1`, [taxYear]),
     payslipsOfYear(db, taxYear),
