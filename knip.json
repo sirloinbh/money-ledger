@@ -68,7 +68,7 @@
     "frontend/src/sign-in.tsx"
   ],
   "ignoreBinaries": ["tsc", "tsx"],
-  "ignoreDependencies": ["@lhci/cli", "zod"],
+  "ignoreDependencies": ["@lhci/cli", "@sirloinbh/goal-levels", "zod"],
   "ignoreIssues": { "e2e/**": ["unlisted"] },
   "workspaces": {
     "backend": { "entry": ["test/**/*.test.ts"] }

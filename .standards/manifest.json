@@ -1,5 +1,5 @@
 {
-  "centralSha": "c051b274e7ba5edea01320bff2ac74bd59a9db79",
+  "centralSha": "582190d38837717257f8f86b93db171a16a4c874",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -260,6 +260,7 @@
         "engines.node": "24.21.0",
         "engines.npm": "11.19.0",
         "dependencies.@sirloinbh/auth-client": "1.1.0",
+        "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.0.0",
         "dependencies.express": "5.3.0",
         "dependencies.express-rate-limit": "8.7.2",
@@ -501,6 +502,7 @@
         "engines.npm": "11.19.0",
         "dependencies.@sirloinbh/auth-client": "1.1.0",
         "dependencies.@sirloinbh/design-tokens": "1.1.1",
+        "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.0.0",
         "dependencies.class-variance-authority": "0.7.1",
         "dependencies.clsx": "2.1.1",
@@ -1447,7 +1449,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "1dd6e14713eba4f9e359c0c83f68140167c4dadf70f96ef3f6864681a5d1f32b",
+      "sha256": "eef6ada1ed019d6c9655075bff3b24e1309a06e99735b2244d343fe2b65e1a42",
       "source": "templates/app/knip.json"
     },
     "lighthouserc.json": {
@@ -1590,7 +1592,8 @@
     "@sirloinbh/prettier-config": "1.0.0",
     "@sirloinbh/tsconfig": "1.0.0",
     "@sirloinbh/design-tokens": "1.1.1",
-    "@sirloinbh/auth-client": "1.1.0"
+    "@sirloinbh/auth-client": "1.1.0",
+    "@sirloinbh/goal-levels": "1.0.0"
   },
   "registry": {
     "ports": {

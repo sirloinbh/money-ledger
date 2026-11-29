@@ -20,7 +20,8 @@
     "pg": "8.23.1",
     "pg-boss": "12.38.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@sirloinbh/goal-levels": "1.0.0"
   },
   "devDependencies": {
     "@sirloinbh/tsconfig": "1.0.0",
