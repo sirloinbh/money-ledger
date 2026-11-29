@@ -16,6 +16,7 @@ test('the seeded Korean default categories show their English label', () => {
       '급여',
       '부수입',
       '대출이자',
+      '정부지원금',
     ].map(categoryLabel),
   ).toEqual([
     'Food',
@@ -29,6 +30,7 @@ test('the seeded Korean default categories show their English label', () => {
     'Salary',
     'Side income',
     'Loan interest',
+    'Government support',
   ]);
 });
 

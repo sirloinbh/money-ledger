@@ -22,6 +22,7 @@ import * as rules from './ledger/rules.js';
 import * as savings from './ledger/savings.js';
 import * as settlement from './ledger/settlement.js';
 import * as summary from './ledger/summary.js';
+import * as support from './ledger/support.js';
 import * as trend from './ledger/trend.js';
 import * as accountsModule from './mock/accounts.js';
 import * as longHold from './mock/long-hold.js';
@@ -224,6 +225,11 @@ const table: Record<string, Operation> = {
   'DELETE /api/ledger/settlements/:year': {
     summary: 'Delete the settlement record of a year and the entry it posted',
     status: [204, 400, 404],
+  },
+  'GET /api/ledger/support/summary': {
+    summary: 'Read the government support total of a year and of each month',
+    query: support.summaryQuery,
+    status: [200, 400],
   },
   'GET /api/ledger/recurring': {
     summary:
