@@ -22,3 +22,11 @@ test('the first screen loads, the API is healthy, and nothing breaks in the brow
   const critical = violations.filter((violation) => violation.impact === 'critical');
   expect(critical.map((violation) => violation.id)).toEqual([]);
 });
+
+// #387 A Ledger tab opens from its address and shows only its own sections.
+test('the Ledger page opens the tab named in the address', async ({ page }) => {
+  await page.goto('/ledger?tab=fixed-costs');
+  await expect(page.getByRole('radio', { name: 'Fixed costs' })).toBeChecked();
+  await expect(page.getByRole('heading', { level: 2, name: 'Fixed costs' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Monthly summary' })).toHaveCount(0);
+});

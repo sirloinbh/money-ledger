@@ -1,7 +1,7 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/ui/
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
+import { NextIcon, PreviousIcon } from '../../lib/icons';
 import { cn } from '../../lib/utils';
 import { Button } from './button';
 import { DateField } from './date-field';
@@ -40,7 +40,7 @@ export function DateStepper({
           className="text-muted-foreground"
           onClick={() => onMove(-1)}
         >
-          <ChevronLeft />
+          <PreviousIcon />
         </Button>
       )}
       <DateField
@@ -67,7 +67,7 @@ export function DateStepper({
           className="text-muted-foreground"
           onClick={() => onMove(1)}
         >
-          <ChevronRight />
+          <NextIcon />
         </Button>
       )}
     </div>
@@ -87,10 +87,10 @@ export function RangeSummary({
   className?: string;
 }) {
   return (
-    <p data-slot="range-summary" className={cn('mt-4 mb-5 text-xs text-foreground', className)}>
+    <p data-slot="range-summary" className={cn('mt-4 mb-4 text-meta text-foreground', className)}>
       {from} — {to}
       {children && ' '}
-      {children && <span className="ml-2.5 text-muted-foreground">{children}</span>}
+      {children && <span className="ml-2 text-muted-foreground">{children}</span>}
     </p>
   );
 }

@@ -12,7 +12,7 @@ import { HttpError, parseId } from '../standard/http.js';
 // the pay month, and editing it updates that same entry. The year-to-date totals feed the card deduction estimate.
 
 /** The standard deduction names. Any other deduction is `other` with a name. */
-export const deductionCodes = [
+const deductionCodes = [
   'income_tax',
   'local_income_tax',
   'national_pension',
