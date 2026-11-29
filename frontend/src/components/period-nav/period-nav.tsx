@@ -60,9 +60,9 @@ function PeriodNav({
           Today
         </Button>
       </div>
-      <p data-slot="period-range" className="mt-4 mb-5 text-xs text-foreground">
+      <p data-slot="period-range" className="mt-4 mb-4 text-meta text-foreground">
         {rangeLabel(from, to)}
-        {children && <span className="ml-2.5 text-muted-foreground">{children}</span>}
+        {children && <span className="ml-2 text-muted-foreground">{children}</span>}
       </p>
     </div>
   );

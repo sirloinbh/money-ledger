@@ -1,15 +1,15 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/search/
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { HomeIcon, NotebookPenIcon } from 'lucide-react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { DayLogIcon, HomeIcon } from '../../lib/icons';
 import { AppShell, type NavItem } from '../layout/app-shell';
 import type { SearchResult } from './search-match';
 
 const nav: NavItem[] = [
   { to: '/', label: 'Overview', icon: HomeIcon },
-  { to: '/journal', label: 'Journal', icon: NotebookPenIcon },
+  { to: '/journal', label: 'Journal', icon: DayLogIcon },
 ];
 
 function Where() {
@@ -30,6 +30,21 @@ const searchBox = () => screen.getByRole('combobox', { name: 'Search this app' }
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+test('the top bar search does not take the name of an app search button or field (#91)', () => {
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <AppShell appName="Sample App" nav={nav}>
+        <label htmlFor="app-search">Search</label>
+        <input id="app-search" type="search" />
+        <button type="button">Search</button>
+      </AppShell>
+    </MemoryRouter>,
+  );
+  expect(screen.getByLabelText('Search')).toHaveAttribute('id', 'app-search');
+  expect(screen.getAllByRole('button', { name: 'Search' })).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Search this app' })).toBeInTheDocument();
 });
 
 test('the top bar button opens the search and Escape closes it and returns focus', async () => {

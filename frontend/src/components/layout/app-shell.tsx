@@ -1,9 +1,11 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
-import { type LucideIcon, MenuIcon, SearchIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type * as React from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router';
 
+import { CurrentAppIcon } from '../../lib/apps';
+import { ICON_SIZE, MenuIcon, SearchIcon } from '../../lib/icons';
 import { DARK_ONLY } from '../../lib/theme-config';
 import { cn } from '../../lib/utils';
 import { type SearchContent,SearchDialog } from '../search/search-dialog';
@@ -18,7 +20,7 @@ import { ThemeToggle } from './theme-toggle';
 // The common app frame (docs/layout.md): top bar, main menu (LNB), content and footer.
 // From md (768px) the menu is a fixed sidebar; below it opens as a sheet from the left.
 // The header adds the top safe-area inset to its 3.5rem, so the sidebar's top and height add it too (#686).
-// Only the app name differs between apps; menu items come from the app's own page list.
+// Only the app name and icon differ between apps; menu items come from the app's own page list.
 
 export type NavItem = { to: string; label: string; icon?: LucideIcon; end?: boolean };
 
@@ -33,12 +35,12 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => v
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex min-h-9 items-center gap-3 rounded-md px-3 text-body-sm outline-none pointer-coarse:min-h-11 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50',
+                'flex min-h-10 items-center gap-3 rounded-md px-3 text-body-sm outline-none pointer-coarse:min-h-12 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50',
                 isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
               )
             }
           >
-            {Icon ? <Icon className="size-4 shrink-0" aria-hidden /> : null}
+            {Icon ? <Icon className={cn(ICON_SIZE.menu, 'shrink-0')} aria-hidden /> : null}
             {label}
           </NavLink>
         </li>
@@ -86,7 +88,7 @@ function AppShell({
         Skip to main content
       </a>
       <header className="sticky top-0 z-[var(--z-sticky)] border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="flex h-14 items-center gap-2 pr-[max(env(safe-area-inset-right),0.5rem)] pl-[max(env(safe-area-inset-left),0.5rem)] md:px-4">
+        <div className="flex h-14 items-center gap-2 pr-[max(env(safe-area-inset-right),var(--page-x))] pl-[max(env(safe-area-inset-left),var(--page-x))]">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
@@ -105,9 +107,11 @@ function AppShell({
           </Sheet>
           <Link
             to="/"
-            className="flex min-h-11 items-center truncate rounded-md px-2 font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            aria-label={appName}
+            title={appName}
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center pointer-coarse:min-h-12 pointer-coarse:min-w-12 rounded-md px-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            {appName}
+            <CurrentAppIcon className={ICON_SIZE.feature} aria-hidden />
           </Link>
           <div className="ml-auto flex items-center gap-1">
             <Button variant="ghost" size="icon" ref={searchButton}
@@ -142,7 +146,7 @@ function AppShell({
           >
             {children}
           </main>
-          <footer className="border-t px-[var(--page-x)] pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-caption text-muted-foreground">
+          <footer className="border-t px-[max(var(--page-x),env(safe-area-inset-left))] pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-caption text-muted-foreground">
             {footer ?? appName}
           </footer>
         </div>
