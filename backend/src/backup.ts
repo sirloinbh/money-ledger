@@ -22,6 +22,10 @@ export const backupFormat = 1;
 const enteredTables = [
   'app_settings',
   'budget_alerts_sent',
+  // #425: the Level menu tables (central module); the owner enters the goal, so they are entered data.
+  'goal_links',
+  'goal_metrics',
+  'goal_settings',
   'ledger_budgets',
   'ledger_category_rules',
   'ledger_entries',
@@ -38,6 +42,8 @@ const enteredTables = [
   'ledger_recurring_dismissals',
   'ledger_tax_salaries',
   'ledger_tax_settlements',
+  'level_plans',
+  'level_results',
   'mock_accounts',
   'mock_cash_flows',
   'mock_holdings',
@@ -48,8 +54,10 @@ const enteredTables = [
   'portfolio_assets',
   'portfolio_income',
   'portfolio_prepaid_usages',
+  'plan_revisions',
   'portfolio_trades',
   'savings_goals',
+  'sub_goals',
 ] as const;
 
 /**

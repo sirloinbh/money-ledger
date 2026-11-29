@@ -4,6 +4,7 @@ import {
   ChartPie,
   FileText,
   LayoutDashboard,
+  Milestone,
   PiggyBank,
   Settings2,
   TrendingUp,
@@ -22,6 +23,7 @@ import { GoalsPage } from './goals';
 import type { Health } from './health';
 import { KakaoSettings } from './kakao-settings';
 import { LedgerPage } from './ledger';
+import { LevelPage } from './level/level-page';
 import { createQueryClient } from './lib/query';
 import { MockTradingPage } from './mock-trading';
 import { saveTodayOnce } from './net-worth';
@@ -41,6 +43,8 @@ const pages = {
   goals: '/goals',
   mockTrading: '/mock-trading',
   reports: '/reports',
+  // #425: the long-term goal as levels Lv0 to Lv11 (central module, project-standards#1268).
+  level: '/level',
   settings: '/settings',
 } as const;
 
@@ -53,6 +57,7 @@ const nav: NavItem[] = [
   { to: pages.mockTrading, label: 'Mock trading', icon: TrendingUp },
   { to: pages.reports, label: 'Reports', icon: FileText },
   { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
+  { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: Settings2 },
 ];
 
@@ -113,6 +118,8 @@ function Workspace() {
           <Route path={pages.mockTrading} element={<MockTradingPage health={health} />} />
           <Route path={pages.reports} element={<ReportsPage health={health} />} />
           <Route path={`${pages.reports}/:id`} element={<ReportPage health={health} />} />
+          {/* #425 LevelPage renders its own header, so it is not wrapped in Page. */}
+          <Route path={pages.level} element={<LevelPage goal="Assets and income" />} />
           <Route
             path={pages.settings}
             element={

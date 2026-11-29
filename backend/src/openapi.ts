@@ -35,6 +35,7 @@ import * as netWorth from './portfolio/net-worth.js';
 import * as trades from './portfolio/trades.js';
 import * as prices from './prices/router.js';
 import { searchQuery } from './search.js';
+import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 const accounts = '/api/mock/accounts';
@@ -553,6 +554,8 @@ const table: Record<string, Operation> = {
     summary: 'Open a security: fetch its latest prices and keep tracking it',
     status: [200, 400, 404],
   },
+  // #425: the Level menu routes come with the central module (project-standards#1268).
+  ...levelOperations,
 };
 
 // The shared sign-in in front of every guarded route answers 503 when the sign-in service is down; the standard
