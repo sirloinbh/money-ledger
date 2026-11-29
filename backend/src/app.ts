@@ -24,6 +24,7 @@ import { deleteEntryPhotos, photosRouter } from './ledger/photos.js';
 import { recurringRouter } from './ledger/recurring.js';
 import { reportsRouter } from './ledger/reports.js';
 import { rulesRouter } from './ledger/rules.js';
+import { settlementRouter } from './ledger/settlement.js';
 import { summaryRouter } from './ledger/summary.js';
 import { trendRouter } from './ledger/trend.js';
 import { mockAccountsRouter } from './mock/accounts.js';
@@ -137,6 +138,7 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   app.use('/api/ledger/recurring', recurringRouter(pool, today));
   app.use('/api/ledger/tax', cardDeductionRouter(pool, { today }));
   app.use('/api/ledger/payslips', payslipsRouter(pool, { today }));
+  app.use('/api/ledger/settlements', settlementRouter(pool, { today }));
   app.use('/api/ledger/rules', rulesRouter(pool));
   app.use('/api/ledger/summary', summaryRouter(pool));
   app.use('/api/reports', reportsRouter(pool, { today }));

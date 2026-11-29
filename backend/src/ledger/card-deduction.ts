@@ -110,7 +110,7 @@ export const salaryBody = z.object(
 
 type Methods = Record<'credit_card' | 'debit_card' | 'cash' | 'unknown', number>;
 
-async function cardDeductionFor(db: Pick<Pool, 'query'>, year: number) {
+export async function cardDeductionFor(db: Pick<Pool, 'query'>, year: number) {
   const [spent, salary, payslips] = await Promise.all([
     db.query<{ payment_method: string | null; total: string }>(
       `SELECT payment_method, sum(amount)::text AS total FROM ledger_entries
