@@ -1,5 +1,5 @@
 {
-  "centralSha": "5b626a6fe207986c1097a9fafa6dac20ce4f49cc",
+  "centralSha": "c051b274e7ba5edea01320bff2ac74bd59a9db79",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -660,6 +660,46 @@
       "sha256": "6a326711e8840098f506cc63146f47b384a552382d16b4c5d0cccbf3d56cdc45",
       "source": "design-system/delivery/ui/frontend/src/components/file-field/file-field.tsx"
     },
+    "frontend/src/components/goal-level/goal-level.test.tsx": {
+      "mode": "full",
+      "sha256": "e3d12e96f83d4b9976108982f3c1ed183bd909d0d5b1eff5bd2687c830c8ba3b",
+      "source": "design-system/delivery/ui/frontend/src/components/goal-level/goal-level.test.tsx"
+    },
+    "frontend/src/components/goal-level/level-card.tsx": {
+      "mode": "full",
+      "sha256": "62a5a9ce2be827172233995ac8e5669912406df8d855e5c28931d0d8f9cd6eee",
+      "source": "design-system/delivery/ui/frontend/src/components/goal-level/level-card.tsx"
+    },
+    "frontend/src/components/goal-level/level-format.ts": {
+      "mode": "full",
+      "sha256": "f114108146cc938d97de8a8e56ad153e5c14b3c076bff27b381a5c51f24eaca0",
+      "source": "design-system/delivery/ui/frontend/src/components/goal-level/level-format.ts"
+    },
+    "frontend/src/components/goal-level/level-ladder.tsx": {
+      "mode": "full",
+      "sha256": "39d45d3eda017a4393b37ece5cf668ce3a9200152ea3c4a2c78a3972c738c57e",
+      "source": "design-system/delivery/ui/frontend/src/components/goal-level/level-ladder.tsx"
+    },
+    "frontend/src/components/goal-level/level-result-entry.tsx": {
+      "mode": "full",
+      "sha256": "e43fe77f524f66048ced8f7bc1869525b0b0933aa745afcde90e1078791cbc6a",
+      "source": "design-system/delivery/ui/frontend/src/components/goal-level/level-result-entry.tsx"
+    },
+    "frontend/src/components/goal-level/level-status.tsx": {
+      "mode": "full",
+      "sha256": "3a31a91cc587dedda91b2de04d9651d68fc422a73345ee75876ddddf03b2e63a",
+      "source": "design-system/delivery/ui/frontend/src/components/goal-level/level-status.tsx"
+    },
+    "frontend/src/components/goal-level/revision-history.tsx": {
+      "mode": "full",
+      "sha256": "11a77a72c0f2966b55541bb8abab4f07225cbdd8fe278bb4e2d6815c8cdb4029",
+      "source": "design-system/delivery/ui/frontend/src/components/goal-level/revision-history.tsx"
+    },
+    "frontend/src/components/goal-level/sub-goal-list.tsx": {
+      "mode": "full",
+      "sha256": "3e99d5cd441b069c501daa2402ee80f57e0d6c28ae5986363b44945e8020188a",
+      "source": "design-system/delivery/ui/frontend/src/components/goal-level/sub-goal-list.tsx"
+    },
     "frontend/src/components/layout/ai-shell.test.tsx": {
       "mode": "full",
       "sha256": "748a648cf6dbde446667f0f2cd556e5d7a3f0d37e7987aba5852d9dfe2f23749",
@@ -672,12 +712,12 @@
     },
     "frontend/src/components/layout/app-shell.test.tsx": {
       "mode": "full",
-      "sha256": "a30545c008e5d341ee52410ae3880a94beb93f9a8b729efe0a09157cdf6d4cce",
+      "sha256": "583202381116427e01a0a0cc8e828d534f3278dbb3e0115acb9217a645575141",
       "source": "design-system/delivery/ui/frontend/src/components/layout/app-shell.test.tsx"
     },
     "frontend/src/components/layout/app-shell.tsx": {
       "mode": "full",
-      "sha256": "dce77ab29768ca14b1d7d1b135b14ed6160021db044a3c8eef00d408dfebf5df",
+      "sha256": "4f96414c1a87faeaaff7fe5affa7acd1f9a7f786142afb281b3d95c8d1e71cd3",
       "source": "design-system/delivery/ui/frontend/src/components/layout/app-shell.tsx"
     },
     "frontend/src/components/layout/app-switcher.test.tsx": {
@@ -1407,7 +1447,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "38302fbc1d4ca7f0366e8cdb5def405daa6137efe4f239e0bfb9ca65b80ca92d",
+      "sha256": "1dd6e14713eba4f9e359c0c83f68140167c4dadf70f96ef3f6864681a5d1f32b",
       "source": "templates/app/knip.json"
     },
     "lighthouserc.json": {

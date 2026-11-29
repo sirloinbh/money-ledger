@@ -2,7 +2,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type * as React from 'react';
 import { useCallback, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, useLocation, useMatch, useResolvedPath } from 'react-router';
 
 import { CurrentAppIcon } from '../../lib/apps';
 import { ICON_SIZE, MenuIcon, SearchIcon } from '../../lib/icons';
@@ -22,27 +22,47 @@ import { ThemeToggle } from './theme-toggle';
 // The header adds the top safe-area inset to its 3.5rem, so the sidebar's top and height add it too (#686).
 // Only the app name and icon differ between apps; menu items come from the app's own page list.
 
-export type NavItem = { to: string; label: string; icon?: LucideIcon; end?: boolean };
+export type NavItem = {
+  to: string;
+  label: string;
+  icon?: LucideIcon;
+  end?: boolean;
+  /**
+   * More paths the item stands for. The item is also the current page on each of these paths and everything below
+   * them, so one item can cover an area whose pages keep their own addresses. `/a` matches `/a` and `/a/b`, not `/ab`.
+   */
+  activePaths?: string[];
+};
+
+const isUnder = (pathname: string, path: string) =>
+  pathname === path || pathname.startsWith(`${path.replace(/\/$/, '')}/`);
+
+function NavEntry({ to, label, icon: Icon, end, activePaths, onNavigate }: NavItem & { onNavigate?: () => void }) {
+  const { pathname } = useLocation();
+  const own = useMatch({ path: useResolvedPath(to).pathname, end: end ?? to === '/' });
+  const active = own !== null || (activePaths?.some((path) => isUnder(pathname, path)) ?? false);
+  return (
+    <Link
+      to={to}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex min-h-10 items-center gap-3 rounded-md px-3 text-body-sm outline-none pointer-coarse:min-h-12 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50',
+        active && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
+      )}
+    >
+      {Icon ? <Icon className={cn(ICON_SIZE.menu, 'shrink-0')} aria-hidden /> : null}
+      {label}
+    </Link>
+  );
+}
 
 function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
   return (
     <ul className="flex flex-col gap-1 p-2">
-      {items.map(({ to, label, icon: Icon, end }) => (
-        <li key={to}>
-          <NavLink
-            to={to}
-            end={end ?? to === '/'}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
-                'flex min-h-10 items-center gap-3 rounded-md px-3 text-body-sm outline-none pointer-coarse:min-h-12 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50',
-                isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
-              )
-            }
-          >
-            {Icon ? <Icon className={cn(ICON_SIZE.menu, 'shrink-0')} aria-hidden /> : null}
-            {label}
-          </NavLink>
+      {items.map((item) => (
+        <li key={item.to}>
+          <NavEntry {...item} onNavigate={onNavigate} />
         </li>
       ))}
     </ul>

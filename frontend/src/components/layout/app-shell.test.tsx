@@ -106,3 +106,32 @@ test('the top bar and the footer use the page padding and honour the side safe a
   expect(row).toHaveClass('pr-[max(env(safe-area-inset-right),var(--page-x))]', 'pl-[max(env(safe-area-inset-left),var(--page-x))]');
   expect(screen.getByRole('contentinfo')).toHaveClass('px-[max(var(--page-x),env(safe-area-inset-left))]');
 });
+
+test('an item with activePaths is the current page on those paths and below them, and only there (#104)', () => {
+  const grouped: NavItem[] = [
+    { to: '/', label: 'Overview', icon: HomeIcon },
+    { to: '/profile', label: 'Profile', icon: DayLogIcon, activePaths: ['/educations', '/careers'] },
+  ];
+  const mark = (path: string) => {
+    const view = render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppShell appName="Sample App" nav={grouped}>
+          <h1>Page</h1>
+        </AppShell>
+      </MemoryRouter>,
+    );
+    const menu = within(view.getByRole('navigation', { name: 'Main menu' }));
+    const current = menu
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+      .map((link) => link.textContent);
+    view.unmount();
+    return current;
+  };
+  expect(mark('/profile')).toEqual(['Profile']);
+  expect(mark('/educations')).toEqual(['Profile']);
+  expect(mark('/careers/7/edit')).toEqual(['Profile']);
+  // A similar prefix is another page, and the home item stays marked only on '/'.
+  expect(mark('/careers-old')).toEqual([]);
+  expect(mark('/')).toEqual(['Overview']);
+});
