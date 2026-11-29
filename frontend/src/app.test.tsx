@@ -47,6 +47,7 @@ const answered = new Set([
   'GET /api/ledger/entries',
   'GET /api/ledger/entries/suggestions',
   'GET /api/ledger/fixed-costs',
+  'GET /api/ledger/loans',
   'GET /api/ledger/periods',
   'POST /api/ledger/fixed-costs/generate',
   'GET /api/ledger/recurring',
