@@ -30,6 +30,8 @@ export const ledgerKeys = {
   /** One page of the entry list; `query` is the list's query string (filters and page). */
   entries: (query: string) => apiKey(ledgerPath, 'entries', 'list', query),
   fixedCosts: (month: string) => apiKey(ledgerPath, 'fixed-costs', month),
+  /** #389 The loans with their paid months and the schedule left. */
+  loans: () => apiKey(ledgerPath, 'loans'),
 };
 
 /**

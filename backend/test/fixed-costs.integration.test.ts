@@ -33,6 +33,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
     await pool.query('TRUNCATE ledger_categories RESTART IDENTITY CASCADE');
     await runMigration(pool, '002_ledger_categories.sql');
     await runMigration(pool, '020_ledger_fixed_costs.sql');
+    await runMigration(pool, '060_loans.sql');
     const { rows } = await pool.query<{ id: string; kind: string; name: string }>(
       'SELECT id, kind, name FROM ledger_categories',
     );

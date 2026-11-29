@@ -6,6 +6,7 @@ import { MAX_WON, MAX_WON_TEXT } from '../contract.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
+import { addDueLoans } from './loans.js';
 import { monthField } from './month.js';
 
 // #43 Fixed costs (decisions 2026-11-15, database/migrations/020_ledger_fixed_costs.sql). Each item adds one
@@ -190,9 +191,13 @@ async function addDueEntries(client: PoolClient, today: string) {
   return added;
 }
 
-/** Adds the entries due by `today` in one transaction (the app on open and the daily job, #185). */
-export const addDueFixedCosts = (pool: Pool, today: string) =>
-  inTransaction(pool, (client) => addDueEntries(client, today));
+/**
+ * Adds the entries due by `today` in one transaction (the app on open and the daily job, #185). #389 The due months of
+ * the loans are added right after (their own transaction), so both callers pick them up without a new call.
+ */
+export const addDueFixedCosts = async (pool: Pool, today: string) =>
+  (await inTransaction(pool, (client) => addDueEntries(client, today))) +
+  (await addDueLoans(pool, today));
 
 /**
  * A new category choice must be a visible expense category. FOR SHARE: it cannot be hidden or change kind until the

@@ -9,6 +9,7 @@ import { EntryManager } from './entries';
 import { FixedCostManager } from './fixed-costs';
 import type { Health } from './health';
 import { type LedgerTab, ledgerTabs, readLedgerTab } from './ledger-tabs';
+import { LoanManager } from './loans';
 import { MonthlySummary } from './monthly-summary';
 import { MonthlyTrend } from './monthly-trend';
 import { Page } from './page';
@@ -54,6 +55,7 @@ export function LedgerPage({ health }: { health: Health }) {
         ) : tab === 'fixed-costs' ? (
           <>
             <FixedCostManager />
+            <LoanManager />
             <RecurringSuggestions />
           </>
         ) : tab === 'tax' ? (
