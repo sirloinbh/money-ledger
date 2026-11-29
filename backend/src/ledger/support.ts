@@ -25,7 +25,7 @@ export const summaryQuery = z.object(
 type Row = { month: number | null; total: string };
 
 /** The support total of a year and of each of its months (month 1 to 12, zero where nothing arrived). */
-export async function supportSummary(db: Pick<Pool, 'query'>, year: number) {
+async function supportSummary(db: Pick<Pool, 'query'>, year: number) {
   const [{ rows }, category] = await Promise.all([
     db.query<Row>(
       `SELECT extract(month FROM e.entry_date)::int AS month, coalesce(sum(e.amount), 0)::text AS total
