@@ -35,6 +35,7 @@ const enteredTables = [
   'ledger_loans',
   'ledger_savings_runs',
   'ledger_savings',
+  'ledger_support_marks',
   'ledger_payslip_lines',
   'ledger_payslips',
   'ledger_entry_photos',

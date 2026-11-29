@@ -7,15 +7,40 @@ import { renderWithQuery } from './test/query';
 // #430 Government support section: the yearly total, the monthly totals and the year picker.
 let urls: string[];
 let categoryFound: boolean;
+let calls: { method: string; url: string; body: unknown }[];
+let marked: { entryId: number; date: string; amount: number; program: string }[];
 
 beforeEach(() => {
   urls = [];
+  calls = [];
+  marked = [];
   categoryFound = true;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-30T03:00:00Z'));
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string) => {
+    vi.fn((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (method === 'PUT') {
+        marked = [{ entryId: 7, date: '2026-05-10', amount: 400_000, program: 'Child allowance' }];
+        return Promise.resolve(new Response(JSON.stringify({ entryId: 7 })));
+      }
+      if (method === 'DELETE') {
+        marked = [];
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (url.endsWith('/support/deposits')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              deposits: marked.length
+                ? []
+                : [{ id: 7, date: '2026-05-10', amount: 400_000, merchant: 'Gov', memo: '' }],
+            }),
+          ),
+        );
+      }
       urls.push(url);
       const year = Number(new URL(url, 'http://x').searchParams.get('year'));
       return Promise.resolve(
@@ -23,6 +48,8 @@ beforeEach(() => {
           JSON.stringify({
             year,
             categoryFound,
+            programs: marked.map((row) => ({ program: row.program, total: row.amount, count: 1 })),
+            marked,
             total: year === 2026 ? 700_000 : 0,
             months: Array.from({ length: 12 }, (_, index) => ({
               month: index + 1,
@@ -62,4 +89,31 @@ test('says so when the category is missing or renamed', async () => {
   categoryFound = false;
   renderWithQuery(<GovernmentSupport />);
   expect(await screen.findByText(/missing or renamed/)).toBeInTheDocument();
+});
+
+test('marks a deposit as support with a program name and removes the mark again', async () => {
+  renderWithQuery(<GovernmentSupport />);
+  const button = await screen.findByRole('button', { name: 'Mark 2026-05-10 ₩400,000 as support' });
+
+  fireEvent.click(button);
+  expect(await screen.findByText('Enter the program name first')).toBeInTheDocument();
+  expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+
+  fireEvent.change(screen.getByLabelText('Program name'), { target: { value: 'Child allowance' } });
+  fireEvent.click(button);
+  expect(await screen.findByRole('list', { name: 'Marked deposits' })).toHaveTextContent(
+    '2026-05-10 Child allowance ₩400,000',
+  );
+  const put = calls.find((call) => call.method === 'PUT');
+  expect(put?.url).toBe('/api/ledger/support/marks/7');
+  expect(put?.body).toEqual({ program: 'Child allowance' });
+  expect(screen.getByRole('list', { name: 'Support by program' })).toHaveTextContent(
+    'Child allowance',
+  );
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Remove the support mark of 2026-05-10 ₩400,000' }),
+  );
+  await waitFor(() => expect(screen.queryByRole('list', { name: 'Marked deposits' })).toBeNull());
+  expect(calls.find((call) => call.method === 'DELETE')?.url).toBe('/api/ledger/support/marks/7');
 });
