@@ -1,9 +1,14 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/lib/
+import { Wallet as CurrentAppIcon } from 'lucide-react';
+
 // Filled in from the registry (registry/projects.json and platform.json rootDomain, #561).
 // The apps the top bar switcher links to. The list is empty while no root domain exists.
 export type AppLink = { name: string; label: string; href: string };
 
 export const CURRENT_APP: string = 'money-ledger';
+
+// The current app's icon (a lucide-react icon from the registry `icon` value). The top bar shows it instead of the name.
+export { CurrentAppIcon };
 
 export const APPS: AppLink[] = [
   { name: 'workout-memo', label: 'FORM · My Workout Log', href: 'https://workout-memo.daysofme.com/' },
