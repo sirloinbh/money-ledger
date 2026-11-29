@@ -15,6 +15,7 @@ import { MonthlyTrend } from './monthly-trend';
 import { Page } from './page';
 import { Payslips } from './payslips';
 import { RecurringSuggestions } from './recurring-suggestions';
+import { SavingsManager } from './savings';
 import { YearEndSettlement } from './year-end';
 
 /**
@@ -58,6 +59,7 @@ export function LedgerPage({ health }: { health: Health }) {
           <>
             <FixedCostManager />
             <LoanManager />
+            <SavingsManager />
             <RecurringSuggestions />
           </>
         ) : tab === 'tax' ? (

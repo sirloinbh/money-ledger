@@ -113,13 +113,15 @@ export function EntryList({
               <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
                 {entry.date}
                 <Badge variant={entry.kind === 'income' ? 'success' : 'secondary'}>
-                  {kindLabel[entry.kind]}
+                  {entry.kind === 'transfer' ? 'Transfer' : kindLabel[entry.kind]}
                 </Badge>
-                {entry.splits?.length
-                  ? 'Split'
-                  : entry.categoryName
-                    ? categoryLabel(entry.categoryName)
-                    : 'Uncategorized'}
+                {entry.kind === 'transfer'
+                  ? 'Savings deposit'
+                  : entry.splits?.length
+                    ? 'Split'
+                    : entry.categoryName
+                      ? categoryLabel(entry.categoryName)
+                      : 'Uncategorized'}
                 {entry.paymentMethod ? ` · ${paymentMethodLabel[entry.paymentMethod]}` : ''}
               </span>
               {entry.splits?.length ? (
@@ -137,18 +139,20 @@ export function EntryList({
             </div>
             <div className="flex items-center gap-2">
               <span className="font-medium tabular-nums">
-                {entry.kind === 'income' ? '+' : '-'}
+                {entry.kind === 'transfer' ? '' : entry.kind === 'income' ? '+' : '-'}
                 {formatWon(entry.amount)}
               </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={`Edit ${entryLabel(entry)}`}
-                onClick={() => onEdit(entry)}
-              >
-                Edit
-              </Button>
+              {entry.kind === 'transfer' ? null : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Edit ${entryLabel(entry)}`}
+                  onClick={() => onEdit(entry)}
+                >
+                  Edit
+                </Button>
+              )}
               <ConfirmDialog
                 title="Delete this entry?"
                 description={`${entryLabel(entry)}. Deleting it cannot be undone.`}

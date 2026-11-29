@@ -142,7 +142,7 @@ export const classifyBody = z.object(
 type Row = {
   id: number;
   entry_date: string;
-  kind: 'income' | 'expense';
+  kind: 'income' | 'expense' | 'transfer';
   amount: string;
   category_id: number | null;
   category_name: string | null;
@@ -258,7 +258,7 @@ export function entriesRouter(pool: Pool) {
     const query = listQuery.parse(req.query);
     if (query.uncategorized) {
       const { rows } = await pool.query<Row>(
-        `${select} WHERE e.category_id IS NULL ORDER BY e.entry_date DESC, e.id DESC LIMIT ${maxClassify}`,
+        `${select} WHERE e.category_id IS NULL AND e.kind <> 'transfer' ORDER BY e.entry_date DESC, e.id DESC LIMIT ${maxClassify}`,
       );
       res.json({ entries: await present(pool, rows) });
       return;
@@ -369,7 +369,7 @@ export function entriesRouter(pool: Pool) {
   router.get('/suggestions', async (_req, res) => {
     const [list, history] = await Promise.all([
       pool.query<{ id: number; kind: 'income' | 'expense'; merchant: string }>(
-        `SELECT id, kind, merchant FROM ledger_entries WHERE category_id IS NULL
+        `SELECT id, kind, merchant FROM ledger_entries WHERE category_id IS NULL AND kind <> 'transfer'
          ORDER BY entry_date DESC, id DESC LIMIT ${maxClassify}`,
       ),
       loadHistory(pool),
@@ -394,7 +394,7 @@ export function entriesRouter(pool: Pool) {
         merchant: string;
       }>(
         `SELECT id, kind, merchant FROM ledger_entries
-         WHERE id = ANY($1::bigint[]) AND category_id IS NULL ORDER BY id FOR UPDATE`,
+         WHERE id = ANY($1::bigint[]) AND category_id IS NULL AND kind <> 'transfer' ORDER BY id FOR UPDATE`,
         [ids],
       );
       const suggestFor = suggester(await loadHistory(client));
@@ -440,6 +440,14 @@ export function entriesRouter(pool: Pool) {
   router.put('/:id', async (req, res) => {
     const id = parseId(req.params.id, 'entry');
     const body = entryBody.parse(req.body);
+    // #390 A savings deposit (kind transfer) is written by its account, not edited like spending.
+    const existing = await pool.query<{ kind: string }>(
+      'SELECT kind FROM ledger_entries WHERE id = $1',
+      [id],
+    );
+    if (existing.rows[0]?.kind === 'transfer') {
+      throw new HttpError(409, 'A savings deposit cannot be edited. Delete it instead');
+    }
     if (body.splits && body.splits.length > 0) {
       if (body.kind !== 'expense') throw new HttpError(400, 'Only an expense can be split');
       await writeSplitEntry(pool, id, body, body.splits);

@@ -32,6 +32,8 @@ export const ledgerKeys = {
   fixedCosts: (month: string) => apiKey(ledgerPath, 'fixed-costs', month),
   /** #389 The loans with their paid months and the schedule left. */
   loans: () => apiKey(ledgerPath, 'loans'),
+  /** #390 The installment savings with their deposits and maturity. */
+  savings: () => apiKey(ledgerPath, 'savings'),
 };
 
 /**

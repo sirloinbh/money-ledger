@@ -43,7 +43,7 @@ const BRANCHES = `
   SELECT e.entry_date::timestamptz AS recorded, 'e' || e.id AS key,
          coalesce(nullif(e.merchant, ''), nullif(e.memo, ''), c.name, 'Entry') AS title,
          '/ledger?from=' || e.entry_date || '&to=' || e.entry_date AS path,
-         e.entry_date || ' · ' || CASE e.kind WHEN 'income' THEN 'Income' ELSE 'Expense' END
+         e.entry_date || ' · ' || CASE e.kind WHEN 'income' THEN 'Income' WHEN 'transfer' THEN 'Transfer' ELSE 'Expense' END
            || ' · ₩' || to_char(e.amount, 'FM999,999,999,999,999,999') AS snippet,
          concat_ws(' ', e.merchant, e.memo, c.name) AS haystack
     FROM ledger_entries e LEFT JOIN ledger_categories c ON c.id = e.category_id
