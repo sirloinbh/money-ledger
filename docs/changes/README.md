@@ -1,4 +1,4 @@
-# Change records
+﻿# Change records
 
 For each issue, create `<issue-number>-<slug>.md` and record the purpose, the changes, the real verification commands with pass/fail/skip, and the limits. The initial setup before issues is in [bootstrap.md](bootstrap.md).
 
@@ -6,4 +6,5 @@ For each issue, create `<issue-number>-<slug>.md` and record the purpose, the ch
 - [391-payslips.md](391-payslips.md): monthly payslips, the net pay posted as a salary entry
 - [392-year-end-settlement.md](392-year-end-settlement.md): year-end tax settlement result posted as a refund or extra tax
 - [394-government-support-research.md](394-government-support-research.md): research note on public government-support sources (Gov24, Bokjiro) and a recommendation
+- [56-card-coupang-kakaopay-import-research.md](56-card-coupang-kakaopay-import-research.md): research note on importing Woori Card, Woori Bank, Coupang and Kakao Pay history
 - [393-payslip-year-end-import-research.md](393-payslip-year-end-import-research.md): research note comparing payslip and year-end import options
