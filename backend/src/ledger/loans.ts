@@ -86,7 +86,7 @@ export const correctBody = z.object(
   { interest: wonAmount('interest', 0), principal: wonAmount('principal part', 0) },
   objectBody,
 );
-export const monthParam = z.object({ month: monthField('the month') });
+const monthParam = z.object({ month: monthField('the month') });
 
 /** How far ahead the first payment month can be. */
 const maxFutureMonths = 12;
