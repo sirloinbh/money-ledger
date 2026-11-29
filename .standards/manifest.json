@@ -1,5 +1,5 @@
 {
-  "centralSha": "e4ebfd83041494a93f872cec509ba68daa040b4f",
+  "centralSha": "526029cd4c5b04f256e2f530314c5f14702e39b4",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -20,7 +20,7 @@
     },
     ".claude/rules/backend.md": {
       "mode": "full",
-      "sha256": "91d5f8eb69888a192bdd0f6e4994a51f080b4206f4812c8e545d2bad0c443278",
+      "sha256": "a3dc683088018388fa2918cf908c3372852ca7d80490c0c444a3d2701b246624",
       "source": "templates/app/.claude/rules/backend.md"
     },
     ".claude/rules/database.md": {
