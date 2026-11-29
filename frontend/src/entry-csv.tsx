@@ -1,4 +1,4 @@
-import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
@@ -70,7 +70,7 @@ export function EntryCsv({ filters, onImported }: { filters: Filters; onImported
     changed();
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (preview) previewHeading.current?.focus();
   }, [preview]);
 
