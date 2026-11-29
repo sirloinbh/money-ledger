@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+﻿import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
@@ -109,7 +109,7 @@ test('each page has its own address and is marked in the main menu', async () =>
 });
 
 const areas = [
-  { label: 'Ledger', path: '/ledger', content: 'Categories' },
+  { label: 'Ledger', path: '/ledger', content: 'Monthly summary' },
   { label: 'Asset portfolio', path: '/portfolio', content: 'Assets and liabilities' },
   { label: 'Goals', path: '/goals', content: 'Savings goals' },
   { label: 'Mock trading', path: '/mock-trading', content: 'Create a mock trading account' },
@@ -214,7 +214,7 @@ test('opening the app adds the due fixed-cost entries once (#43)', async () => {
   await vi.waitFor(() => expect(adds()).toHaveLength(1));
   unmount();
   // The ledger page waits for the same request instead of sending another.
-  window.history.replaceState(null, '', '/ledger');
+  window.history.replaceState(null, '', '/ledger?tab=fixed-costs');
   render(<FreshApp />);
   await screen.findByRole('heading', { level: 2, name: 'Fixed costs' });
   expect(adds()).toHaveLength(1);
