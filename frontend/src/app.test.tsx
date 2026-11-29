@@ -164,6 +164,7 @@ test('the main menu lists the pages in the shared order (#359)', () => {
     'Mock trading',
     'Reports',
     'Dashboard',
+    'Level',
     'Settings',
   ]);
 });

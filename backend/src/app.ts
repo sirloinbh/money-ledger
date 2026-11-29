@@ -46,6 +46,7 @@ import type { KisSource } from './prices/kis.js';
 import { searchRouter } from './search.js';
 import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
+import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { ObjectStorage } from './storage.js';
@@ -197,6 +198,8 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
     }),
   );
   app.use('/api/picks', picksRouter(pool, { deps: options.pick, today, now }));
+  // #425: the Level menu (central module, project-standards#1268).
+  registerLevelRoutes(app, pool);
   // AI tools for shared-ai on /internal/tools: outside /api, so nginx never forwards them and the signed call
   // token, not the session, is the check. shared-ai signs the tool and jti claims, so the app requires them.
   registerToolRoutes(app, {
