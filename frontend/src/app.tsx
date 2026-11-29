@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   PiggyBank,
   Settings2,
-  TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -20,10 +19,8 @@ import { DayLogPage } from './day-log';
 import { addDueOnce } from './fixed-costs-api';
 import { GoalsPage } from './goals';
 import type { Health } from './health';
-import { KakaoSettings } from './kakao-settings';
 import { LedgerPage } from './ledger';
 import { createQueryClient } from './lib/query';
-import { MockTradingPage } from './mock-trading';
 import { saveTodayOnce } from './net-worth';
 import { Page } from './page';
 import { PortfolioPage } from './portfolio';
@@ -39,7 +36,6 @@ const pages = {
   ledger: '/ledger',
   portfolio: '/portfolio',
   goals: '/goals',
-  mockTrading: '/mock-trading',
   reports: '/reports',
   settings: '/settings',
 } as const;
@@ -50,7 +46,6 @@ const nav: NavItem[] = [
   { to: pages.ledger, label: 'Ledger', icon: Wallet },
   { to: pages.portfolio, label: 'Asset portfolio', icon: ChartPie },
   { to: pages.goals, label: 'Goals', icon: PiggyBank },
-  { to: pages.mockTrading, label: 'Mock trading', icon: TrendingUp },
   { to: pages.reports, label: 'Reports', icon: FileText },
   { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
   { to: pages.settings, label: 'Settings', icon: Settings2 },
@@ -96,7 +91,7 @@ function Workspace() {
   return (
     <>
       <AppShell
-        appName="Ledger, Assets, Mock Trading"
+        appName="Ledger, Assets"
         nav={nav}
         actions={<AccountActions />}
         searchContent={searchContent}
@@ -110,18 +105,17 @@ function Workspace() {
           <Route path={pages.ledger} element={<LedgerPage health={health} />} />
           <Route path={pages.portfolio} element={<PortfolioPage health={health} />} />
           <Route path={pages.goals} element={<GoalsPage health={health} />} />
-          <Route path={pages.mockTrading} element={<MockTradingPage health={health} />} />
           <Route path={pages.reports} element={<ReportsPage health={health} />} />
           <Route path={`${pages.reports}/:id`} element={<ReportPage health={health} />} />
           <Route
             path={pages.settings}
             element={
               <Page title="Settings" health={health}>
-                <KakaoSettings />
                 <BackupSettings />
               </Page>
             }
           />
+          {/* #383 The old /mock-trading address (the feature moved to its own app) falls through to the day log. */}
           <Route path="*" element={<Navigate to={pages.dayLog} replace />} />
         </Routes>
       </AppShell>

@@ -42,7 +42,6 @@ const empty = {
 // The requests the pages make, by method and path (the query depends on today's date).
 const answered = new Set([
   'GET /api/goals',
-  'GET /api/kakao/status',
   'GET /api/ledger/budgets',
   'GET /api/ledger/categories',
   'GET /api/ledger/entries',
@@ -59,8 +58,6 @@ const answered = new Set([
   'GET /api/ledger/summary',
   'GET /api/ledger/tax/card-deduction',
   'GET /api/ledger/trend',
-  'GET /api/mock/accounts',
-  'GET /api/picks',
   'GET /api/portfolio/assets',
   'GET /api/portfolio/income',
   'GET /api/portfolio/net-worth',
@@ -115,7 +112,6 @@ const areas = [
   { label: 'Ledger', path: '/ledger', content: 'Monthly summary' },
   { label: 'Asset portfolio', path: '/portfolio', content: 'Assets and liabilities' },
   { label: 'Goals', path: '/goals', content: 'Savings goals' },
-  { label: 'Mock trading', path: '/mock-trading', content: 'Create a mock trading account' },
 ];
 
 test.each(areas)('the main menu opens the $label page', async ({ label, path, content }) => {
@@ -156,16 +152,15 @@ test('the main menu lists the pages in the shared order (#359)', () => {
     within(menu)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual([
-    'Day log',
-    'Ledger',
-    'Asset portfolio',
-    'Goals',
-    'Mock trading',
-    'Reports',
-    'Dashboard',
-    'Settings',
-  ]);
+  ).toEqual(['Day log', 'Ledger', 'Asset portfolio', 'Goals', 'Reports', 'Dashboard', 'Settings']);
+});
+
+test('the old /mock-trading address opens the day log (#383)', async () => {
+  health({ today: '2026-10-26' });
+  window.history.replaceState(null, '', '/mock-trading');
+  render(<App queryClient={testQueryClient()} />);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Day log' })).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/');
 });
 
 test('the Dashboard is at /dashboard and is the last page before Settings (#359)', async () => {
