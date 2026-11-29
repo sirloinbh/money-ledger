@@ -5,6 +5,7 @@
     ".claude/**",
     "backend/src/standard/**",
     "frontend/src/components/ui/**",
+    "frontend/src/level/**",
     "shared/contract.ts",
     "backend/src/contract.ts",
     "e2e/support/**",
