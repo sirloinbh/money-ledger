@@ -17,7 +17,7 @@ const Router = ({ children }: { children: ReactNode }) => (
 type Entry = {
   id: number;
   date: string;
-  kind: 'income' | 'expense';
+  kind: 'income' | 'expense' | 'transfer';
   amount: number;
   categoryId: number | null;
   categoryName: string | null;
@@ -150,6 +150,27 @@ const ready = async () => {
   await screen.findByRole('list', { name: 'Entry list' });
   await screen.findByRole('option', { name: 'Food' });
 };
+
+test('a savings deposit shows as a transfer without a sign and cannot be edited, only deleted (#390)', async () => {
+  stored = [
+    {
+      id: 7,
+      date: '2026-11-10',
+      kind: 'transfer',
+      amount: 100_000,
+      categoryId: null,
+      categoryName: null,
+      merchant: '',
+      memo: 'Date savings',
+    },
+  ];
+  await ready();
+  const row = screen.getByText(/Savings deposit/).closest('li')!;
+  expect(within(row).getByText('Transfer')).toBeInTheDocument();
+  expect(within(row).getByText('₩100,000')).toBeInTheDocument();
+  expect(within(row).queryByRole('button', { name: /^Edit/ })).toBeNull();
+  expect(within(row).getByRole('button', { name: /^Delete/ })).toBeInTheDocument();
+});
 
 test('a new entry starts on today in Seoul and offers only visible categories of its kind', async () => {
   await ready();

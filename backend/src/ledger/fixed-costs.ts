@@ -8,6 +8,7 @@ import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
 import { addDueLoans } from './loans.js';
 import { monthField } from './month.js';
+import { addDueSavings } from './savings.js';
 
 // #43 Fixed costs (decisions 2026-11-15, database/migrations/020_ledger_fixed_costs.sql). Each item adds one
 // expense entry a month on its day (a day past the month's end means the last day). The app calls POST /generate
@@ -197,7 +198,8 @@ async function addDueEntries(client: PoolClient, today: string) {
  */
 export const addDueFixedCosts = async (pool: Pool, today: string) =>
   (await inTransaction(pool, (client) => addDueEntries(client, today))) +
-  (await addDueLoans(pool, today));
+  (await addDueLoans(pool, today)) +
+  (await addDueSavings(pool, today));
 
 /**
  * A new category choice must be a visible expense category. FOR SHARE: it cannot be hidden or change kind until the

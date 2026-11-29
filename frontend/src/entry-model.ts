@@ -12,10 +12,12 @@ export const paymentMethodLabel: Record<PaymentMethod, string> = {
   debit_card: 'Debit card',
   cash: 'Cash',
 };
+/** #390 A savings deposit is a `transfer`: neither income nor spending, and it is written by its account. */
+type EntryKind = Kind | 'transfer';
 export type Entry = {
   id: number;
   date: string;
-  kind: Kind;
+  kind: EntryKind;
   amount: number;
   categoryId: number | null;
   categoryName: string | null;
@@ -60,7 +62,8 @@ export const emptyDraft = (): Draft => ({
 /** The form draft for editing an entry. */
 export const draftFromEntry = (entry: Entry): Draft => ({
   date: entry.date,
-  kind: entry.kind,
+  // A transfer is not edited here (the list has no Edit for it), so the draft never carries it.
+  kind: entry.kind === 'transfer' ? 'expense' : entry.kind,
   amount: String(entry.amount),
   categoryId: entry.categoryId === null ? '' : String(entry.categoryId),
   merchant: entry.merchant,
@@ -128,4 +131,4 @@ export function categoryChoice(
 
 /** "2026-11-05 Food ₩12,500": names a row in button labels and the delete dialog. */
 export const entryLabel = (entry: Entry) =>
-  `${entry.date} ${entry.categoryName ? categoryLabel(entry.categoryName) : 'Uncategorized'} ${formatWon(entry.amount)}`;
+  `${entry.date} ${entry.kind === 'transfer' ? 'Savings deposit' : entry.categoryName ? categoryLabel(entry.categoryName) : 'Uncategorized'} ${formatWon(entry.amount)}`;

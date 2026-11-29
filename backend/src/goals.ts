@@ -96,7 +96,7 @@ const goalSql = `
          -- Surplus of the entries from the start month through today, in SQL numeric: income minus expenses.
          greatest(coalesce((
            SELECT sum(CASE e.kind WHEN 'income' THEN e.amount ELSE -e.amount END) FROM ledger_entries e
-           WHERE g.source = 'surplus' AND e.entry_date >= g.start_month AND e.entry_date <= $1::date
+           WHERE g.source = 'surplus' AND e.kind IN ('income', 'expense') AND e.entry_date >= g.start_month AND e.entry_date <= $1::date
          ), 0), 0)::text AS surplus
   FROM savings_goals g
   LEFT JOIN portfolio_assets a ON a.id = g.asset_id`;

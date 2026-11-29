@@ -19,6 +19,7 @@ import * as payslips from './ledger/payslips.js';
 import * as periods from './ledger/periods.js';
 import * as recurring from './ledger/recurring.js';
 import * as rules from './ledger/rules.js';
+import * as savings from './ledger/savings.js';
 import * as settlement from './ledger/settlement.js';
 import * as summary from './ledger/summary.js';
 import * as trend from './ledger/trend.js';
@@ -281,6 +282,31 @@ const table: Record<string, Operation> = {
     summary: 'Enter the interest and principal the bank really charged for the latest month',
     body: ['LoanCorrectBody', loans.correctBody],
     status: [200, 400, 404, 409, 422],
+  },
+  'GET /api/ledger/savings': {
+    summary:
+      'List the installment savings with deposits made, the maturity date and the expected interest',
+    status: [200],
+  },
+  'POST /api/ledger/savings': {
+    summary:
+      'Register an installment savings account whose deposits are transfers into a cash asset',
+    body: ['SavingsCreateBody', savings.createBody],
+    status: [201, 400, 422],
+  },
+  'PATCH /api/ledger/savings/:id': {
+    summary:
+      'Change the name or deposit day of an installment savings account (later deposits only)',
+    body: ['SavingsUpdateBody', savings.updateBody],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/ledger/savings/:id': {
+    summary: 'Remove an installment savings account; its entries and the cash asset stay',
+    status: [204, 400, 404],
+  },
+  'POST /api/ledger/savings/generate': {
+    summary: 'Add the deposits and maturities of the installment savings that are due',
+    status: [200],
   },
   'GET /api/backup': {
     summary: 'Download every user table as one versioned JSON backup file',

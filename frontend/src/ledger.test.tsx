@@ -17,6 +17,7 @@ vi.mock('./classification', () => ({
 }));
 vi.mock('./fixed-costs', () => ({ FixedCostManager: () => <p>section fixed-costs</p> }));
 vi.mock('./loans', () => ({ LoanManager: () => <p>section loans</p> }));
+vi.mock('./savings', () => ({ SavingsManager: () => <p>section savings</p> }));
 vi.mock('./recurring-suggestions', () => ({
   RecurringSuggestions: () => <p>section recurring</p>,
 }));
@@ -49,7 +50,7 @@ const sections = () =>
 test.each([
   ['/ledger', ['budget-progress', 'monthly-summary', 'monthly-trend']],
   ['/ledger?tab=entries', ['entries', 'uncategorized']],
-  ['/ledger?tab=fixed-costs', ['fixed-costs', 'loans', 'recurring']],
+  ['/ledger?tab=fixed-costs', ['fixed-costs', 'loans', 'recurring', 'savings']],
   ['/ledger?tab=tax', ['card-deduction', 'payslips', 'year-end']],
   ['/ledger?tab=categories', ['categories', 'rules']],
   ['/ledger?tab=nonsense', ['budget-progress', 'monthly-summary', 'monthly-trend']],
@@ -65,15 +66,15 @@ test('every section is in exactly one tab', () => {
     seen.push(...sections());
     unmount();
   }
-  expect(seen).toHaveLength(13);
-  expect(new Set(seen).size).toBe(13);
+  expect(seen).toHaveLength(14);
+  expect(new Set(seen).size).toBe(14);
 });
 
 test('choosing a tab writes it to the address and Overview clears it', () => {
   show('/ledger?month=2026-10');
   fireEvent.click(screen.getByRole('radio', { name: 'Fixed costs' }));
   expect(screen.getByLabelText('where')).toHaveTextContent('/ledger?month=2026-10&tab=fixed-costs');
-  expect(sections()).toEqual(['fixed-costs', 'loans', 'recurring']);
+  expect(sections()).toEqual(['fixed-costs', 'loans', 'recurring', 'savings']);
   fireEvent.click(screen.getByRole('radio', { name: 'Overview' }));
   expect(screen.getByLabelText('where')).toHaveTextContent('/ledger?month=2026-10');
   expect(screen.getByLabelText('where')).not.toHaveTextContent('tab=');
