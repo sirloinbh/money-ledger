@@ -5,12 +5,11 @@ import { Link, useSearchParams } from 'react-router';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { SegmentedControl } from './components/ui/segmented-control';
-import { formatWon, signedPercent } from './format';
+import { formatWon } from './format';
 import type { Health } from './health';
 import { ledgerKeys } from './ledger-query';
 import { type RequestError, requestJson } from './lib/api';
 import { serviceToday } from './lib/format';
-import { mockKeys } from './mock-query';
 import { dayLabel, netWorthPath, saveTodayOnce, type Snapshot } from './net-worth';
 import { Page } from './page';
 import { portfolioKeys } from './portfolio-query';
@@ -25,23 +24,13 @@ import { monthLabel } from './trend-series';
 import { TwelveWeeksView } from './twelve-weeks';
 import { WeekView } from './week';
 
-// #55 The first screen: this month's ledger, the latest net worth, and the mock account at a glance. Each card
+// #55 The first screen: this month's ledger, the latest net worth, at a glance. Each card
 // asks the same API as its own page, so the values match it, and loads on its own, so one failure leaves the
-// others shown. Mock money is shown apart from real assets and is not part of the net worth.
+// others shown.
 // #62 New spending reports are announced above the cards until they are opened.
 
 type Summary = { income: number; expense: number; balance: number };
 type NetWorth = { snapshots: Snapshot[] };
-type MockAccount = { account: { id: number } | null };
-type MockSummary = {
-  summary: {
-    cashKrw: number;
-    totalKrw: number | null;
-    profitKrw: number | null;
-    returnPct: string | null;
-  };
-};
-type MockState = { open: false } | ({ open: true } & MockSummary);
 
 /**
  * One card's data on the shared query layer (#278): undefined while loading; `failed` after an error, with `retry`
@@ -59,9 +48,6 @@ function useCardData<T>(key: QueryKey, load: (signal: AbortSignal) => Promise<T>
   };
 }
 
-const signedWon = (amount: number) =>
-  amount > 0 ? `+${formatWon(amount)}` : amount < 0 ? `-${formatWon(-amount)}` : formatWon(0);
-
 // Waits for today's save when the app opens, like the net worth card on the portfolio page.
 // Only the latest saved day: the card shows no history (#195).
 const loadNetWorth = (signal: AbortSignal) =>
@@ -69,14 +55,6 @@ const loadNetWorth = (signal: AbortSignal) =>
 // Waits for this open's reports to be made, so a period that just finished is announced.
 const loadReports = (signal: AbortSignal) =>
   makeReportsOnce().then(() => requestJson<{ reports: ReportItem[] }>(reportsPath, { signal }));
-const loadMock = async (signal: AbortSignal): Promise<MockState> => {
-  const { account } = await requestJson<MockAccount>('/api/mock/accounts', { signal });
-  if (!account) return { open: false };
-  const data = await requestJson<MockSummary>(`/api/mock/accounts/${account.id}/holdings`, {
-    signal,
-  });
-  return { open: true, summary: data.summary };
-};
 
 const views = [
   { value: 'summary', label: 'Summary' },
@@ -110,7 +88,6 @@ export function DashboardPage({ health }: { health: Health }) {
           <div className="grid gap-4 lg:grid-cols-3">
             <LedgerCard />
             <NetWorthCard />
-            <MockCard />
           </div>
         </>
       )}
@@ -289,43 +266,6 @@ function NetWorthCard() {
             </p>
           ) : null}
         </>
-      )}
-    </SummaryCard>
-  );
-}
-
-function MockCard() {
-  const { data, failed, retry } = useCardData(mockKeys.dashboard(), loadMock);
-  return (
-    <SummaryCard
-      id="dashboard-mock"
-      title="Mock trading"
-      to="/mock-trading"
-      linkText="Open mock trading"
-      failed={failed}
-      onRetry={retry}
-    >
-      {data === undefined ? (
-        <Loading />
-      ) : !data.open ? (
-        <Empty>No mock account yet. Open one on the mock trading page.</Empty>
-      ) : (
-        <Values
-          items={[
-            [
-              'Total assets',
-              data.summary.totalKrw === null ? '-' : formatWon(data.summary.totalKrw),
-            ],
-            [
-              'Gain/loss',
-              data.summary.profitKrw === null ? '-' : signedWon(data.summary.profitKrw),
-            ],
-            [
-              'Return',
-              data.summary.returnPct === null ? '-' : signedPercent(data.summary.returnPct),
-            ],
-          ]}
-        />
       )}
     </SummaryCard>
   );

@@ -40,7 +40,7 @@ export const formatClose = (quote: Quote) => formatPrice(quote.close, quote.curr
 export const quoteBasis = (quote: Pick<Quote, 'tradeDate' | 'stale'>) =>
   `${quote.stale ? 'Delayed · ' : ''}${formatMonthDay(quote.tradeDate)} close`;
 
-export const marketNames: Record<string, string> = {
+const marketNames: Record<string, string> = {
   KOSPI: 'KOSPI',
   KOSDAQ: 'KOSDAQ',
   KRX_ETF: 'Korea ETF',

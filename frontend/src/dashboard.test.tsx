@@ -28,18 +28,12 @@ const snapshots = [
     uncounted: 1,
   },
 ];
-const holdings = {
-  summary: { cashKrw: 4_000_000, totalKrw: 10_500_000, profitKrw: 500_000, returnPct: '5.00' },
-  holdings: [],
-};
 
 const normal = (): Record<string, Answer> => ({
   'GET /api/ledger/summary?month=2026-11': () => json({ ...summary, categories: [] }),
   'POST /api/portfolio/net-worth': () => json({ snapshot: snapshots[1] }),
   'GET /api/portfolio/net-worth?latest=true': () =>
     json({ today: '2026-11-16', snapshots: snapshots.slice(-1) }),
-  'GET /api/mock/accounts': () => json({ account: { id: 7 }, closedAccounts: [] }),
-  'GET /api/mock/accounts/7/holdings': () => json(holdings),
   'POST /api/ledger/fixed-costs/generate': () => json({ added: 0 }),
   'POST /api/reports/generate': () => json({ created: [] }),
   'GET /api/reports': () => json({ reports: [] }),
@@ -114,13 +108,6 @@ test('each card shows its area, the same values as its page, and a link to it', 
     ),
   ).toBeInTheDocument();
   expect(within(netWorth).getByRole('link')).toHaveAttribute('href', '/portfolio');
-
-  // Mock money stays in its own card.
-  const mock = card('Mock trading');
-  expect(await within(mock).findByText('₩10,500,000')).toBeInTheDocument();
-  expect(value(mock, 'Gain/loss')).toBe('+₩500,000');
-  expect(value(mock, 'Return')).toBe('+5%');
-  expect(within(mock).getByRole('link')).toHaveAttribute('href', '/mock-trading');
 });
 
 test('a card that fails leaves the others shown, and its retry loads it', async () => {
@@ -129,7 +116,6 @@ test('a card that fails leaves the others shown, and its retry loads it', async 
   const netWorth = card('Net worth');
   expect(await within(netWorth).findByText('Could not load this card.')).toBeInTheDocument();
   expect(await within(card('This month')).findByText('₩3,000,000')).toBeInTheDocument();
-  expect(await within(card('Mock trading')).findByText('₩10,500,000')).toBeInTheDocument();
 
   answers['GET /api/portfolio/net-worth?latest=true'] =
     normal()['GET /api/portfolio/net-worth?latest=true'];
@@ -142,13 +128,11 @@ test('areas without data say so', async () => {
     json({ month: '2026-11', income: 0, expense: 0, balance: 0, categories: [] });
   answers['GET /api/portfolio/net-worth?latest=true'] = () =>
     json({ today: '2026-11-16', snapshots: [] });
-  answers['GET /api/mock/accounts'] = () => json({ account: null, closedAccounts: [] });
   show();
   expect(
     await screen.findByText('No income or spending recorded this month yet.'),
   ).toBeInTheDocument();
   expect(await screen.findByText(/No net worth saved yet/)).toBeInTheDocument();
-  expect(await screen.findByText(/No mock account yet/)).toBeInTheDocument();
 });
 
 test('the month is Seoul time: 15:30 UTC on Nov 30 is already December', async () => {
@@ -160,22 +144,6 @@ test('the month is Seoul time: 15:30 UTC on Nov 30 is already December', async (
   expect(within(ledger).getByText('Income and spending in December 2026')).toBeInTheDocument();
   expect(await within(ledger).findByText('₩3,000,000')).toBeInTheDocument();
   expect(within(ledger).getByRole('link')).toHaveAttribute('href', '/ledger?month=2026-12');
-});
-
-test('mock values: a loss is signed, values without a price show -, and a failed holdings request retries', async () => {
-  answers['GET /api/mock/accounts/7/holdings'] = fail;
-  show();
-  const mock = card('Mock trading');
-  expect(await within(mock).findByText('Could not load this card.')).toBeInTheDocument();
-  answers['GET /api/mock/accounts/7/holdings'] = () =>
-    json({
-      summary: { cashKrw: 0, totalKrw: null, profitKrw: -250_000, returnPct: '-2.50' },
-      holdings: [],
-    });
-  fireEvent.click(within(mock).getByRole('button', { name: 'Retry loading Mock trading' }));
-  expect(await within(mock).findByText('-₩250,000')).toBeInTheDocument();
-  expect(value(mock, 'Total assets')).toBe('-');
-  expect(value(mock, 'Return')).toBe('-2.5%');
 });
 
 test('new spending reports are announced with links until they are opened (#62)', async () => {
