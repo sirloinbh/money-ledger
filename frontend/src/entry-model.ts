@@ -13,7 +13,7 @@ export const paymentMethodLabel: Record<PaymentMethod, string> = {
   cash: 'Cash',
 };
 /** #390 A savings deposit is a `transfer`: neither income nor spending, and it is written by its account. */
-export type EntryKind = Kind | 'transfer';
+type EntryKind = Kind | 'transfer';
 export type Entry = {
   id: number;
   date: string;
