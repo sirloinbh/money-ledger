@@ -8,11 +8,13 @@ import { renderWithQuery } from './test/query';
 const spending = { creditCard: 6_000_000, debitCard: 3_000_000, cash: 2_000_000, unknown: 1_500 };
 const rules = { thresholdPercent: 25, creditPercent: 15, debitCashPercent: 30 };
 let salary: number | null;
+let payslipTotal: number | null;
 let calls: { method: string; url: string; body: unknown }[];
 
 const answer = () => ({
   year: new Date().getFullYear(),
   totalSalary: salary,
+  payslipTotal,
   spending,
   estimate:
     salary === null
@@ -31,6 +33,7 @@ const answer = () => ({
 
 beforeEach(() => {
   salary = null;
+  payslipTotal = null;
   calls = [];
   vi.stubGlobal(
     'fetch',
@@ -73,4 +76,17 @@ test('a salary that is not a whole number of won is refused before it is sent', 
   fireEvent.click(screen.getByRole('button', { name: 'Save salary' }));
   await waitFor(() => expect(screen.getByText(/whole number of won/)).toBeTruthy());
   expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+});
+
+test('the year-to-date payslip pay fills the total salary', async () => {
+  payslipTotal = 18_400_000;
+  renderWithQuery(<CardDeductionEstimate />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Use payslips: ₩18,400,000' }));
+  expect(screen.getByLabelText<HTMLInputElement>(/Total salary for/).value).toBe('18400000');
+});
+
+test('no payslip button without payslips', async () => {
+  renderWithQuery(<CardDeductionEstimate />);
+  await screen.findByText('₩6,000,000');
+  expect(screen.queryByRole('button', { name: /Use payslips/ })).toBeNull();
 });

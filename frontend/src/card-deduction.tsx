@@ -20,6 +20,7 @@ import { useLoadError } from './query-reads';
 type Estimate = {
   year: number;
   totalSalary: number | null;
+  payslipTotal: number | null;
   spending: { creditCard: number; debitCard: number; cash: number; unknown: number };
   estimate: {
     threshold: number;
@@ -124,6 +125,15 @@ export function CardDeductionEstimate() {
             <Button type="submit" aria-busy={busy || undefined}>
               {busy ? 'Saving…' : 'Save salary'}
             </Button>
+            {data?.payslipTotal != null ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSalary(String(data.payslipTotal))}
+              >
+                Use payslips: {formatWon(data.payslipTotal)}
+              </Button>
+            ) : null}
           </form>
           {!data ? (
             notice.notice?.kind === 'error' ? null : (

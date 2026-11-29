@@ -12,6 +12,7 @@ import { type LedgerTab, ledgerTabs, readLedgerTab } from './ledger-tabs';
 import { MonthlySummary } from './monthly-summary';
 import { MonthlyTrend } from './monthly-trend';
 import { Page } from './page';
+import { Payslips } from './payslips';
 import { RecurringSuggestions } from './recurring-suggestions';
 
 /**
@@ -57,7 +58,10 @@ export function LedgerPage({ health }: { health: Health }) {
             <RecurringSuggestions />
           </>
         ) : tab === 'tax' ? (
-          <CardDeductionEstimate />
+          <>
+            <Payslips />
+            <CardDeductionEstimate />
+          </>
         ) : (
           <>
             <CategoryManager />

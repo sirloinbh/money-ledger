@@ -14,6 +14,7 @@ import * as categories from './ledger/categories.js';
 import * as entries from './ledger/entries.js';
 import * as csv from './ledger/entry-csv.js';
 import * as fixedCosts from './ledger/fixed-costs.js';
+import * as payslips from './ledger/payslips.js';
 import * as periods from './ledger/periods.js';
 import * as recurring from './ledger/recurring.js';
 import * as rules from './ledger/rules.js';
@@ -185,6 +186,25 @@ const table: Record<string, Operation> = {
     summary: 'Set the total salary of a year and return the new estimate',
     body: ['TaxSalaryBody', cardDeduction.salaryBody],
     status: [200, 400],
+  },
+  'GET /api/ledger/payslips': {
+    summary: 'List the payslips of a year with the year-to-date totals',
+    query: payslips.yearQuery,
+    status: [200, 400],
+  },
+  'POST /api/ledger/payslips': {
+    summary: 'Save a payslip and post its net pay as a salary income entry',
+    body: ['PayslipBody', payslips.payslipBody],
+    status: [201, 400, 409, 422],
+  },
+  'PUT /api/ledger/payslips/:id': {
+    summary: 'Edit a payslip and update the salary entry it posted',
+    body: ['PayslipBody', payslips.payslipBody],
+    status: [200, 400, 404, 409, 422],
+  },
+  'DELETE /api/ledger/payslips/:id': {
+    summary: 'Delete a payslip and the salary entry it posted',
+    status: [204, 400, 404],
   },
   'GET /api/ledger/recurring': {
     summary:
