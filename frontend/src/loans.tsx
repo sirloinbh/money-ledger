@@ -451,6 +451,17 @@ function LoanRow({
   );
 }
 
+type LoanDraft = {
+  name: string;
+  principal: string;
+  annualRate: string;
+  repayment: Repayment;
+  termMonths: string;
+  paymentDay: string;
+  startMonth: string;
+  debtAssetId: string;
+};
+
 type SaveBody = {
   name: string;
   annualRate: string;
@@ -477,7 +488,7 @@ function LoanForm({
   onSave: (body: SaveBody) => Promise<void>;
   onInvalid: (message: string) => void;
 }) {
-  const [draft, setDraft] = useState(() => ({
+  const [draft, setDraft] = useState<LoanDraft>(() => ({
     name: loan?.name ?? '',
     principal: '',
     annualRate: loan?.annualRate ?? '',
@@ -487,13 +498,13 @@ function LoanForm({
     startMonth: serviceToday().slice(0, 7),
     debtAssetId: '',
   }));
-  const [invalid, setInvalid] = useState<keyof typeof draft | undefined>(undefined);
+  const [invalid, setInvalid] = useState<keyof LoanDraft | undefined>(undefined);
   const prefix = loan ? `loan-${loan.id}` : 'loan-new';
-  const change = (next: Partial<typeof draft>) => {
+  const change = (next: Partial<LoanDraft>) => {
     setInvalid(undefined);
     setDraft((current) => ({ ...current, ...next }));
   };
-  const field = (key: keyof typeof draft, value: string) => ({
+  const field = (key: keyof LoanDraft, value: string) => ({
     id: `${prefix}-${key}`,
     value,
     'aria-invalid': invalid === key || undefined,
@@ -503,7 +514,7 @@ function LoanForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const refuse = (key: keyof typeof draft, message: string) => {
+    const refuse = (key: keyof LoanDraft, message: string) => {
       setInvalid(key);
       onInvalid(message);
       document.getElementById(`${prefix}-${key}`)?.focus();
@@ -591,7 +602,7 @@ function LoanForm({
               <select
                 {...field('repayment', draft.repayment)}
                 className={selectClass}
-                onChange={(event) => change({ repayment: event.target.value })}
+                onChange={(event) => change({ repayment: event.target.value as Repayment })}
               >
                 {(Object.keys(repaymentLabels) as Repayment[]).map((key) => (
                   <option key={key} value={key}>
