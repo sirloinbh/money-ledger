@@ -446,7 +446,7 @@ export function entriesRouter(pool: Pool) {
       [id],
     );
     if (existing.rows[0]?.kind === 'transfer') {
-      throw new HttpError(409, 'A savings deposit cannot be edited. Delete it instead');
+      throw new HttpError(409, 'A savings deposit cannot be edited');
     }
     if (body.splits && body.splits.length > 0) {
       if (body.kind !== 'expense') throw new HttpError(400, 'Only an expense can be split');
@@ -524,6 +524,18 @@ export function entriesRouter(pool: Pool) {
 
   router.delete('/:id', async (req, res) => {
     const id = parseId(req.params.id, 'entry');
+    // #417 A deposit of a savings account raised its cash asset: deleting only the entry would leave the asset and the
+    // account's count of paid months as they are. Its account is removed on the savings screen instead.
+    const account = await pool.query<{ name: string }>(
+      `SELECT s.name FROM ledger_savings_runs r JOIN ledger_savings s ON s.id = r.savings_id WHERE r.entry_id = $1`,
+      [id],
+    );
+    if (account.rows[0]) {
+      throw new HttpError(
+        409,
+        `This is a deposit of the savings account "${account.rows[0].name}". Its deposits can be deleted after the account is removed on the Savings screen`,
+      );
+    }
     const { rowCount } = await pool.query('DELETE FROM ledger_entries WHERE id = $1', [id]);
     if (!rowCount) throw new HttpError(404, 'Entry not found');
     res.status(204).end();

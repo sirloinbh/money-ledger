@@ -439,19 +439,21 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
         debt_asset_id: number | null;
         category_id: number;
         name: string;
+        payment_day: number;
       }>(
-        'SELECT principal::text, debt_asset_id, category_id, name FROM ledger_loans WHERE id = $1 FOR UPDATE',
+        'SELECT principal::text, debt_asset_id, category_id, name, payment_day FROM ledger_loans WHERE id = $1 FOR UPDATE',
         [loanId],
       );
       if (found.rowCount === 0) throw new HttpError(404, 'Loan not found');
       const runs = await client.query<{
         month: string;
+        interest: string;
         principal_paid: string;
         balance_after: string;
         entry_id: number | null;
         entry_date: string | null;
       }>(
-        `SELECT to_char(r.month, 'YYYY-MM') AS month, r.principal_paid::text, r.balance_after::text, r.entry_id,
+        `SELECT to_char(r.month, 'YYYY-MM') AS month, r.interest::text, r.principal_paid::text, r.balance_after::text, r.entry_id,
                 e.entry_date::text
          FROM ledger_loan_runs r LEFT JOIN ledger_entries e ON e.id = r.entry_id
          WHERE r.loan_id = $1 ORDER BY r.month DESC LIMIT 2`,
@@ -492,8 +494,29 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
             `UPDATE ledger_entries SET amount = $2, updated_at = now() WHERE id = $1 AND kind = 'expense'`,
             [entryId, body.interest],
           );
-          if (changed.rowCount === 0) entryId = null;
+          if (changed.rowCount === 0) {
+            // The entry was turned into something else in the entry list: do not unlink it silently.
+            throw new HttpError(
+              409,
+              'The interest entry of this month was changed in the entry list. Change it back to an expense to correct the month',
+            );
+          }
         }
+      } else if (body.interest > 0 && Number(latest.interest) === 0) {
+        // #418 The month had no interest entry (the scheduled interest was 0): the real interest needs one.
+        const created = await client.query<{ id: number }>(
+          `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, memo)
+           VALUES (($1::date + (least($2::int, extract(day FROM $1::date + interval '1 month' - interval '1 day')::int) - 1)),
+                   'expense', $3, $4, $5) RETURNING id`,
+          [
+            `${month}-01`,
+            found.rows[0].payment_day,
+            body.interest,
+            found.rows[0].category_id,
+            found.rows[0].name,
+          ],
+        );
+        entryId = created.rows[0].id;
       }
       await client.query(
         `UPDATE ledger_loan_runs

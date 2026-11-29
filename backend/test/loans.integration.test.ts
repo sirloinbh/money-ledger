@@ -18,6 +18,7 @@ type Loan = {
     interest: number;
     principalPaid: number;
     balanceAfter: number;
+    entryId: number | null;
     adjusted: boolean;
   }[];
   schedule: {
@@ -227,6 +228,39 @@ test('loans against the real database', { skip: !url }, async (t) => {
       body: { interest: 1, principal: 99_999_999 },
     });
     assert.equal(tooMuch.status, 422);
+  });
+
+  await t.test('correcting a month that had no interest adds its entry (#418)', async () => {
+    await reset();
+    const loan = await create({ annualRate: '0', termMonths: 4, repayment: 'equal_payment' });
+    await generate('2026-11-30');
+    assert.deepEqual(await entries(), []);
+    const fixed = await call(`/api/ledger/loans/${loan.id}/months/2026-11`, {
+      method: 'PUT',
+      body: { interest: 3_000, principal: 1_200_000 / 4 },
+    });
+    assert.equal(fixed.status, 200, JSON.stringify(fixed.data));
+    assert.deepEqual(await entries(), ['2026-11-10 Home loan 3000']);
+    assert.notEqual((fixed.data.loan as Loan).paid[0].entryId, null);
+    // Correcting again changes that entry instead of adding another.
+    await call(`/api/ledger/loans/${loan.id}/months/2026-11`, {
+      method: 'PUT',
+      body: { interest: 3_500, principal: 300_000 },
+    });
+    assert.deepEqual(await entries(), ['2026-11-10 Home loan 3500']);
+  });
+
+  await t.test('an interest entry turned into income is not unlinked silently (#418)', async () => {
+    await reset();
+    const loan = await create({});
+    await generate('2026-11-30');
+    await pool.query(`UPDATE ledger_entries SET kind = 'income', category_id = NULL`);
+    const refused = await call(`/api/ledger/loans/${loan.id}/months/2026-11`, {
+      method: 'PUT',
+      body: { interest: 11_000, principal: 100_000 },
+    });
+    assert.equal(refused.status, 409);
+    assert.equal((await get('2026-11-30')).paid[0].adjusted, false);
   });
 
   await t.test('a rate change applies to the months added after it', async () => {
