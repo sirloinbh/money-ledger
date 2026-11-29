@@ -18,6 +18,7 @@
     "frontend/src/components/disclosure/**",
     "frontend/src/components/external-link/**",
     "frontend/src/components/file-field/**",
+    "frontend/src/components/goal-level/**",
     "frontend/src/components/layout/**",
     "frontend/src/components/list-toolbar/**",
     "frontend/src/components/list/**",
