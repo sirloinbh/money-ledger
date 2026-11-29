@@ -231,6 +231,19 @@ const table: Record<string, Operation> = {
     query: support.summaryQuery,
     status: [200, 400],
   },
+  'GET /api/ledger/support/deposits': {
+    summary: 'List the latest income deposits that are not government support yet',
+    status: [200],
+  },
+  'PUT /api/ledger/support/marks/:entryId': {
+    summary: 'Mark an income deposit as support from a program and move it to the support category',
+    body: ['SupportMarkBody', support.markBody],
+    status: [200, 400, 404, 409],
+  },
+  'DELETE /api/ledger/support/marks/:entryId': {
+    summary: 'Undo a support mark and restore the deposit category from before',
+    status: [204, 400, 404],
+  },
   'GET /api/ledger/recurring': {
     summary:
       'List merchants that charge a similar amount every month and are not a fixed cost yet, as suggestions',

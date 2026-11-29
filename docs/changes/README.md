@@ -8,3 +8,4 @@ For each issue, create `<issue-number>-<slug>.md` and record the purpose, the ch
 - [394-government-support-research.md](394-government-support-research.md): research note on public government-support sources (Gov24, Bokjiro) and a recommendation
 - [56-card-coupang-kakaopay-import-research.md](56-card-coupang-kakaopay-import-research.md): research note on importing Woori Card, Woori Bank, Coupang and Kakao Pay history
 - [393-payslip-year-end-import-research.md](393-payslip-year-end-import-research.md): research note comparing payslip and year-end import options
+- [431-mark-support-deposit.md](431-mark-support-deposit.md): mark an income deposit as government support, by program, with undo
