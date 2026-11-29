@@ -232,6 +232,23 @@ test('installment savings against the real database', { skip: !url }, async (t) 
     assert.equal(await balance(), 200_000);
   });
 
+  await t.test('a deposit of an account cannot be deleted, an orphan one can (#417)', async () => {
+    await reset();
+    await create();
+    await generate('2026-11-30');
+    const id = (await pool.query<{ id: number }>('SELECT id FROM ledger_entries')).rows[0].id;
+    const refused = await call(`/api/ledger/entries/${id}`, { method: 'DELETE' }, '2026-11-30');
+    assert.equal(refused.status, 409);
+    assert.match(String(refused.data.error), /Date savings/);
+    assert.equal(await balance(), 600_000);
+    assert.equal((await entries()).length, 1);
+    // Once the account is removed the deposit is an ordinary entry again.
+    const account = (await pool.query<{ id: number }>('SELECT id FROM ledger_savings')).rows[0].id;
+    await call(`/api/ledger/savings/${account}`, { method: 'DELETE' }, '2026-11-30');
+    const removed = await call(`/api/ledger/entries/${id}`, { method: 'DELETE' }, '2026-11-30');
+    assert.equal(removed.status, 204);
+  });
+
   await t.test('a deleted entry does not come back; a goal using the asset shows', async () => {
     await reset();
     await create();
