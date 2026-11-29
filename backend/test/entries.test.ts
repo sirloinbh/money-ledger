@@ -153,6 +153,9 @@ function updateRace(categories: { kind: string; hidden: boolean }[]) {
   };
   return {
     query: async (text: string) => {
+      // #390 The kind of the entry, read first so a savings deposit is refused.
+      if (text.startsWith('SELECT kind FROM ledger_entries'))
+        return { rows: [{ kind: 'expense' }] };
       // The UPDATE also says "WHERE e.id = $1", so it is matched first.
       if (text.includes('ledger_entry_splits')) return { rows: [], rowCount: 0 };
       if (text.includes('UPDATE ledger_entries')) return { rows: [] };
