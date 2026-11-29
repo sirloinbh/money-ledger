@@ -15,9 +15,11 @@ import * as entries from './ledger/entries.js';
 import * as csv from './ledger/entry-csv.js';
 import * as fixedCosts from './ledger/fixed-costs.js';
 import * as loans from './ledger/loans.js';
+import * as payslips from './ledger/payslips.js';
 import * as periods from './ledger/periods.js';
 import * as recurring from './ledger/recurring.js';
 import * as rules from './ledger/rules.js';
+import * as settlement from './ledger/settlement.js';
 import * as summary from './ledger/summary.js';
 import * as trend from './ledger/trend.js';
 import * as accountsModule from './mock/accounts.js';
@@ -186,6 +188,40 @@ const table: Record<string, Operation> = {
     summary: 'Set the total salary of a year and return the new estimate',
     body: ['TaxSalaryBody', cardDeduction.salaryBody],
     status: [200, 400],
+  },
+  'GET /api/ledger/payslips': {
+    summary: 'List the payslips of a year with the year-to-date totals',
+    query: payslips.yearQuery,
+    status: [200, 400],
+  },
+  'POST /api/ledger/payslips': {
+    summary: 'Save a payslip and post its net pay as a salary income entry',
+    body: ['PayslipBody', payslips.payslipBody],
+    status: [201, 400, 409, 422],
+  },
+  'PUT /api/ledger/payslips/:id': {
+    summary: 'Edit a payslip and update the salary entry it posted',
+    body: ['PayslipBody', payslips.payslipBody],
+    status: [200, 400, 404, 409, 422],
+  },
+  'DELETE /api/ledger/payslips/:id': {
+    summary: 'Delete a payslip and the salary entry it posted',
+    status: [204, 400, 404],
+  },
+  'GET /api/ledger/settlements': {
+    summary:
+      'Read the year-end settlement record of a year with the payslip and card deduction figures',
+    query: settlement.yearQuery,
+    status: [200, 400],
+  },
+  'PUT /api/ledger/settlements': {
+    summary: 'Save the year-end settlement result of a year and post the refund or extra tax',
+    body: ['SettlementBody', settlement.settlementBody],
+    status: [200, 400],
+  },
+  'DELETE /api/ledger/settlements/:year': {
+    summary: 'Delete the settlement record of a year and the entry it posted',
+    status: [204, 400, 404],
   },
   'GET /api/ledger/recurring': {
     summary:
