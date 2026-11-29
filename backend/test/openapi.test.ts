@@ -32,6 +32,7 @@ const mounts: Record<string, string[]> = {
     '/api/ledger/categories',
     '/api/ledger/entries',
     '/api/ledger/fixed-costs',
+    '/api/ledger/loans',
     '/api/goals',
     '/api/ledger/recurring',
     '/api/ledger/tax',

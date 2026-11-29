@@ -13,6 +13,7 @@ const defaultLabels: Record<string, string> = {
   의료: 'Medical',
   여가: 'Leisure',
   기타: 'Other',
+  대출이자: 'Loan interest',
   급여: 'Salary',
   부수입: 'Side income',
   '세금 환급': 'Tax refund',

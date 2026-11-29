@@ -27,6 +27,8 @@ const enteredTables = [
   'ledger_entries',
   'ledger_fixed_cost_runs',
   'ledger_fixed_costs',
+  'ledger_loan_runs',
+  'ledger_loans',
   'ledger_payslip_lines',
   'ledger_payslips',
   'ledger_entry_photos',

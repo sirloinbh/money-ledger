@@ -14,6 +14,7 @@ import * as categories from './ledger/categories.js';
 import * as entries from './ledger/entries.js';
 import * as csv from './ledger/entry-csv.js';
 import * as fixedCosts from './ledger/fixed-costs.js';
+import * as loans from './ledger/loans.js';
 import * as payslips from './ledger/payslips.js';
 import * as periods from './ledger/periods.js';
 import * as recurring from './ledger/recurring.js';
@@ -252,6 +253,34 @@ const table: Record<string, Operation> = {
     summary: 'Confirm the amount of a variable fixed cost for a month',
     body: ['FixedCostConfirmBody', fixedCosts.confirmBody],
     status: [200, 400, 404],
+  },
+  'GET /api/ledger/loans': {
+    summary: 'List the loans with their paid months and the schedule of the months left',
+    status: [200],
+  },
+  'POST /api/ledger/loans': {
+    summary: 'Register a loan that adds its interest every month and lowers a debt asset',
+    body: ['LoanCreateBody', loans.createBody],
+    status: [201, 400, 422],
+  },
+  'PATCH /api/ledger/loans/:id': {
+    summary: 'Change a loan name, yearly rate, payment day or category (later months only)',
+    body: ['LoanUpdateBody', loans.updateBody],
+    status: [200, 400, 404, 422],
+  },
+  'DELETE /api/ledger/loans/:id': {
+    summary: 'Remove a loan and its schedule; the entries it added stay',
+    status: [204, 400, 404],
+  },
+  'POST /api/ledger/loans/generate': {
+    summary: 'Add the interest entries and principal payments of the loan months that are due',
+    status: [200],
+  },
+  'PUT /api/ledger/loans/:id/months/:month': {
+    params: { month: monthParam },
+    summary: 'Enter the interest and principal the bank really charged for the latest month',
+    body: ['LoanCorrectBody', loans.correctBody],
+    status: [200, 400, 404, 409, 422],
   },
   'GET /api/backup': {
     summary: 'Download every user table as one versioned JSON backup file',
