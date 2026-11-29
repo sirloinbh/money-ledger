@@ -33,6 +33,7 @@ const enteredTables = [
   'ledger_entry_splits',
   'ledger_recurring_dismissals',
   'ledger_tax_salaries',
+  'ledger_tax_settlements',
   'mock_accounts',
   'mock_cash_flows',
   'mock_holdings',

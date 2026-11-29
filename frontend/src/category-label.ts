@@ -15,6 +15,8 @@ const defaultLabels: Record<string, string> = {
   기타: 'Other',
   급여: 'Salary',
   부수입: 'Side income',
+  '세금 환급': 'Tax refund',
+  '납부 세금': 'Tax paid',
 };
 
 /** The label to show for a category's stored name. */

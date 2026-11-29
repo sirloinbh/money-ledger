@@ -18,6 +18,7 @@ import * as payslips from './ledger/payslips.js';
 import * as periods from './ledger/periods.js';
 import * as recurring from './ledger/recurring.js';
 import * as rules from './ledger/rules.js';
+import * as settlement from './ledger/settlement.js';
 import * as summary from './ledger/summary.js';
 import * as trend from './ledger/trend.js';
 import * as accountsModule from './mock/accounts.js';
@@ -204,6 +205,21 @@ const table: Record<string, Operation> = {
   },
   'DELETE /api/ledger/payslips/:id': {
     summary: 'Delete a payslip and the salary entry it posted',
+    status: [204, 400, 404],
+  },
+  'GET /api/ledger/settlements': {
+    summary:
+      'Read the year-end settlement record of a year with the payslip and card deduction figures',
+    query: settlement.yearQuery,
+    status: [200, 400],
+  },
+  'PUT /api/ledger/settlements': {
+    summary: 'Save the year-end settlement result of a year and post the refund or extra tax',
+    body: ['SettlementBody', settlement.settlementBody],
+    status: [200, 400],
+  },
+  'DELETE /api/ledger/settlements/:year': {
+    summary: 'Delete the settlement record of a year and the entry it posted',
     status: [204, 400, 404],
   },
   'GET /api/ledger/recurring': {

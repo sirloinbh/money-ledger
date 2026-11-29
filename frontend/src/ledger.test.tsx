@@ -21,6 +21,7 @@ vi.mock('./recurring-suggestions', () => ({
 }));
 vi.mock('./card-deduction', () => ({ CardDeductionEstimate: () => <p>section card-deduction</p> }));
 vi.mock('./payslips', () => ({ Payslips: () => <p>section payslips</p> }));
+vi.mock('./year-end', () => ({ YearEndSettlement: () => <p>section year-end</p> }));
 vi.mock('./categories', () => ({ CategoryManager: () => <p>section categories</p> }));
 
 const health: Health = { state: 'ok', today: '2026-11-29' };
@@ -48,7 +49,7 @@ test.each([
   ['/ledger', ['budget-progress', 'monthly-summary', 'monthly-trend']],
   ['/ledger?tab=entries', ['entries', 'uncategorized']],
   ['/ledger?tab=fixed-costs', ['fixed-costs', 'recurring']],
-  ['/ledger?tab=tax', ['card-deduction', 'payslips']],
+  ['/ledger?tab=tax', ['card-deduction', 'payslips', 'year-end']],
   ['/ledger?tab=categories', ['categories', 'rules']],
   ['/ledger?tab=nonsense', ['budget-progress', 'monthly-summary', 'monthly-trend']],
 ])('%s mounts only its own sections', (path, expected) => {
@@ -63,8 +64,8 @@ test('every section is in exactly one tab', () => {
     seen.push(...sections());
     unmount();
   }
-  expect(seen).toHaveLength(11);
-  expect(new Set(seen).size).toBe(11);
+  expect(seen).toHaveLength(12);
+  expect(new Set(seen).size).toBe(12);
 });
 
 test('choosing a tab writes it to the address and Overview clears it', () => {

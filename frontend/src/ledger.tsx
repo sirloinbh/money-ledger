@@ -14,6 +14,7 @@ import { MonthlyTrend } from './monthly-trend';
 import { Page } from './page';
 import { Payslips } from './payslips';
 import { RecurringSuggestions } from './recurring-suggestions';
+import { YearEndSettlement } from './year-end';
 
 /**
  * #213 Every section loads through the shared query layer under `ledgerKey`: a change in one section reloads the
@@ -61,6 +62,7 @@ export function LedgerPage({ health }: { health: Health }) {
           <>
             <Payslips />
             <CardDeductionEstimate />
+            <YearEndSettlement />
           </>
         ) : (
           <>

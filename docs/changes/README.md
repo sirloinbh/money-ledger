@@ -4,3 +4,4 @@ For each issue, create `<issue-number>-<slug>.md` and record the purpose, the ch
 
 - [300-receipt-photos.md](300-receipt-photos.md): receipt photos on entries (S3 behind a storage interface, backup includes them)
 - [391-payslips.md](391-payslips.md): monthly payslips, the net pay posted as a salary entry
+- [392-year-end-settlement.md](392-year-end-settlement.md): year-end tax settlement result posted as a refund or extra tax
