@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT } from '../contract.js';
 import { won } from '../money.js';
+import { payslipsOfYear } from './payslips.js';
 
 // #296 Estimate of the year-end tax "card deduction" (신용카드 등 사용금액 소득공제).
 // An ESTIMATE only. Rules used (sources and the date they were checked: docs/card-deduction.md):
@@ -110,7 +111,7 @@ export const salaryBody = z.object(
 type Methods = Record<'credit_card' | 'debit_card' | 'cash' | 'unknown', number>;
 
 async function cardDeductionFor(db: Pick<Pool, 'query'>, year: number) {
-  const [spent, salary] = await Promise.all([
+  const [spent, salary, payslips] = await Promise.all([
     db.query<{ payment_method: string | null; total: string }>(
       `SELECT payment_method, sum(amount)::text AS total FROM ledger_entries
        WHERE kind = 'expense' AND entry_date >= make_date($1, 1, 1) AND entry_date < make_date($1 + 1, 1, 1)
@@ -121,6 +122,7 @@ async function cardDeductionFor(db: Pick<Pool, 'query'>, year: number) {
       'SELECT total_salary FROM ledger_tax_salaries WHERE tax_year = $1',
       [year],
     ),
+    payslipsOfYear(db, year),
   ]);
   const totals: Methods = { credit_card: 0, debit_card: 0, cash: 0, unknown: 0 };
   for (const row of spent.rows)
@@ -129,6 +131,8 @@ async function cardDeductionFor(db: Pick<Pool, 'query'>, year: number) {
   return {
     year,
     totalSalary,
+    // #391 Base pay plus bonuses of the saved payslips this year; null when there are none.
+    payslipTotal: payslips.yearToDate.count > 0 ? payslips.yearToDate.totalPay : null,
     spending: {
       creditCard: totals.credit_card,
       debitCard: totals.debit_card,

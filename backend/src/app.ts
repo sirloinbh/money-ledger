@@ -18,6 +18,7 @@ import { categoriesRouter } from './ledger/categories.js';
 import { entriesRouter } from './ledger/entries.js';
 import { entryCsvRouter } from './ledger/entry-csv.js';
 import { fixedCostsRouter } from './ledger/fixed-costs.js';
+import { payslipsRouter } from './ledger/payslips.js';
 import { periodsRouter } from './ledger/periods.js';
 import { deleteEntryPhotos, photosRouter } from './ledger/photos.js';
 import { recurringRouter } from './ledger/recurring.js';
@@ -135,6 +136,7 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   app.use('/api/goals', goalsRouter(pool, { today }));
   app.use('/api/ledger/recurring', recurringRouter(pool, today));
   app.use('/api/ledger/tax', cardDeductionRouter(pool, { today }));
+  app.use('/api/ledger/payslips', payslipsRouter(pool, { today }));
   app.use('/api/ledger/rules', rulesRouter(pool));
   app.use('/api/ledger/summary', summaryRouter(pool));
   app.use('/api/reports', reportsRouter(pool, { today }));

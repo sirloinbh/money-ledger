@@ -8,6 +8,7 @@ import type { Health } from './health';
 import { MonthlySummary } from './monthly-summary';
 import { MonthlyTrend } from './monthly-trend';
 import { Page } from './page';
+import { Payslips } from './payslips';
 import { RecurringSuggestions } from './recurring-suggestions';
 
 /**
@@ -23,6 +24,7 @@ export function LedgerPage({ health }: { health: Health }) {
         <MonthlyTrend />
         <FixedCostManager />
         <RecurringSuggestions />
+        <Payslips />
         <CardDeductionEstimate />
         <EntryManager />
         <UncategorizedEntries />
