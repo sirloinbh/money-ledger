@@ -1,5 +1,4 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/ui/
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon } from 'lucide-react';
 import { Popover as PopoverPrimitive } from 'radix-ui';
 import {
   type ComponentProps,
@@ -10,6 +9,7 @@ import {
   useState,
 } from 'react';
 
+import { CalendarIcon, NextIcon, PreviousIcon, TimeIcon } from '../../lib/icons';
 import { cn } from '../../lib/utils';
 import { Button } from './button';
 import {
@@ -41,9 +41,9 @@ type FieldProps = Omit<
 >;
 
 const popoverClass =
-  'z-50 rounded-md border bg-popover p-3 text-popover-foreground shadow-md outline-none';
+  'z-[var(--z-popover)] rounded-md border bg-popover p-3 text-popover-foreground shadow-md outline-none';
 const cell =
-  'flex size-10 items-center justify-center rounded-md text-body-sm outline-none pointer-coarse:size-12 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40 group-aria-selected:bg-primary group-aria-selected:text-primary-foreground aria-[current=date]:font-semibold aria-[current=date]:underline';
+  'flex size-10 cursor-pointer items-center justify-center rounded-md text-body-sm outline-none pointer-coarse:size-12 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 group-aria-selected:bg-primary group-aria-selected:text-primary-foreground aria-[current=date]:font-semibold aria-[current=date]:underline';
 
 function Month({
   value,
@@ -104,7 +104,7 @@ function Month({
           aria-label="Previous month"
           onClick={() => setFocused(addMonths(focused, -1))}
         >
-          <ChevronLeftIcon aria-hidden />
+          <PreviousIcon aria-hidden />
         </Button>
         <div aria-live="polite" className="text-body-sm font-semibold">
           {monthTitle(focused)}
@@ -116,7 +116,7 @@ function Month({
           aria-label="Next month"
           onClick={() => setFocused(addMonths(focused, 1))}
         >
-          <ChevronRightIcon aria-hidden />
+          <NextIcon aria-hidden />
         </Button>
       </div>
       <table ref={grid} role="grid" aria-label={monthTitle(focused)} onKeyDown={onKeyDown}>
@@ -179,7 +179,7 @@ function PickerField({
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const Icon = icon === 'calendar' ? CalendarIcon : ClockIcon;
+  const Icon = icon === 'calendar' ? CalendarIcon : TimeIcon;
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Anchor asChild>
@@ -191,7 +191,7 @@ function PickerField({
             placeholder={placeholder}
             maxLength={maxLength}
             aria-label={label}
-            className="min-w-0 flex-1 md:pointer-coarse:text-base"
+            className="min-w-0 flex-1 md:pointer-coarse:text-body"
             value={value}
             onChange={(event) => onValueChange(event.target.value)}
           />
