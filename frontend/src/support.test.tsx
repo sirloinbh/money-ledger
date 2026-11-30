@@ -24,6 +24,9 @@ beforeEach(() => {
     vi.fn((url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
       calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url.includes('/support/programs')) {
+        return Promise.resolve(new Response(JSON.stringify({ programs: [] })));
+      }
       if (url.includes('/support/reminders')) {
         if (method === 'POST') {
           reminders = [

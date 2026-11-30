@@ -23,6 +23,7 @@ import * as savings from './ledger/savings.js';
 import * as settlement from './ledger/settlement.js';
 import * as summary from './ledger/summary.js';
 import * as support from './ledger/support.js';
+import * as supportPrograms from './ledger/support-programs.js';
 import * as supportReminders from './ledger/support-reminders.js';
 import * as trend from './ledger/trend.js';
 import * as accountsModule from './mock/accounts.js';
@@ -226,6 +227,12 @@ const table: Record<string, Operation> = {
   'DELETE /api/ledger/settlements/:year': {
     summary: 'Delete the settlement record of a year and the entry it posted',
     status: [204, 400, 404],
+  },
+  'GET /api/ledger/support/programs': {
+    summary:
+      'Search government support programs by name (Gov24 public data); it lists programs and cannot tell eligibility',
+    query: supportPrograms.programsQuery,
+    status: [200, 400, 502, 503],
   },
   'GET /api/ledger/support/reminders': {
     summary:
