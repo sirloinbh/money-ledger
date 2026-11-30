@@ -8,12 +8,14 @@ import { renderWithQuery } from './test/query';
 let urls: string[];
 let categoryFound: boolean;
 let calls: { method: string; url: string; body: unknown }[];
+let reminders: object[];
 let marked: { entryId: number; date: string; amount: number; program: string }[];
 
 beforeEach(() => {
   urls = [];
   calls = [];
   marked = [];
+  reminders = [];
   categoryFound = true;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-30T03:00:00Z'));
@@ -22,6 +24,29 @@ beforeEach(() => {
     vi.fn((url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
       calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url.includes('/support/reminders')) {
+        if (method === 'POST') {
+          reminders = [
+            {
+              id: 1,
+              name: 'Basic pension',
+              month: 3,
+              amount: 400_000,
+              note: '',
+              active: true,
+              paidAmount: null,
+              state: 'missed',
+            },
+          ];
+          return Promise.resolve(new Response(JSON.stringify({ id: 1 }), { status: 201 }));
+        }
+        if (method === 'DELETE') {
+          reminders = [];
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        if (method === 'PUT') return Promise.resolve(new Response(JSON.stringify({ id: 1 })));
+        return Promise.resolve(new Response(JSON.stringify({ year: 2026, reminders })));
+      }
       if (method === 'PUT') {
         marked = [{ entryId: 7, date: '2026-05-10', amount: 400_000, program: 'Child allowance' }];
         return Promise.resolve(new Response(JSON.stringify({ entryId: 7 })));
@@ -116,4 +141,32 @@ test('marks a deposit as support with a program name and removes the mark again'
   );
   await waitFor(() => expect(screen.queryByRole('list', { name: 'Marked deposits' })).toBeNull());
   expect(calls.find((call) => call.method === 'DELETE')?.url).toBe('/api/ledger/support/marks/7');
+});
+
+test('adds an expected payment, shows its state and deletes it', async () => {
+  renderWithQuery(<GovernmentSupport />);
+  expect(await screen.findByText('No expected payments yet.')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('Expected payment'), {
+    target: { value: 'Basic pension' },
+  });
+  fireEvent.change(screen.getByLabelText('Amount (optional)'), { target: { value: '400,000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add expected payment' }));
+
+  const list = await screen.findByRole('list', { name: 'Expected payments' });
+  await waitFor(() => expect(list).toHaveTextContent('Basic pension, month 3, ₩400,000: Missed'));
+  const post = calls.find((call) => call.method === 'POST');
+  expect(post?.body).toEqual({ name: 'Basic pension', month: 3, amount: 400_000 });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off Basic pension' }));
+  await waitFor(() =>
+    expect(
+      calls.find((call) => call.method === 'PUT' && call.url.includes('/reminders/1'))?.body,
+    ).toMatchObject({
+      active: false,
+    }),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Basic pension' }));
+  expect(await screen.findByText('No expected payments yet.')).toBeInTheDocument();
 });
