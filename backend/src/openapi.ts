@@ -23,6 +23,7 @@ import * as savings from './ledger/savings.js';
 import * as settlement from './ledger/settlement.js';
 import * as summary from './ledger/summary.js';
 import * as support from './ledger/support.js';
+import * as supportReminders from './ledger/support-reminders.js';
 import * as trend from './ledger/trend.js';
 import * as accountsModule from './mock/accounts.js';
 import * as longHold from './mock/long-hold.js';
@@ -224,6 +225,26 @@ const table: Record<string, Operation> = {
   },
   'DELETE /api/ledger/settlements/:year': {
     summary: 'Delete the settlement record of a year and the entry it posted',
+    status: [204, 400, 404],
+  },
+  'GET /api/ledger/support/reminders': {
+    summary:
+      'List the expected support payments with their state (paid, due, missed, upcoming) for a year',
+    query: supportReminders.remindersQuery,
+    status: [200, 400],
+  },
+  'POST /api/ledger/support/reminders': {
+    summary: 'Add an expected support payment',
+    body: ['SupportReminderBody', supportReminders.reminderBody],
+    status: [201, 400],
+  },
+  'PUT /api/ledger/support/reminders/:id': {
+    summary: 'Change an expected support payment',
+    body: ['SupportReminderBody', supportReminders.reminderBody],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/ledger/support/reminders/:id': {
+    summary: 'Delete an expected support payment',
     status: [204, 400, 404],
   },
   'GET /api/ledger/support/summary': {
