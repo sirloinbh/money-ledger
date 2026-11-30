@@ -14,6 +14,7 @@ import { notifyPickBought } from './kakao/pick-events.js';
 import { createKakaoService } from './kakao/service.js';
 import { skillConfigFromEnv } from './kakao/skill.js';
 import { budgetAlertQueue } from './ledger/budget-alert.js';
+import { supportProgramsFromEnv } from './ledger/support-programs.js';
 import { dayTradeQueue } from './mock/day-trade.js';
 import { longHoldQueue } from './mock/long-hold.js';
 import { snapshotOpenAccount } from './mock/snapshots.js';
@@ -46,6 +47,8 @@ if (!databaseUrl) throw new Error('DATABASE_URL is required');
 const pool = createPool(new Pool({ connectionString: databaseUrl }));
 const prices = sourcesFromEnv();
 const news = newsSourceFromEnv();
+// #433 The Gov24 program lookup needs DATA_GO_KR_SERVICE_KEY; without it the lookup answers 503.
+const supportPrograms = supportProgramsFromEnv();
 const kis = liveSourceFromEnv();
 const claude = claudeFromEnv();
 // PRICE_JOBS=off still works (the old switch); JOBS_MODE=off|send is the shared one (docs: price-source.md).
@@ -73,6 +76,7 @@ const pick: PickDeps | undefined = claude
 // #300 Receipt photos go to the private bucket named by PHOTO_BUCKET; without it photos are off.
 const server = createApp(pool, {
   photoStorage: storageFromEnv(),
+  supportPrograms,
   prices,
   kis,
   priceLog: logPriceEvent,

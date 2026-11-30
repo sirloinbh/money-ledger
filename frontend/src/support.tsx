@@ -13,6 +13,7 @@ import { serviceToday } from './lib/format';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { useLoadError } from './query-reads';
+import { SupportPrograms } from './support-programs';
 import { SupportReminders } from './support-reminders';
 
 // #430 Government support received: the yearly total and the monthly totals of the income category
@@ -203,6 +204,7 @@ export function GovernmentSupport() {
             </ul>
           </div>
           <SupportReminders year={year} showError={showError} showStatus={showStatus} />
+          <SupportPrograms />
         </CardContent>
       </Card>
     </section>
