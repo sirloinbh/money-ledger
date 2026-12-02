@@ -1,5 +1,5 @@
 {
-  "centralSha": "f218093dd067d29029bd36d278d53506da1b5c28",
+  "centralSha": "7322543b128d9b2be6d2cfcede0ce3a42b380869",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -1309,7 +1309,7 @@
     },
     "frontend/src/lib/apps.ts": {
       "mode": "full",
-      "sha256": "0378acc8f36cef3cefdbf5566f4bc6a42bf64a57700868db7d68d75e10ce1f02",
+      "sha256": "d6cbfeea35c5e642c84dfc4ac2eceb85d95cebe98adaaae091b32d00405d3d0b",
       "source": "design-system/delivery/ui/frontend/src/lib/apps.ts.tmpl"
     },
     "frontend/src/lib/auth-config.ts": {
