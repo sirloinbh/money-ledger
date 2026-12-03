@@ -55,7 +55,10 @@ test('AI tools: list entries with scopes, signatures and audit rows', { skip: !u
     };
     assert.deepEqual(
       tools.map((t) => [t.name, t.annotations.readOnlyHint]),
-      [['list_entries', true]],
+      [
+        ['today_summary', true],
+        ['list_entries', true],
+      ],
     );
 
     const range = { from: '2040-04-01', to: '2040-04-01' };

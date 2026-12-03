@@ -5,7 +5,9 @@ import { z } from 'zod/v4';
 
 import { serviceDate as date } from './contract.js';
 import { listEntries } from './ledger/entries.js';
+import { serviceDate as today } from './standard/http.js';
 import { defineTool } from './standard/tools.js';
+import { todaySummary } from './today-summary.js';
 
 type Db = Pick<Pool, 'query'>;
 
@@ -27,6 +29,18 @@ const listInput = z
   );
 
 export const tools = [
+  defineTool({
+    name: 'today_summary',
+    description:
+      "Today's figures of this app for the home screen: a headline, up to 4 label/value pairs, whether anything was recorded, and the app path to open. Counts and totals only; no memos or merchants.",
+    input: z.object({ date: z.iso.date().optional() }),
+    access: 'read',
+    action: 'read',
+    entity: 'summary',
+    run: async ({ date: day }, { db }: { db: Db }) => ({
+      result: await todaySummary(db, day ?? today()),
+    }),
+  }),
   defineTool({
     name: 'list_entries',
     description:
