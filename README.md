@@ -1,42 +1,60 @@
-# Household ledger, assets, and mock investing
+# Household ledger and assets
 
-A personal service for recording and visualizing money-related activity with a household ledger, an asset portfolio, and mock investing. The user is a single person, and the service runs locally without login.
+A personal service for recording income and spending and an asset portfolio, to see the flow of money. There is one user (me); in production the app sits behind the shared owner-only sign-in.
 
-## Development standard
+## What and why
 
-Node.js **24.21.0**, npm **11.19.0**. Install with `npm ci --ignore-scripts` (after the user confirms), format with `npm run format`, and run the full verification with `npm run check`. The full standard follows the [development environment setup document](docs/project-setup.md) and [AGENTS.md](AGENTS.md).
+I wanted my household money in one place: what came in, what went out, what I own, and whether I am on track for my goals. The ledger records daily entries and fixed costs, the portfolio values my assets at the latest closing prices, and reports roll both up by month and year. Mock trading used to be part of this app; it moved to its own app ([#1226](https://github.com/sirloinbh/project-standards/issues/1226)). It is a single-owner tool, so there is no sign-up and nothing is shown to anyone else.
 
-Changes go through this order: **GitHub issue → branch named with the issue number → implementation, tests, and docs record → `npm run check` → PR → automatic code review (at most 2 rounds) → agent merge after CI passes**.
+## Screenshots
+
+Screenshots arrive with the screenshot work in [project-standards#1304](https://github.com/sirloinbh/project-standards/issues/1304).
+
+## Demo
+
+The app runs at `money-ledger.<root domain>` behind the shared owner-only sign-in, so there is no public demo. To try it, follow [Run](#run).
+
+## Features
+
+- **Ledger**: income and spending entries with splits, receipt photos, categories with rules that classify new entries, CSV import and export, and card statement import.
+- **Fixed costs and recurring**: fixed costs, recurring-entry suggestions, loans, savings, and prepaid balances.
+- **Tax**: card deduction tracking, payslips, and a year-end view.
+- **Asset portfolio**: assets with allocation and net-worth history, investment income, and valuation in KRW at the latest stored closing price and exchange rate (KRW and USD).
+- **Goals and budgets**: savings goals with a target amount and date, and budget progress by category.
+- **Reports and dashboard**: day log, monthly summary and trend, category share, and saved reports.
+- **Support programs**: a list of public support programs with reminders.
+- **KakaoTalk summaries**: a daily summary and alerts sent to me through KakaoTalk.
+- **Backup** and read tools for shared-ai: entries and a daily summary can be asked about through the shared AI service.
+
+## Architecture
+
+```text
+ price sources (KRX, Tiingo, Eximbank)
+          |
+          v
+ pg-boss jobs ---> Express API ---> PostgreSQL
+ (daily prices)         |
+                        +--> React app (ledger, portfolio, goals, reports)
+                        +--> shared-auth (owner-only sign-in)
+                        +--> shared-ai (read tools)
+```
+
+- `backend/`: Express 5 API with Zod validation, and the job runner (pg-boss) that fetches prices once a day.
+- `frontend/`: React 19, Vite, TanStack Query, Recharts and Tailwind, with the shared design system.
+- `database/`: plain SQL migrations.
+- Sign-in comes from [shared-auth](https://github.com/sirloinbh/shared-auth); the AWS infrastructure lives in [shared-aws-infrastructure](https://github.com/sirloinbh/shared-aws-infrastructure).
+
+## Technical highlights
+
+- **Money is never a float.** KRW amounts are whole-won `bigint`; quantities, unit prices and exchange rates are `numeric` and travel as decimal strings. Rounding happens once, in SQL, so a stored trade amount never changes when a rate moves later. The rules are in [AGENTS.project.md](AGENTS.project.md).
+- **Closing prices only, from documented sources.** [docs/price-source.md](docs/price-source.md) records why each source was chosen (terms, limits, cost) before any adapter used it.
+- **Classification you can audit.** Rules classify entries first and the reasoning is written down in [docs/ai-classification.md](docs/ai-classification.md).
 
 ## Run
 
 ```powershell
-Copy-Item .env.example .env
+Copy-Item .env.example .env   # change the password, then run
 docker compose up --build -d
 ```
 
-Open http://localhost:8105 . Change the password in `.env` before you run it. Data is stored in the `money-ledger-data` volume, and `docker compose down -v` deletes the data.
-
-Development run:
-
-```powershell
-docker compose up -d db
-npm run dev
-```
-
-Vite http://localhost:5205, API http://localhost:3105/api/health, host DB port 15405.
-
-## Verification
-
-- `npm run check`: format, lint, types, tests, the skill sync check, and the build.
-- DB integration tests need `TEST_DATABASE_URL` for a dedicated test DB with the migrations applied. They are skipped without it. The backend test files run four at a time, each on its own copy of that DB (`backend/test/test-database.ts`, #184), so the DB user needs to be allowed to create databases, and nothing else may be connected to the test DB while the tests run.
-- GitHub Actions runs the full checks with a PostgreSQL service and builds the Docker images.
-
-## Repository layout
-
-This repository is an umbrella monorepo that holds the whole source. `frontend`, `backend`, and `database` are synced with `git subtree split` to the private deploy repositories `money-ledger-frontend`, `money-ledger-backend`, and `money-ledger-db` (`scripts/push-repositories.ps1`, only on request). The AWS infrastructure is managed in the shared repository `shared-aws-infrastructure`.
-
-## Docs
-
-- [AI instructions](AGENTS.md) · [Claude instructions](CLAUDE.md) · [DB](database/README.md)
-- [Change records](docs/changes/README.md) · [Daily logs](docs/daily/README.md) · [Next steps](docs/next-steps/README.md)
+Open http://localhost:8105 . Data is stored in the `money-ledger-data` volume; `docker compose down -v` deletes it. Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).
