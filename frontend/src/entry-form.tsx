@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Combobox } from './components/ui/combobox';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
-import { kindLabel, selectClass } from './entry-filters-state';
+import { NativeSelect } from './components/ui/native-select';
+import { kindLabel } from './entry-filters-state';
 import {
   type Category,
   type Draft,
@@ -49,9 +50,8 @@ function SplitEditor({
         >
           <div className="col-span-2 flex flex-col gap-1 sm:col-span-1">
             <Label htmlFor={`entry-part-category-${index}`}>Part {index + 1} category</Label>
-            <select
+            <NativeSelect
               id={`entry-part-category-${index}`}
-              className={selectClass}
               value={part.categoryId}
               onChange={(event) => set(index, { categoryId: event.target.value })}
             >
@@ -63,7 +63,7 @@ function SplitEditor({
                     : categoryLabel(category.name)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={`entry-part-amount-${index}`}>Part {index + 1} amount</Label>
@@ -214,9 +214,8 @@ export function EntryForm({
           {draft.splits.length === 0 ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="entry-category">Category</Label>
-              <select
+              <NativeSelect
                 id="entry-category"
-                className={selectClass}
                 value={stale ? 'stale' : categoryId}
                 aria-invalid={(invalid === 'category' && stale) || undefined}
                 aria-describedby={invalid === 'category' ? 'entries-notice' : undefined}
@@ -238,7 +237,7 @@ export function EntryForm({
                       : categoryLabel(category.name)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               {draft.kind === 'expense' ? (
                 <Button
                   type="button"
@@ -264,9 +263,8 @@ export function EntryForm({
           {draft.kind === 'expense' ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="entry-payment-method">Paid with</Label>
-              <select
+              <NativeSelect
                 id="entry-payment-method"
-                className={selectClass}
                 value={draft.paymentMethod}
                 onChange={(event) =>
                   onChange({ paymentMethod: event.target.value as PaymentMethod | '' })
@@ -278,7 +276,7 @@ export function EntryForm({
                     {paymentMethodLabel[method]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           ) : null}
           <div className="flex flex-col gap-2">

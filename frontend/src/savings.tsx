@@ -11,8 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './com
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
-import { selectClass } from './entry-filters-state';
 import { addDueOnce } from './fixed-costs-api';
 import { formatWon, withoutThousands, wonFromDigits } from './format';
 import { ledgerKeys, refreshLedger } from './ledger-query';
@@ -468,9 +468,8 @@ function SavingsForm({
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${prefix}-interestType`}>Interest</Label>
-              <select
+              <NativeSelect
                 {...field('interestType')}
-                className={selectClass}
                 value={draft.interestType}
                 onChange={(event) => change({ interestType: event.target.value as InterestType })}
               >
@@ -479,7 +478,7 @@ function SavingsForm({
                     {interestLabels[key]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${prefix}-startMonth`}>First deposit month</Label>
@@ -492,9 +491,8 @@ function SavingsForm({
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${prefix}-assetId`}>Cash asset it fills</Label>
-              <select
+              <NativeSelect
                 {...field('assetId')}
-                className={selectClass}
                 value={draft.assetId}
                 onChange={(event) => change({ assetId: event.target.value })}
               >
@@ -504,7 +502,7 @@ function SavingsForm({
                     {asset.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           </>
         )}

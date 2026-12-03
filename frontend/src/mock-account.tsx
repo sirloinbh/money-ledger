@@ -199,13 +199,11 @@ export function MockAccount() {
             <dl className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1 rounded-xl border px-4 py-3">
                 <dt className="text-body-sm text-muted-foreground">Cash balance</dt>
-                <dd className="text-lg font-semibold tabular-nums">{formatWon(account.cashKrw)}</dd>
+                <dd className="text-title tabular-nums">{formatWon(account.cashKrw)}</dd>
               </div>
               <div className="flex flex-col gap-1 rounded-xl border px-4 py-3">
                 <dt className="text-body-sm text-muted-foreground">Starting amount</dt>
-                <dd className="text-lg font-semibold tabular-nums">
-                  {formatWon(account.initialCashKrw)}
-                </dd>
+                <dd className="text-title tabular-nums">{formatWon(account.initialCashKrw)}</dd>
               </div>
             </dl>
             {/* Keyed by account, so an open order form and its state never carry over to a reset account. */}

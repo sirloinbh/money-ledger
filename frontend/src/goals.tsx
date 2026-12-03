@@ -6,8 +6,8 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
-import { selectClass } from './entry-filters-state';
 import { formatWon, withoutThousands, wonFromDigits } from './format';
 import type { Health } from './health';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
@@ -403,22 +403,20 @@ function GoalForm({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${prefix}-source`}>Progress comes from</Label>
-          <select
+          <NativeSelect
             id={`${prefix}-source`}
-            className={selectClass}
             value={draft.source}
             onChange={(event) => change({ source: event.target.value as Draft['source'] })}
           >
             <option value="surplus">Monthly surplus (income minus spending)</option>
             <option value="asset">An asset account</option>
-          </select>
+          </NativeSelect>
         </div>
         {draft.source === 'asset' ? (
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${prefix}-assetId`}>Asset account</Label>
-            <select
+            <NativeSelect
               id={`${prefix}-assetId`}
-              className={selectClass}
               value={draft.assetId}
               onChange={(event) => change({ assetId: event.target.value })}
             >
@@ -428,7 +426,7 @@ function GoalForm({
                   {asset.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         ) : null}
       </div>

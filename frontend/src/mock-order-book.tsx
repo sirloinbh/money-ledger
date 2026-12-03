@@ -25,8 +25,8 @@ function Rows({ levels, side }: { levels: Level[]; side: 'ask' | 'bid' }) {
         side === 'ask' ? 'text-blue-700 dark:text-blue-300' : 'text-red-700 dark:text-red-300'
       }
     >
-      <td className="py-0.5 pr-4 text-right tabular-nums">{formatDecimal(level.price)}</td>
-      <td className="py-0.5 text-right tabular-nums">{formatDecimal(level.quantity)}</td>
+      <td className="py-1 pr-4 text-right tabular-nums">{formatDecimal(level.price)}</td>
+      <td className="py-1 text-right tabular-nums">{formatDecimal(level.quantity)}</td>
     </tr>
   ));
 }

@@ -9,8 +9,8 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
-import { selectClass } from './entry-filters-state';
 import { addDueOnce, fixedCostsPath } from './fixed-costs-api';
 import { formatWon, withoutThousands, wonFromDigits } from './format';
 import { ledgerKeys, refreshLedger } from './ledger-query';
@@ -584,9 +584,8 @@ function FixedCostForm({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${prefix}-categoryId`}>Category</Label>
-          <select
+          <NativeSelect
             id={`${prefix}-categoryId`}
-            className={selectClass}
             value={draft.categoryId}
             aria-invalid={invalid === 'categoryId' || undefined}
             aria-describedby={
@@ -607,7 +606,7 @@ function FixedCostForm({
                   : categoryLabel(category.name)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${prefix}-amount`}>

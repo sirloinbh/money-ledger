@@ -149,7 +149,7 @@ const amount = new Intl.NumberFormat('en-US');
 function TrendTable({ months }: { months: TrendMonth[] }) {
   return (
     <div className="mt-3 overflow-x-auto">
-      <table className="w-full text-body-sm whitespace-nowrap tabular-nums max-sm:text-xs">
+      <table className="w-full text-body-sm whitespace-nowrap tabular-nums">
         <caption className="sr-only">Monthly income, expense, and balance</caption>
         <thead>
           <tr className="border-b text-left text-muted-foreground">

@@ -134,8 +134,6 @@ export const typeOrder = Object.keys(typeLabels) as AssetType[];
 export const typeLabel = (type: string) => typeLabels[type as AssetType] ?? type;
 // #46 Types that can have buy and sell records (decision 2026-11-08).
 export const tradeableTypes: readonly AssetType[] = ['stock', 'other'];
-export const selectClass =
-  'flex h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none pointer-coarse:min-h-11 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-body-sm dark:bg-input/30';
 
 export const emptyDraft = (): Draft => ({
   name: '',

@@ -177,7 +177,7 @@ function ReportBody({ report }: { report: Report }) {
           <dl className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-body-sm text-muted-foreground">Spent</dt>
-              <dd className="text-lg font-semibold tabular-nums">{formatWon(report.total)}</dd>
+              <dd className="text-title tabular-nums">{formatWon(report.total)}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-body-sm text-muted-foreground">{label}</dt>
@@ -232,7 +232,7 @@ function ReportBody({ report }: { report: Report }) {
               <ul aria-label="Overspending" className="flex flex-col gap-2">
                 {report.overspending.map((item) => (
                   <li key={item.categoryId} className="flex items-start gap-2 text-body-sm">
-                    <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
+                    <CircleAlert aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
                     <p className="min-w-0 break-words">
                       <span className="font-medium">{shownName(item)}</span>
                       {': '}

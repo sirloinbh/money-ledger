@@ -64,7 +64,7 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
     >
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-muted-foreground">
         {trendSeries.map((series) => (
-          <li key={series.key} className="flex items-center gap-1.5">
+          <li key={series.key} className="flex items-center gap-2">
             <span
               aria-hidden
               className="h-0.5 w-4 rounded-full"

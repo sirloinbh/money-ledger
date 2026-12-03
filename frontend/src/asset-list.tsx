@@ -37,7 +37,7 @@ export function Summary({ totals }: { totals: Totals }) {
         {items.map((item) => (
           <div key={item.label} className="flex flex-col gap-1 rounded-xl border px-4 py-3">
             <dt className="text-body-sm text-muted-foreground">{item.label}</dt>
-            <dd className="text-lg font-semibold tabular-nums">{item.value}</dd>
+            <dd className="text-title tabular-nums">{item.value}</dd>
           </div>
         ))}
       </dl>

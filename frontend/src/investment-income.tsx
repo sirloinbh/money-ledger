@@ -4,8 +4,8 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
-import { selectClass } from './entry-filters-state';
 import { formatUsd, formatWon, realDate, withoutThousands, wonFromDigits } from './format';
 import { serviceToday } from './lib/format';
 import { type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
@@ -111,9 +111,8 @@ export function InvestmentIncome() {
         <>
           <div className="flex flex-col gap-2 sm:max-w-40">
             <Label htmlFor="income-year">Year</Label>
-            <select
+            <NativeSelect
               id="income-year"
-              className={selectClass}
               value={data.year}
               onChange={(event) => setYear(Number(event.target.value))}
             >
@@ -122,7 +121,7 @@ export function InvestmentIncome() {
                   {value}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <Card>
             <CardHeader>
@@ -344,9 +343,8 @@ function IncomeForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="income-assetId">Holding</Label>
-          <select
+          <NativeSelect
             id="income-assetId"
-            className={selectClass}
             value={draft.assetId}
             onChange={(event) => change({ assetId: event.target.value })}
           >
@@ -356,19 +354,18 @@ function IncomeForm({
                 {asset.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="income-kind">Type</Label>
-          <select
+          <NativeSelect
             id="income-kind"
-            className={selectClass}
             value={draft.kind}
             onChange={(event) => change({ kind: event.target.value as Draft['kind'] })}
           >
             <option value="dividend">Dividend</option>
             <option value="interest">Interest</option>
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="income-receivedOn">Date received</Label>

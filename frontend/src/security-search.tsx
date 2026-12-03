@@ -325,7 +325,7 @@ function SecurityDetail({
             <dt className="text-body-sm text-muted-foreground">Current price (close)</dt>
             {quote ? (
               <dd className="flex flex-col gap-1">
-                <span className="text-lg font-semibold tabular-nums">{formatClose(quote)}</span>
+                <span className="text-title tabular-nums">{formatClose(quote)}</span>
                 <span
                   className={
                     quote.stale
@@ -343,7 +343,7 @@ function SecurityDetail({
               </dd>
             ) : (
               <dd className="flex flex-col gap-1">
-                <span className="text-lg font-semibold">No quote</span>
+                <span className="text-title">No quote</span>
                 <span className="text-caption text-muted-foreground">
                   {issueText[quoteIssue ?? 'none']}
                 </span>
@@ -357,16 +357,14 @@ function SecurityDetail({
               </dt>
               {fx ? (
                 <dd className="flex flex-col gap-1">
-                  <span className="text-lg font-semibold tabular-nums">
-                    ₩{formatDecimal(fx.fxRate)}
-                  </span>
+                  <span className="text-title tabular-nums">₩{formatDecimal(fx.fxRate)}</span>
                   <span className="text-caption text-muted-foreground">
                     {fx.stale ? 'Rate delayed · ' : ''}
                     as of {formatMonthDay(fx.rateDate)}
                   </span>
                 </dd>
               ) : (
-                <dd className="text-lg font-semibold">No exchange rate</dd>
+                <dd className="text-title">No exchange rate</dd>
               )}
             </div>
           ) : null}
