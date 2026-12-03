@@ -3,8 +3,8 @@ import { type ChangeEvent, useRef, useState } from 'react';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
-import { selectClass } from './entry-filters-state';
 import { formatWon } from './format';
 import { requestForm, type RequestOptions } from './lib/api';
 import { plural } from './lib/format';
@@ -153,9 +153,8 @@ export function CardImport({ onImported }: { onImported: () => void }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <Label htmlFor="card-import-kind">Which download</Label>
-            <select
+            <NativeSelect
               id="card-import-kind"
-              className={selectClass}
               value={kind}
               onChange={(event) => {
                 setKind(event.target.value as Kind);
@@ -164,19 +163,18 @@ export function CardImport({ onImported }: { onImported: () => void }) {
             >
               <option value="domestic">Domestic use</option>
               <option value="foreign">Foreign use</option>
-            </select>
+            </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="card-import-method">Card type</Label>
-            <select
+            <NativeSelect
               id="card-import-method"
-              className={selectClass}
               value={method}
               onChange={(event) => setMethod(event.target.value as 'credit_card' | 'debit_card')}
             >
               <option value="credit_card">Credit card</option>
               <option value="debit_card">Debit card</option>
-            </select>
+            </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="card-import-file">Usage history file</Label>
@@ -185,7 +183,7 @@ export function CardImport({ onImported }: { onImported: () => void }) {
               id="card-import-file"
               type="file"
               accept=".xls,application/vnd.ms-excel"
-              className="text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:py-1.5 file:text-sm"
+              className="text-body-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:py-2 file:text-body-sm"
               onChange={choose}
             />
           </div>
@@ -208,7 +206,10 @@ export function CardImport({ onImported }: { onImported: () => void }) {
                 : `${plural(adding, 'payment')} to add, ${changing} to change`}
             </h4>
             {problems.length > 0 ? (
-              <ul aria-label="Rows that cannot be read" className="flex flex-col gap-1 text-sm">
+              <ul
+                aria-label="Rows that cannot be read"
+                className="flex flex-col gap-1 text-body-sm"
+              >
                 {problems.slice(0, shownRows).map((problem) => (
                   <li key={problem.line}>
                     <span className="font-medium">Row {problem.line}</span>: {problem.message}
@@ -218,13 +219,13 @@ export function CardImport({ onImported }: { onImported: () => void }) {
             ) : (
               <>
                 {preview.authorizations > 0 ? (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-caption">
                     {plural(preview.authorizations, 'card-check authorization')} with no amount left
                     out.
                   </p>
                 ) : null}
                 {candidates > 0 ? (
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex items-center gap-2 text-body-sm">
                     <input
                       type="checkbox"
                       checked={skipCandidates}
@@ -234,7 +235,7 @@ export function CardImport({ onImported }: { onImported: () => void }) {
                     day and amount)
                   </label>
                 ) : null}
-                <ul aria-label="Payments in the file" className="flex flex-col gap-1 text-sm">
+                <ul aria-label="Payments in the file" className="flex flex-col gap-1 text-body-sm">
                   {preview.rows.slice(0, shownRows).map((row) => (
                     <li key={row.line} className="flex flex-wrap gap-x-3">
                       <span>{row.date}</span>
@@ -249,7 +250,7 @@ export function CardImport({ onImported }: { onImported: () => void }) {
                   ))}
                 </ul>
                 {preview.rows.length > shownRows ? (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-caption">
                     And {plural(preview.rows.length - shownRows, 'more payment')}.
                   </p>
                 ) : null}

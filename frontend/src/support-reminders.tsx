@@ -4,7 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
-import { selectClass } from './entry-filters-state';
+import { NativeSelect } from './components/ui/native-select';
 import { formatWon, wonFromDigits } from './format';
 import { refreshLedger } from './ledger-query';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
@@ -165,9 +165,8 @@ export function SupportReminders({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="reminder-month">Month</Label>
-          <select
+          <NativeSelect
             id="reminder-month"
-            className={selectClass}
             value={form.month}
             onChange={(event) => setForm({ ...form, month: event.target.value })}
           >
@@ -176,7 +175,7 @@ export function SupportReminders({
                 {index + 1}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="reminder-amount">Amount (optional)</Label>

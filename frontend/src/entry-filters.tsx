@@ -4,13 +4,13 @@ import { categoryLabel } from './category-label';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import {
   type FilterCategory,
   type Filters,
   kindLabel,
   monthRange,
   periodLabel,
-  selectClass,
   shiftMonth,
 } from './entry-filters-state';
 
@@ -136,9 +136,8 @@ export function EntryFilters({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="filter-kind">Kind</Label>
-          <select
+          <NativeSelect
             id="filter-kind"
-            className={selectClass}
             value={draft.kind}
             onChange={(event) => {
               const kind = event.target.value as Filters['kind'];
@@ -154,13 +153,12 @@ export function EntryFilters({
             <option value="">All</option>
             <option value="expense">Expense</option>
             <option value="income">Income</option>
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="filter-category">Category</Label>
-          <select
+          <NativeSelect
             id="filter-category"
-            className={selectClass}
             value={draft.category}
             onChange={(event) => change({ category: event.target.value })}
           >
@@ -177,7 +175,7 @@ export function EntryFilters({
                   .join(' ')}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="col-span-2 flex flex-col gap-2">
           <Label htmlFor="filter-q">Search</Label>

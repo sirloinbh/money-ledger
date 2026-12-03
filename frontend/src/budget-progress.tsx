@@ -376,7 +376,7 @@ function SpendingReview({
             <ul aria-label="Overspending" className="flex flex-col gap-2">
               {flagged.map((budget) => (
                 <li key={budget.categoryId} className="flex items-start gap-2 text-body-sm">
-                  <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
+                  <CircleAlert aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
                   <p className="min-w-0 break-words">
                     <span className="font-medium">{shownName(budget)}</span>
                     {': '}

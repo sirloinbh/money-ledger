@@ -5,8 +5,8 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
-import { selectClass } from './entry-filters-state';
 import { formatWon, wonFromDigits } from './format';
 import { refreshLedger } from './ledger-query';
 import { serviceToday } from './lib/format';
@@ -164,9 +164,8 @@ export function YearEndSettlement() {
           ) : null}
           <div className="flex flex-col gap-2 sm:max-w-xs">
             <Label htmlFor="year-end-year">Tax year</Label>
-            <select
+            <NativeSelect
               id="year-end-year"
-              className={selectClass}
               value={year}
               onChange={(event) => choose(Number(event.target.value))}
             >
@@ -175,7 +174,7 @@ export function YearEndSettlement() {
                   {value}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           {!data ? (
             notice.notice?.kind === 'error' ? null : (

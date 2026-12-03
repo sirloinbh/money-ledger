@@ -5,6 +5,7 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { formatDateTime, formatDecimal, formatWon, realDate, sharesOf } from './format';
 import { type RequestError, requestJson } from './lib/api';
@@ -39,8 +40,6 @@ type Page = {
 type Filter = { from: string; to: string; securityId: string };
 
 const emptyFilter: Filter = { from: '', to: '', securityId: '' };
-const selectClass =
-  'flex h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none pointer-coarse:min-h-11 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-body-sm dark:bg-input/30';
 
 /** The reason a filter cannot be sent, or null. Mirrors the server rules. */
 function filterProblem(filter: Filter) {
@@ -199,9 +198,8 @@ export function MockHistory({ accountId }: { accountId: number }) {
           </div>
           <div className="col-span-2 flex flex-col gap-2 sm:col-span-1">
             <Label htmlFor="mock-history-security">Security</Label>
-            <select
+            <NativeSelect
               id="mock-history-security"
-              className={selectClass}
               value={draft.securityId}
               onChange={(event) => setDraft({ ...draft, securityId: event.target.value })}
             >
@@ -211,7 +209,7 @@ export function MockHistory({ accountId }: { accountId: number }) {
                   {securityName(security)} ({security.symbol})
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="col-span-2 flex gap-2 sm:col-span-1">
             <Button type="submit">Apply</Button>

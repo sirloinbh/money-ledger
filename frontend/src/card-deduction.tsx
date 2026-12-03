@@ -5,8 +5,8 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
-import { selectClass } from './entry-filters-state';
 import { formatWon, wonFromDigits } from './format';
 import { refreshLedger } from './ledger-query';
 import { serviceToday } from './lib/format';
@@ -95,9 +95,8 @@ export function CardDeductionEstimate() {
           <Notice id="card-deduction-notice" notice={notice.notice} />
           <div className="flex flex-col gap-2 sm:max-w-xs">
             <Label htmlFor="card-deduction-year">Year</Label>
-            <select
+            <NativeSelect
               id="card-deduction-year"
-              className={selectClass}
               value={year}
               onChange={(event) => setYear(Number(event.target.value))}
             >
@@ -106,7 +105,7 @@ export function CardDeductionEstimate() {
                   {value}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <form onSubmit={(event) => void save(event)} className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-2">

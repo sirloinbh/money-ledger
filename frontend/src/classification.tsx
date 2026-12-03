@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './com
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { formatWon } from './format';
 import { ledgerKeys, useLedgerList } from './ledger-query';
@@ -38,8 +39,6 @@ type Rule = {
 
 const kindLabel: Record<Kind, string> = { expense: 'Expense', income: 'Income' };
 const kinds = ['expense', 'income'] as const;
-const selectClass =
-  'flex h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none pointer-coarse:min-h-11 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-body-sm dark:bg-input/30';
 const checkboxClass = 'size-4 accent-primary';
 
 /** Visible categories grouped by kind, for a <select>. */
@@ -331,9 +330,8 @@ export function UncategorizedEntries() {
           <div className="grid gap-4 md:grid-cols-2 md:items-end">
             <div className="flex flex-col gap-2">
               <Label htmlFor="classify-category">Category to apply</Label>
-              <select
+              <NativeSelect
                 id="classify-category"
-                className={selectClass}
                 value={categoryId}
                 aria-invalid={categoryInvalid || undefined}
                 aria-describedby={categoryInvalid ? 'uncategorized-notice' : undefined}
@@ -344,7 +342,7 @@ export function UncategorizedEntries() {
               >
                 <option value="">Choose</option>
                 <CategoryOptions categories={categories} />
-              </select>
+              </NativeSelect>
             </div>
             <label className="flex items-center gap-2 text-body-sm">
               <input
@@ -501,9 +499,8 @@ export function RuleManager() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="rule-category">Category</Label>
-              <select
+              <NativeSelect
                 id="rule-category"
-                className={selectClass}
                 value={categoryId}
                 {...fieldProps('category')}
                 onChange={(event) => {
@@ -513,7 +510,7 @@ export function RuleManager() {
               >
                 <option value="">Choose</option>
                 <CategoryOptions categories={categories} />
-              </select>
+              </NativeSelect>
             </div>
             <Button type="submit" aria-busy={busy || undefined}>
               {busy ? 'Saving…' : 'Add rule'}

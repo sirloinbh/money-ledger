@@ -492,7 +492,7 @@ export function AssetTrades({
             const costs = trade.feeKrw + trade.taxKrw;
             return (
               <li key={trade.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <div className="flex min-w-0 flex-col gap-0.5 text-body-sm">
+                <div className="flex min-w-0 flex-col gap-1 text-body-sm">
                   <span className="break-words">
                     {trade.tradedOn} · {sideLabels[trade.side]} · {formatDecimal(trade.quantity)} ×{' '}
                     {priceText(trade.price, trade.currency)}

@@ -25,7 +25,7 @@ export function PeriodTable({
   const total = sumRows(rows);
   return (
     <div aria-busy={loading || undefined} className={loading ? 'opacity-60' : undefined}>
-      <table className="w-full text-body-sm whitespace-nowrap tabular-nums max-sm:text-xs">
+      <table className="w-full text-body-sm whitespace-nowrap tabular-nums">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b text-left text-muted-foreground">

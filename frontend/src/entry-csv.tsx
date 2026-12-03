@@ -3,6 +3,7 @@ import { type ChangeEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import {
   CsvError,
@@ -23,7 +24,7 @@ import {
   parseCsv,
   toImportRows,
 } from './entry-csv-parse';
-import { type Filters, selectClass } from './entry-filters-state';
+import { type Filters } from './entry-filters-state';
 import { requestJson } from './lib/api';
 import { plural } from './lib/format';
 import { useNotice } from './lib/use-notice';
@@ -233,13 +234,13 @@ export function EntryCsv({ filters, onImported }: { filters: Filters; onImported
             id="entry-csv-file"
             type="file"
             accept=".csv,text/csv"
-            className="text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:py-1.5 file:text-sm"
+            className="text-body-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:py-2 file:text-body-sm"
             onChange={(event) => void choose(event)}
           />
         </div>
         {file && mapping ? (
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-2 text-sm font-medium">
+            <legend className="mb-2 text-body-sm font-medium">
               Columns of {file.name} ({plural(dataRowCount(file.rows), 'row')})
             </legend>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -249,9 +250,8 @@ export function EntryCsv({ filters, onImported }: { filters: Filters; onImported
                     {fieldLabel[field]}
                     {field === 'date' || field === 'amount' ? '' : ' (optional)'}
                   </Label>
-                  <select
+                  <NativeSelect
                     id={`entry-csv-${field}`}
-                    className={selectClass}
                     value={mapping[field]}
                     onChange={(event) =>
                       changeMapping({ ...mapping, [field]: Number(event.target.value) })
@@ -265,15 +265,14 @@ export function EntryCsv({ filters, onImported }: { filters: Filters; onImported
                         {name.trim() || `Column ${index + 1}`}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
               ))}
               {mapping.kind < 0 ? (
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="entry-csv-fixed-kind">Kind of every row</Label>
-                  <select
+                  <NativeSelect
                     id="entry-csv-fixed-kind"
-                    className={selectClass}
                     value={fixedKind}
                     onChange={(event) => {
                       setFixedKind(event.target.value as FixedKind);
@@ -282,11 +281,11 @@ export function EntryCsv({ filters, onImported }: { filters: Filters; onImported
                   >
                     <option value="expense">Expense</option>
                     <option value="income">Income</option>
-                  </select>
+                  </NativeSelect>
                 </div>
               ) : null}
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-caption">
               Kind takes income or expense (the Korean words work too). An empty category is filled
               by your keyword rules.
             </p>
@@ -323,7 +322,7 @@ export function EntryCsv({ filters, onImported }: { filters: Filters; onImported
               <>
                 <ul
                   aria-label="Rows that cannot be imported"
-                  className="flex flex-col gap-1 text-sm"
+                  className="flex flex-col gap-1 text-body-sm"
                 >
                   {preview.problems.slice(0, shownProblems).map((problem) => (
                     <li key={problem.line}>
@@ -332,17 +331,17 @@ export function EntryCsv({ filters, onImported }: { filters: Filters; onImported
                   ))}
                 </ul>
                 {preview.problems.length > shownProblems ? (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-caption">
                     And {plural(preview.problems.length - shownProblems, 'more row')}.
                   </p>
                 ) : null}
-                <p className="text-sm">
+                <p className="text-body-sm">
                   Fix the file or the column choice, then check again. Nothing was saved.
                 </p>
               </>
             ) : null}
             {duplicates > 0 ? (
-              <div className="flex flex-col gap-2 text-sm">
+              <div className="flex flex-col gap-2 text-body-sm">
                 <p>
                   {duplicates === 1
                     ? '1 row looks like an entry you already have'

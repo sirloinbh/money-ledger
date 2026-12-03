@@ -8,7 +8,6 @@ import {
   lifePresets,
   maxDate,
   minDate,
-  selectClass,
   tradeableTypes,
   typeLabels,
   typeOrder,
@@ -17,6 +16,7 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { SecurityPicker } from './security-picker';
 
 // #190 The new and edit asset form. The draft, the wrong field, and saving stay with AssetManager.
@@ -90,9 +90,8 @@ export function AssetForm({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="asset-type">Type</Label>
-            <select
+            <NativeSelect
               id="asset-type"
-              className={selectClass}
               value={draft.type}
               onChange={(event) => onChange({ type: event.target.value as AssetType })}
             >
@@ -101,7 +100,7 @@ export function AssetForm({
                   {typeLabels[type]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           {draft.type === 'prepaid' ? (
             <PrepaidFields draft={draft} bind={bind} onChange={onChange} />
@@ -240,9 +239,8 @@ function DepreciationFields({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="asset-life-preset">Default useful life</Label>
-        <select
+        <NativeSelect
           id="asset-life-preset"
-          className={selectClass}
           value={
             lifePresets.find((preset) => String(preset.months) === draft.lifeMonths.trim())
               ?.months ?? ''
@@ -258,7 +256,7 @@ function DepreciationFields({
               {preset.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="asset-life-months">Useful life (months)</Label>

@@ -1,15 +1,5 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  CalendarDays,
-  ChartPie,
-  FileText,
-  LayoutDashboard,
-  Milestone,
-  PiggyBank,
-  Settings2,
-  TrendingUp,
-  Wallet,
-} from 'lucide-react';
+import { ChartPie, FileText, Milestone, PiggyBank, TrendingUp, Wallet } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
@@ -24,6 +14,7 @@ import type { Health } from './health';
 import { KakaoSettings } from './kakao-settings';
 import { LedgerPage } from './ledger';
 import { LevelPage } from './level/level-page';
+import { DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { MockTradingPage } from './mock-trading';
 import { saveTodayOnce } from './net-worth';
@@ -50,15 +41,15 @@ const pages = {
 
 // Main menu (LNB) items, in display order.
 const nav: NavItem[] = [
-  { to: pages.dayLog, label: 'Day log', icon: CalendarDays },
+  { to: pages.dayLog, label: 'Day log', icon: DayLogIcon },
   { to: pages.ledger, label: 'Ledger', icon: Wallet },
   { to: pages.portfolio, label: 'Asset portfolio', icon: ChartPie },
   { to: pages.goals, label: 'Goals', icon: PiggyBank },
   { to: pages.mockTrading, label: 'Mock trading', icon: TrendingUp },
   { to: pages.reports, label: 'Reports', icon: FileText },
-  { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
+  { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
   { to: pages.level, label: 'Level', icon: Milestone },
-  { to: pages.settings, label: 'Settings', icon: Settings2 },
+  { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
 /** An old address opens the Dashboard on that view and keeps the other parameters (?date=). */

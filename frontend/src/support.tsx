@@ -5,8 +5,8 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
-import { selectClass } from './entry-filters-state';
 import { formatWon } from './format';
 import { refreshLedger } from './ledger-query';
 import { serviceToday } from './lib/format';
@@ -99,9 +99,8 @@ export function GovernmentSupport() {
           <Notice id="support-notice" notice={notice.notice} />
           <div className="flex flex-col gap-2 sm:max-w-xs">
             <Label htmlFor="support-year">Year</Label>
-            <select
+            <NativeSelect
               id="support-year"
-              className={selectClass}
               value={year}
               onChange={(event) => setYear(Number(event.target.value))}
             >
@@ -110,7 +109,7 @@ export function GovernmentSupport() {
                   {value}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           {!data ? (
             notice.notice?.kind === 'error' ? null : (

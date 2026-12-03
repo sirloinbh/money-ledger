@@ -106,9 +106,7 @@ export function ReturnComparison({ accountId }: { accountId: number }) {
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <dt className="text-body-sm text-muted-foreground">Time-weighted return</dt>
-              <dd className="text-2xl font-semibold tabular-nums">
-                {signedPercent(result.returnPct)}
-              </dd>
+              <dd className="text-stat tabular-nums">{signedPercent(result.returnPct)}</dd>
             </div>
             <div>
               <dt className="text-body-sm text-muted-foreground">Period</dt>
