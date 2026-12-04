@@ -15,6 +15,7 @@ import {
 import { AssetTrades } from './asset-trades';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
+import { EmptyState } from './components/ui/empty-state';
 import { formatDecimal } from './format';
 import { plural } from './lib/format';
 import { PrepaidUsages } from './prepaid-usages';
@@ -74,7 +75,7 @@ export function AssetList({
     return failed ? null : <p className="text-body-sm text-muted-foreground">Loading assets</p>;
   }
   if (assets.length === 0) {
-    return <p className="text-body-sm text-muted-foreground">No assets registered yet.</p>;
+    return <EmptyState title="No assets registered yet." headingLevel="h3" />;
   }
   return (
     <div className="flex flex-col gap-4">

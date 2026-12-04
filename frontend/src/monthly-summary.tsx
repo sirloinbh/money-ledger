@@ -3,6 +3,15 @@ import { useSearchParams } from 'react-router';
 
 import { categoryLabel } from './category-label';
 import { ChartBoundary } from './chart-boundary';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { shiftMonth } from './entry-filters-state';
@@ -175,43 +184,39 @@ function Total({ label, value, hint }: { label: string; value: string; hint?: st
 /** The chart's values as text: every category with its amount and share. */
 function ShareTable({ categories, total }: { categories: CategoryShare[]; total: number }) {
   return (
-    <table className="w-full text-body-sm">
-      <caption className="sr-only">Expense amounts and shares by category</caption>
-      <thead>
-        <tr className="border-b text-left text-muted-foreground">
-          <th scope="col" className="py-2 font-medium">
-            Category
-          </th>
-          <th scope="col" className="py-2 text-right font-medium">
+    <Table label="Expense amounts and shares by category">
+      <TableCaption className="sr-only">Expense amounts and shares by category</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Category</TableHead>
+          <TableHead scope="col" numeric>
             Amount
-          </th>
-          <th scope="col" className="py-2 text-right font-medium">
+          </TableHead>
+          <TableHead scope="col" numeric>
             Share
-          </th>
-        </tr>
-      </thead>
-      <tbody>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {categories.map((category) => (
-          <tr key={category.categoryId ?? 'none'} className="border-b last:border-b-0">
-            <th scope="row" className="py-2 text-left font-normal break-words">
+          <TableRow key={category.categoryId ?? 'none'}>
+            <TableHead scope="row" className="break-words">
               {category.hidden
                 ? `${categoryLabel(category.name)} (hidden)`
                 : categoryLabel(category.name)}
-            </th>
-            <td className="py-2 text-right tabular-nums">{formatWon(category.amount)}</td>
-            <td className="py-2 text-right tabular-nums">{category.share}%</td>
-          </tr>
+            </TableHead>
+            <TableCell numeric>{formatWon(category.amount)}</TableCell>
+            <TableCell numeric>{category.share}%</TableCell>
+          </TableRow>
         ))}
-      </tbody>
+      </TableBody>
       <tfoot>
-        <tr className="border-t font-medium">
-          <th scope="row" className="py-2 text-left">
-            Total
-          </th>
-          <td className="py-2 text-right tabular-nums">{formatWon(total)}</td>
-          <td className="py-2 text-right tabular-nums">{total > 0 ? '100%' : '-'}</td>
-        </tr>
+        <TableRow>
+          <TableHead scope="row">Total</TableHead>
+          <TableCell numeric>{formatWon(total)}</TableCell>
+          <TableCell numeric>{total > 0 ? '100%' : '-'}</TableCell>
+        </TableRow>
       </tfoot>
-    </table>
+    </Table>
   );
 }

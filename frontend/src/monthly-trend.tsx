@@ -2,6 +2,15 @@ import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { ChartBoundary } from './chart-boundary';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { shiftMonth } from './entry-filters-state';
@@ -148,36 +157,32 @@ const amount = new Intl.NumberFormat('en-US');
  */
 function TrendTable({ months }: { months: TrendMonth[] }) {
   return (
-    <div className="mt-3 overflow-x-auto">
-      <table className="w-full text-body-sm whitespace-nowrap tabular-nums">
-        <caption className="sr-only">Monthly income, expense, and balance</caption>
-        <thead>
-          <tr className="border-b text-left text-muted-foreground">
-            <th scope="col" className="py-2 font-medium">
-              Month
-            </th>
+    <div className="mt-3">
+      <Table label="Monthly income, expense, and balance" className="whitespace-nowrap">
+        <TableCaption className="sr-only">Monthly income, expense, and balance</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Month</TableHead>
             {trendSeries.map((series) => (
-              <th key={series.key} scope="col" className="py-2 pl-3 text-right font-medium">
+              <TableHead key={series.key} scope="col" numeric>
                 {series.label} (KRW)
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {[...months].reverse().map((month) => (
-            <tr key={month.month} className="border-b last:border-b-0">
-              <th scope="row" className="py-2 text-left font-normal">
-                {monthLabel(month.month)}
-              </th>
+            <TableRow key={month.month}>
+              <TableHead scope="row">{monthLabel(month.month)}</TableHead>
               {trendSeries.map((series) => (
-                <td key={series.key} className="py-2 pl-3 text-right">
+                <TableCell key={series.key} numeric>
                   {amount.format(month[series.key])}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

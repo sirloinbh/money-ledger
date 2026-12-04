@@ -2,6 +2,15 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useState } from 'react';
 
 import { ChartBoundary } from './chart-boundary';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
@@ -180,42 +189,40 @@ export function NetWorthHistory() {
 /** Every saved day, newest first. The unit is in the column headings so four columns fit on a phone. */
 function SnapshotTable({ snapshots }: { snapshots: Snapshot[] }) {
   return (
-    <table className="mt-2 w-full text-body-sm">
-      <caption className="sr-only">Net worth, assets, and liabilities by date</caption>
-      <thead>
-        <tr className="border-b text-left text-muted-foreground">
-          <th scope="col" className="py-2 font-medium">
-            Date
-          </th>
-          <th scope="col" className="py-2 text-right font-medium">
+    <Table label="Net worth, assets, and liabilities by date">
+      <TableCaption className="sr-only">Net worth, assets, and liabilities by date</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Date</TableHead>
+          <TableHead scope="col" numeric>
             Net worth (₩)
-          </th>
-          <th scope="col" className="py-2 text-right font-medium">
+          </TableHead>
+          <TableHead scope="col" numeric>
             Assets (₩)
-          </th>
-          <th scope="col" className="py-2 text-right font-medium">
+          </TableHead>
+          <TableHead scope="col" numeric>
             Liabilities (₩)
-          </th>
-        </tr>
-      </thead>
-      <tbody>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {[...snapshots].reverse().map((snapshot) => (
-          <tr key={snapshot.date} className="border-b last:border-b-0">
-            <th scope="row" className="py-2 pr-2 text-left font-normal whitespace-nowrap">
+          <TableRow key={snapshot.date}>
+            <TableHead scope="row" className="whitespace-nowrap">
               {dayLabel(snapshot.date)}
               {snapshot.uncounted > 0 ? (
                 <span className="block text-caption text-muted-foreground">
                   {plural(snapshot.uncounted, 'item')} left out
                 </span>
               ) : null}
-            </th>
-            <td className="py-2 text-right tabular-nums">{number(snapshot.netKrw)}</td>
-            <td className="py-2 pl-2 text-right tabular-nums">{number(snapshot.assetsKrw)}</td>
-            <td className="py-2 pl-2 text-right tabular-nums">{number(snapshot.debtsKrw)}</td>
-          </tr>
+            </TableHead>
+            <TableCell numeric>{number(snapshot.netKrw)}</TableCell>
+            <TableCell numeric>{number(snapshot.assetsKrw)}</TableCell>
+            <TableCell numeric>{number(snapshot.debtsKrw)}</TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 

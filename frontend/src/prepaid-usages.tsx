@@ -3,6 +3,7 @@ import { type FormEvent, useRef, useState } from 'react';
 import { MAX_WON_TEXT } from '../../shared/contract';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
+import { EmptyState } from './components/ui/empty-state';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
@@ -202,7 +203,7 @@ export function PrepaidUsages({ assetId, assetName }: { assetId: number; assetNa
         </Button>
       </form>
       {usages === undefined ? null : usages.length === 0 ? (
-        <p className="text-body-sm text-muted-foreground">No usage records yet.</p>
+        <EmptyState title="No usage records yet." headingLevel="h3" />
       ) : (
         <ul aria-label={`${assetName} usage list`} className="flex flex-col divide-y">
           {usages.map((usage) => (

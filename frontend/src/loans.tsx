@@ -4,6 +4,15 @@ import { type FormEvent, useState } from 'react';
 import { MAX_WON_TEXT } from '../../shared/contract';
 import { assetsPath } from './asset-model';
 import type { AssetsAnswer } from './assets';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
@@ -402,38 +411,34 @@ function LoanRow({
         </form>
       ) : null}
       {rows.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-body-sm">
-            <caption className="sr-only">Remaining payments of {loan.name}</caption>
-            <thead>
-              <tr className="text-left text-muted-foreground">
-                <th scope="col" className="py-1 pr-3 font-normal">
-                  Month
-                </th>
-                <th scope="col" className="py-1 pr-3 text-right font-normal">
+        <div>
+          <Table label={`Remaining payments of ${loan.name}`}>
+            <TableCaption className="sr-only">Remaining payments of {loan.name}</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Month</TableHead>
+                <TableHead scope="col" numeric>
                   Interest
-                </th>
-                <th scope="col" className="py-1 pr-3 text-right font-normal">
+                </TableHead>
+                <TableHead scope="col" numeric>
                   Principal
-                </th>
-                <th scope="col" className="py-1 text-right font-normal">
+                </TableHead>
+                <TableHead scope="col" numeric>
                   Owed after
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map((row) => (
-                <tr key={row.month}>
-                  <th scope="row" className="py-1 pr-3 text-left font-normal">
-                    {monthLabel(row.month)}
-                  </th>
-                  <td className="py-1 pr-3 text-right tabular-nums">{formatWon(row.interest)}</td>
-                  <td className="py-1 pr-3 text-right tabular-nums">{formatWon(row.principal)}</td>
-                  <td className="py-1 text-right tabular-nums">{formatWon(row.balanceAfter)}</td>
-                </tr>
+                <TableRow key={row.month}>
+                  <TableHead scope="row">{monthLabel(row.month)}</TableHead>
+                  <TableCell numeric>{formatWon(row.interest)}</TableCell>
+                  <TableCell numeric>{formatWon(row.principal)}</TableCell>
+                  <TableCell numeric>{formatWon(row.balanceAfter)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           {loan.schedule.length > previewRows ? (
             <Button
               type="button"
