@@ -37,6 +37,7 @@ import { HOLIDAY_QUEUE, holidayQueue } from './prices/krx-calendar.js';
 import { backgroundJobs, shutdownOnce } from './runtime.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
+import { schedulePurge } from './standard/idempotency.js';
 import { jobBossOptions, jobsModeFromEnv, startJobs } from './standard/jobs.js';
 import { storageFromEnv } from './storage-s3.js';
 
@@ -45,6 +46,8 @@ const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required');
 // createPool adds the 'error' listeners, so a lost idle connection is logged and does not end the process (#178).
 const pool = createPool(new Pool({ connectionString: databaseUrl }));
+// #1471 Stored Idempotency-Key answers expire after a day; this deletes them every few hours.
+schedulePurge(pool);
 const prices = sourcesFromEnv();
 const news = newsSourceFromEnv();
 // #433 The Gov24 program lookup needs DATA_GO_KR_SERVICE_KEY; without it the lookup answers 503.

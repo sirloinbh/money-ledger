@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { Pool } from 'pg';
 
+import { purgeExpiredKeys } from '../src/standard/idempotency.js';
 import { runMigration, withApi } from './helpers.js';
 import { testDatabase } from './test-database.js';
 
@@ -69,5 +70,29 @@ test(
       assert.equal(plain.status, 201);
       assert.equal(await count(), 3);
     });
+  },
+);
+
+// #1471 The purge deletes expired answers and keeps the live ones.
+test(
+  'purgeExpiredKeys deletes the expired answers and keeps the others',
+  { skip: !url },
+  async (t) => {
+    const pool = new Pool({ connectionString: url });
+    t.after(() => pool.end());
+    await runMigration(pool, '066_idempotency_keys.sql');
+    await pool.query('TRUNCATE idempotency_keys');
+    await pool.query(
+      `INSERT INTO idempotency_keys (user_id, scope, key, request_hash, status, body, expires_at)
+     VALUES ('u', 'POST /x', 'old', 'h', 201, '{}', now() - interval '1 hour'),
+            ('u', 'POST /x', 'new', 'h', 201, '{}', now() + interval '1 hour')`,
+    );
+    await purgeExpiredKeys(pool);
+    const { rows } = await pool.query<{ key: string }>('SELECT key FROM idempotency_keys');
+    assert.deepEqual(
+      rows.map((row) => row.key),
+      ['new'],
+    );
+    await pool.query('TRUNCATE idempotency_keys');
   },
 );
