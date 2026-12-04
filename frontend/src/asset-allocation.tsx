@@ -2,6 +2,15 @@ import { type KeyboardEvent, useId, useRef, useState } from 'react';
 
 import type { AllocationBar } from './asset-allocation-chart';
 import { ChartBoundary } from './chart-boundary';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { formatWon } from './format';
 import { lazyChart } from './lazy-chart';
@@ -213,37 +222,37 @@ function ShareTable({
   rows: { key: string; name: string; detail?: string; amountKrw: number | null; share: string }[];
 }) {
   return (
-    <table className="w-full text-body-sm">
-      <caption className="sr-only">{caption}</caption>
-      <thead>
-        <tr className="border-b text-left text-muted-foreground">
-          <th scope="col" className="py-2 font-medium">
-            {heading}
-          </th>
-          <th scope="col" className="py-2 text-right font-medium">
+    <Table label={caption}>
+      <TableCaption className="sr-only">{caption}</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">{heading}</TableHead>
+          <TableHead scope="col" numeric>
             Amount
-          </th>
-          <th scope="col" className="py-2 text-right font-medium">
+          </TableHead>
+          <TableHead scope="col" numeric>
             Share
-          </th>
-        </tr>
-      </thead>
-      <tbody>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map((row) => (
-          <tr key={row.key} className="border-b last:border-b-0">
-            <th scope="row" className="py-2 pr-2 text-left font-normal break-words">
+          <TableRow key={row.key}>
+            <TableHead scope="row" className="break-words">
               {row.name}
               {row.detail ? (
                 <span className="block text-caption text-muted-foreground">{row.detail}</span>
               ) : null}
-            </th>
-            <td className="py-2 text-right whitespace-nowrap tabular-nums">
+            </TableHead>
+            <TableCell numeric className="whitespace-nowrap">
               {wonText(row.amountKrw)}
-            </td>
-            <td className="py-2 pl-2 text-right whitespace-nowrap tabular-nums">{row.share}%</td>
-          </tr>
+            </TableCell>
+            <TableCell numeric className="whitespace-nowrap">
+              {row.share}%
+            </TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }

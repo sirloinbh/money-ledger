@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
+import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import { requestForm, requestJson, type RequestOptions } from './lib/api';
 import { useNotice } from './lib/use-notice';
@@ -97,7 +98,7 @@ export function ReceiptPhotos({ entryId, label }: { entryId: number; label: stri
           </p>
         ) : null}
         {open && listing?.enabled && photos.length === 0 ? (
-          <p className="text-body-sm text-muted-foreground">No receipt photos yet.</p>
+          <EmptyState title="No receipt photos yet." headingLevel="h3" />
         ) : null}
         {photos.length > 0 ? (
           <ul aria-label={`Receipt photos of ${label}`} className="flex flex-wrap gap-3">

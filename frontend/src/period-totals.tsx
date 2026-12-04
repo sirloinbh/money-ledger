@@ -1,5 +1,14 @@
 import { Link } from 'react-router';
 
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Button } from './components/ui/button';
 import { formatWon } from './format';
 import { type PeriodRow, sumRows } from './period-data';
@@ -25,49 +34,45 @@ export function PeriodTable({
   const total = sumRows(rows);
   return (
     <div aria-busy={loading || undefined} className={loading ? 'opacity-60' : undefined}>
-      <table className="w-full text-body-sm whitespace-nowrap tabular-nums">
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr className="border-b text-left text-muted-foreground">
-            <th scope="col" className="py-2 font-medium">
-              {firstHeading}
-            </th>
-            <th scope="col" className="py-2 pl-3 text-right font-medium">
+      <Table label={caption} className="whitespace-nowrap">
+        <TableCaption className="sr-only">{caption}</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">{firstHeading}</TableHead>
+            <TableHead scope="col" numeric>
               Income (KRW)
-            </th>
-            <th scope="col" className="py-2 pl-3 text-right font-medium">
+            </TableHead>
+            <TableHead scope="col" numeric>
               Expense (KRW)
-            </th>
-            <th scope="col" className="py-2 pl-3 text-right font-medium">
+            </TableHead>
+            <TableHead scope="col" numeric>
               Balance (KRW)
-            </th>
-          </tr>
-        </thead>
-        <tbody>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row) => (
-            <tr key={row.start} className="border-b">
-              <th scope="row" className="py-2 text-left font-normal">
+            <TableRow key={row.start}>
+              <TableHead scope="row">
                 <Link className="underline underline-offset-2" to={rowLink(row)}>
                   {rowName(row)}
                 </Link>
-              </th>
-              <td className="py-2 pl-3 text-right">{formatWon(row.income)}</td>
-              <td className="py-2 pl-3 text-right">{formatWon(row.expense)}</td>
-              <td className="py-2 pl-3 text-right">{formatWon(row.balance)}</td>
-            </tr>
+              </TableHead>
+              <TableCell numeric>{formatWon(row.income)}</TableCell>
+              <TableCell numeric>{formatWon(row.expense)}</TableCell>
+              <TableCell numeric>{formatWon(row.balance)}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
+        </TableBody>
         <tfoot>
-          <tr className="font-medium">
-            <th scope="row" className="py-2 text-left">
-              Total
-            </th>
-            <td className="py-2 pl-3 text-right">{formatWon(total.income)}</td>
-            <td className="py-2 pl-3 text-right">{formatWon(total.expense)}</td>
-            <td className="py-2 pl-3 text-right">{formatWon(total.balance)}</td>
-          </tr>
+          <TableRow>
+            <TableHead scope="row">Total</TableHead>
+            <TableCell numeric>{formatWon(total.income)}</TableCell>
+            <TableCell numeric>{formatWon(total.expense)}</TableCell>
+            <TableCell numeric>{formatWon(total.balance)}</TableCell>
+          </TableRow>
         </tfoot>
-      </table>
+      </Table>
     </div>
   );
 }
