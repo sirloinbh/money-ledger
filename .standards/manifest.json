@@ -1,5 +1,5 @@
 {
-  "centralSha": "1ef99769184152e931fbef13040c1241ccc66dc7",
+  "centralSha": "4a3a9347e07dcd0470716cedd0b69691a1544446",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -301,7 +301,7 @@
     },
     "backend/src/standard/auth.ts": {
       "mode": "full",
-      "sha256": "7cb3e8eb7a319c56d5d89575dbbda06489bc5970b6c8f3ee1f9a1bfa312600e8",
+      "sha256": "25c5e3ae261b48d66f50f4445771ed3c46fd6d48a759fd76c4fd8608856e9db3",
       "source": "templates/app/backend/src/standard/auth.ts"
     },
     "backend/src/standard/db.ts": {
@@ -401,7 +401,7 @@
     },
     "CONTRIBUTING.md": {
       "mode": "full",
-      "sha256": "f4005b773ba1084f55933b7f1821332f4785dbf6c9e30669f88d1eae26bf2318",
+      "sha256": "4a2cebcc24e613399bbc9cf43b2a855556492832716c44662282d532ebf857b1",
       "source": "templates/app/CONTRIBUTING.md.tmpl"
     },
     "database/.gitignore": {
@@ -481,7 +481,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "d44ff67e50235541215a8c9a9a2966d3ff136409f576c5cbb729b41e30709d1e",
+      "sha256": "1fe6a75c90f6e90e33239f7e3473424790241f8aee4181b0c59ba7324dbe6851",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
