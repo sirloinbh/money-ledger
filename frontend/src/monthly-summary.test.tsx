@@ -66,7 +66,10 @@ const show = (path = '/ledger') =>
   );
 const address = () => screen.getByLabelText('Address').textContent;
 const total = (label: string) =>
-  screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent;
+  screen
+    .getByText(label, { selector: '[data-slot="stat"] div' })
+    .closest('[data-slot="stat"]')
+    ?.querySelector('[data-slot="stat-value"]')?.textContent;
 
 test('this month in Seoul: the totals, the chart, and the same values in a table', async () => {
   show();

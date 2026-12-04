@@ -1,3 +1,4 @@
+import { Scale, TrendingDown, TrendingUp } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -14,11 +15,13 @@ import {
 } from './components/table/table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { StatCard } from './components/ui/stat-card';
 import { shiftMonth } from './entry-filters-state';
 import { formatWon } from './format';
 import { lazyChart } from './lazy-chart';
 import { ledgerKeys, usePagedRead } from './ledger-query';
 import { serviceToday } from './lib/format';
+import { ICON_SIZE } from './lib/icons';
 import { cn } from './lib/utils';
 import { readSummaryMonth } from './summary-month';
 import { monthLabel } from './trend-series';
@@ -135,11 +138,29 @@ export function MonthlySummary() {
           aria-busy={loading || undefined}
           className={cn('flex flex-col gap-4', loading && 'opacity-60')}
         >
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Total label="Income" value={formatWon(shown.income)} />
-            <Total label="Expense" value={formatWon(shown.expense)} />
-            <Total label="Balance" value={formatWon(shown.balance)} hint="Income − expense" />
-          </dl>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <StatCard
+              label="Income"
+              value={formatWon(shown.income)}
+              unit=""
+              icon={<TrendingUp className={ICON_SIZE.inline} aria-hidden />}
+              foot="Money received this month"
+            />
+            <StatCard
+              label="Expense"
+              value={formatWon(shown.expense)}
+              unit=""
+              icon={<TrendingDown className={ICON_SIZE.inline} aria-hidden />}
+              foot="Money spent this month"
+            />
+            <StatCard
+              label="Balance"
+              value={formatWon(shown.balance)}
+              unit=""
+              icon={<Scale className={ICON_SIZE.inline} aria-hidden />}
+              foot="Income − expense"
+            />
+          </div>
           <Card>
             <CardHeader>
               <CardTitle asHeading="h3">Expense by category</CardTitle>
@@ -166,18 +187,6 @@ export function MonthlySummary() {
         </div>
       )}
     </section>
-  );
-}
-
-function Total({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-xl border bg-card p-4">
-      <dt className="text-body-sm text-muted-foreground">
-        {label}
-        {hint ? <span className="ml-1 text-caption">({hint})</span> : null}
-      </dt>
-      <dd className="text-heading-sm font-semibold tabular-nums">{value}</dd>
-    </div>
   );
 }
 
