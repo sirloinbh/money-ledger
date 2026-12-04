@@ -1,0 +1,5 @@
+# Fix the race in opening the savings page twice at once (#490)
+
+`addDueSavings` locked the accounts with `SELECT ... FOR UPDATE OF s` and counted each account's deposits in a subquery of that same statement. A second request waiting for the lock kept its snapshot from before the wait, so it saw 0 deposits although the first request had just committed the month, tried to add the month again and failed on the unique `(savings_id, month)` with a 409. A real user opening the page twice (or the page and the daily job) at once could see it.
+
+The deposits are now counted in their own statement after the lock is held, so the second request sees the first one's deposit, adds nothing and answers 200 with `added: 0`. The test "two opens at the same time add a month once" now sends six requests at once and expects every one to answer 200, one `added: 1`, five `added: 0`, and one entry. CI runs it (it needs the database); it has not been run 20 times in a row locally because no local PostgreSQL is running (low memory).

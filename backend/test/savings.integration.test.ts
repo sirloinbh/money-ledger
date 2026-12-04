@@ -196,8 +196,9 @@ test('installment savings against the real database', { skip: !url }, async (t) 
   await t.test('two opens at the same time add a month once', async () => {
     await reset();
     await create();
-    const added = await Promise.all([generate('2026-11-15'), generate('2026-11-15')]);
-    assert.deepEqual(added.sort(), [0, 1]);
+    // Six at once, so the wait for the row lock happens for most of them; each must answer 200 and the month is added once (#490).
+    const added = await Promise.all(Array.from({ length: 6 }, () => generate('2026-11-15')));
+    assert.deepEqual(added.sort(), [0, 0, 0, 0, 0, 1]);
     assert.equal((await entries()).length, 1);
   });
 

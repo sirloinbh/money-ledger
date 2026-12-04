@@ -129,19 +129,24 @@ export const addDueSavings = (pool: Pool, today: string) =>
       interest_type: string;
       asset_id: number;
       matured_on: string | null;
-      deposits: number;
     }>(
       `SELECT s.id, s.name, s.monthly_amount::text, s.deposit_day, to_char(s.start_month, 'YYYY-MM-DD') AS start_month,
               s.term_months, s.annual_rate::text, s.interest_type, s.asset_id,
-              to_char(s.matured_on, 'YYYY-MM-DD') AS matured_on,
-              (SELECT count(*)::int FROM ledger_savings_runs r WHERE r.savings_id = s.id) AS deposits
+              to_char(s.matured_on, 'YYYY-MM-DD') AS matured_on
        FROM ledger_savings s JOIN portfolio_assets a ON a.id = s.asset_id
        WHERE s.matured_on IS NULL AND a.asset_type = 'cash' AND a.currency = 'KRW' AND a.value_krw IS NOT NULL
        ORDER BY s.id FOR UPDATE OF s`,
     );
     let added = 0;
     for (const account of accounts.rows) {
-      let done = account.deposits;
+      // Counted after the row lock is held, as its own statement: a count inside the locking SELECT would use the
+      // snapshot from before the wait, miss the deposits a simultaneous request just committed, and then add them
+      // again and fail on the unique month (a 409, #490).
+      const runs = await client.query<{ deposits: number }>(
+        'SELECT count(*)::int AS deposits FROM ledger_savings_runs WHERE savings_id = $1',
+        [account.id],
+      );
+      let done = runs.rows[0].deposits;
       while (done < account.term_months) {
         const month = addMonths(account.start_month, done);
         const date = dateIn(month, account.deposit_day);
