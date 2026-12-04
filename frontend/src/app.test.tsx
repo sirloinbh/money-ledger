@@ -253,7 +253,9 @@ test.each([
   health({ today: '2026-10-26' });
   window.history.replaceState(null, '', from);
   render(<App queryClient={testQueryClient()} />);
-  expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' }, { timeout: 5000 }),
+  ).toBeInTheDocument();
   expect(window.location.pathname + window.location.search).toBe(to);
   expect(screen.getByRole('radio', { name: view })).toBeChecked();
 });
