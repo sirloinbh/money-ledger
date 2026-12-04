@@ -1,5 +1,5 @@
 {
-  "centralSha": "aae6edfcdae98289a7c017e2255a5c56a1aeb171",
+  "centralSha": "5f2c734be05871a33765044be8faf05574f713bf",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -318,6 +318,11 @@
       "mode": "full",
       "sha256": "92bfa44e4dee30e4ca4b73010085cb5fea2a799c62898abd2c2598f421681fa8",
       "source": "templates/app/backend/src/standard/http.ts"
+    },
+    "backend/src/standard/idempotency.ts": {
+      "mode": "full",
+      "sha256": "ae05dc50921c2354aeec6c1b1cd97879696e6bc3db255686626c231f94f2f6ef",
+      "source": "templates/idempotency/backend/src/standard/idempotency.ts"
     },
     "backend/src/standard/jobs.ts": {
       "mode": "full",
