@@ -16,6 +16,7 @@ import {
   wonFromDigits,
 } from './format';
 import { RequestError, requestJson } from './lib/api';
+import { useCreateKey } from './lib/create-key';
 import { serviceToday } from './lib/format';
 import { useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -173,6 +174,7 @@ export function AssetTrades({
   const [invalid, setInvalid] = useState<Field | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
+  const key = useCreateKey();
   const title = useRef<HTMLHeadingElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
   const afterDelete = useRef<HTMLElement | null>(null);
@@ -269,7 +271,12 @@ export function AssetTrades({
       try {
         await (editing
           ? requestJson(`${path}/${editing.id}`, { method: 'PUT', body: result.body })
-          : requestJson(path, { method: 'POST', body: result.body }));
+          : requestJson(path, {
+              method: 'POST',
+              body: result.body,
+              headers: key.headersFor(path, result.body),
+            }));
+        key.done();
       } catch (cause) {
         // The server refuses a sell above what is held at that date; its message names the date.
         showError(cause);

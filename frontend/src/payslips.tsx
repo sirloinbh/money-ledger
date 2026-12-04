@@ -9,6 +9,7 @@ import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { formatWon, wonFromDigits } from './format';
 import { refreshLedger } from './ledger-query';
+import { useCreateKey } from './lib/create-key';
 import { serviceToday } from './lib/format';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -92,7 +93,10 @@ export function Payslips() {
   const [busy, setBusy] = useState(false);
   const key = apiKey('/api/ledger', 'payslips', String(year));
   const read = useApiQuery<Payslips>(key, `${basePath}?year=${year}`);
-  const write = useApiMutation<unknown, ApiRequest>((request) => request);
+  const createKey = useCreateKey();
+  const write = useApiMutation<unknown, ApiRequest>(createKey.keyed, {
+    onSuccess: createKey.done,
+  });
   const notice = useNotice();
   const { error: showError, status: showStatus } = notice;
   useLoadError(read.error, showError, 'Could not load the payslips');

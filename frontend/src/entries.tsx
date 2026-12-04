@@ -29,6 +29,7 @@ import {
 } from './entry-model';
 import { formatWon } from './format';
 import { ledgerKeys, refreshLedger, useLedgerReload } from './ledger-query';
+import { useCreateKey } from './lib/create-key';
 import { serviceToday } from './lib/format';
 import { type ApiRequest, useApiMutation } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -73,7 +74,8 @@ export function EntryManager({ day }: { day?: string } = {}) {
   const explained = useLoadError(loadError, showError, 'Could not load the entries');
   const client = useQueryClient();
   const reloadLedger = useLedgerReload();
-  const write = useApiMutation<unknown, ApiRequest>((request) => request);
+  const key = useCreateKey();
+  const write = useApiMutation<unknown, ApiRequest>(key.keyed, { onSuccess: key.done });
   // The list shown now: a save that ends after the filters changed checks the new list, not the one it started on.
   const shownQuery = useRef(query);
   useEffect(() => {

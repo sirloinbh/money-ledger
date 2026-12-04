@@ -43,6 +43,15 @@ import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 const accounts = '/api/mock/accounts';
 const assets = '/api/portfolio/assets';
+
+// The create routes below take this optional header (#446): a repeated key answers with the first result (422 for another body, 409 while the first request runs).
+const idempotencyKey = {
+  'Idempotency-Key': {
+    description:
+      'One key for one save: sending it again returns the first answer instead of adding a second record',
+    schema: z.string().min(8).max(128),
+  },
+};
 // A month path parameter is YYYY-MM.
 const monthParam = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
@@ -134,8 +143,9 @@ const table: Record<string, Operation> = {
   },
   'POST /api/ledger/entries': {
     summary: 'Create an entry',
+    headers: idempotencyKey,
     body: ['EntryBody', entries.entryBody],
-    status: [201, 400, 409],
+    status: [201, 400, 409, 422],
   },
   'POST /api/ledger/entries/classify': {
     summary: 'Put the chosen entries into a category, optionally saving each merchant as a rule',
@@ -201,6 +211,7 @@ const table: Record<string, Operation> = {
   },
   'POST /api/ledger/payslips': {
     summary: 'Save a payslip and post its net pay as a salary income entry',
+    headers: idempotencyKey,
     body: ['PayslipBody', payslips.payslipBody],
     status: [201, 400, 409, 422],
   },
@@ -309,8 +320,9 @@ const table: Record<string, Operation> = {
   },
   'POST /api/ledger/loans': {
     summary: 'Register a loan that adds its interest every month and lowers a debt asset',
+    headers: idempotencyKey,
     body: ['LoanCreateBody', loans.createBody],
-    status: [201, 400, 422],
+    status: [201, 400, 409, 422],
   },
   'PATCH /api/ledger/loans/:id': {
     summary: 'Change a loan name, yearly rate, payment day or category (later months only)',
@@ -339,8 +351,9 @@ const table: Record<string, Operation> = {
   'POST /api/ledger/savings': {
     summary:
       'Register an installment savings account whose deposits are transfers into a cash asset',
+    headers: idempotencyKey,
     body: ['SavingsCreateBody', savings.createBody],
-    status: [201, 400, 422],
+    status: [201, 400, 409, 422],
   },
   'PATCH /api/ledger/savings/:id': {
     summary:
@@ -435,8 +448,9 @@ const table: Record<string, Operation> = {
   },
   [`POST ${assets}`]: {
     summary: 'Create an asset',
+    headers: idempotencyKey,
     body: ['AssetBody', assetsModule.assetBody],
-    status: [201, 400],
+    status: [201, 400, 409, 422],
   },
   [`PUT ${assets}/:id`]: {
     summary: 'Replace an asset',
@@ -463,8 +477,9 @@ const table: Record<string, Operation> = {
   },
   [`POST ${assets}/:id/trades`]: {
     summary: 'Record a buy or sell of an asset',
+    headers: idempotencyKey,
     body: ['TradeBody', trades.tradeBody],
-    status: [201, 400, 404],
+    status: [201, 400, 404, 409, 422],
   },
   [`PUT ${assets}/:id/trades/:tradeId`]: {
     summary: 'Replace a trade record',
