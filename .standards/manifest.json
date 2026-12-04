@@ -1,5 +1,5 @@
 {
-  "centralSha": "dfc94055639fbb901540c84701c972bc150620ca",
+  "centralSha": "a1a741f4b0536b530e4b22ddac91e753cd79a5e1",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "7dd39f0038ac5fd3dfdae7693ef7d190b77575eae3719417545238b206da91ae",
+      "sha256": "ce4a04c322165613a7ab4bce5434a98a55036f1fd01e701b5c09a960fd8080f9",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -192,6 +192,11 @@
       "mode": "full",
       "sha256": "cb46e78d0ee4acf968d9e5d49d9675c48f0d4457c5457515729183515326d414",
       "source": "scripts/ci-migrate.sh"
+    },
+    ".standards/coverage-command.mjs": {
+      "mode": "full",
+      "sha256": "ab0d6e7ae54a7378b0ac8bbcc82167f86d966c53ca2201a30c1b940fd9ff66c6",
+      "source": "scripts/coverage-command.mjs"
     },
     ".standards/coverage-summary.mjs": {
       "mode": "full",
