@@ -8,7 +8,7 @@
 //   await db.query(IDEMPOTENCY_SQL);                                  // the app's next migration
 //   app.use('/api', auth);                                            // req.user is set by the shared sign-in
 //   router.post('/entries', idempotent(pool), createEntry);           // after express.json(), before the handler
-//   await purgeExpiredKeys(pool);                                     // from the nightly job
+//   schedulePurge(pool);                                              // once in server.ts: deletes expired keys every few hours
 import { createHash } from 'node:crypto';
 
 import type { NextFunction, Request, Response } from 'express';
@@ -74,6 +74,27 @@ function hashOf(body: unknown): string {
 /** Deletes the stored answers that have expired. Call it from the nightly job; the table stays small. */
 export async function purgeExpiredKeys(db: IdempotencyDb): Promise<void> {
   await db.query('DELETE FROM idempotency_keys WHERE expires_at < now()');
+}
+
+/**
+ * Deletes the expired answers once now and then every `everyMs` (default 6 hours). Call it once from server.ts. The
+ * timer never keeps the process alive, a failed purge goes to `onError` (default: a console warning) and the next run
+ * tries again. Returns a function that stops the timer.
+ */
+export function schedulePurge(
+  db: IdempotencyDb,
+  options: { everyMs?: number; onError?: (error: unknown) => void } = {},
+): () => void {
+  const onError =
+    options.onError ??
+    ((error: unknown) => console.warn('idempotency_keys purge failed', error instanceof Error ? error.message : error));
+  const run = () => {
+    purgeExpiredKeys(db).catch(onError);
+  };
+  run();
+  const timer = setInterval(run, options.everyMs ?? 6 * 60 * 60 * 1000);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 /**
