@@ -1,10 +1,16 @@
 ﻿import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { preloadPages } from './pages';
 import { findLive } from './test/live';
 import { testQueryClient } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
+
+// The pages are lazy chunks (#450); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 // Every list (categories, entries, assets, trend months, budgets, fixed costs, reports) is empty and there is no
 // mock account. One body serves every listed request; each screen reads only its own keys.
