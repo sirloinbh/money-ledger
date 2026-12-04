@@ -4,10 +4,10 @@ Part of project-standards#1177 (second round). Raw `<table>` markup and one-line
 
 ## Change
 
-| File | Content |
-|---|---|
+| File                                                                                                                                       | Content                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `frontend/src/asset-allocation.tsx`, `loans.tsx`, `monthly-summary.tsx`, `monthly-trend.tsx`, `net-worth-history.tsx`, `period-totals.tsx` | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` with the same captions; the kit table scrolls sideways in its own labelled region, so the local `overflow-x-auto` wrappers are gone |
-| `frontend/src/asset-list.tsx`, `asset-trades.tsx`, `prepaid-usages.tsx`, `receipt-photos.tsx` | `EmptyState` (`headingLevel="h3"`) with the same text |
+| `frontend/src/asset-list.tsx`, `asset-trades.tsx`, `prepaid-usages.tsx`, `receipt-photos.tsx`                                              | `EmptyState` (`headingLevel="h3"`) with the same text                                                                                                                                                         |
 
 ## Notes
 
