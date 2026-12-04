@@ -1,5 +1,5 @@
 {
-  "centralSha": "4a3a9347e07dcd0470716cedd0b69691a1544446",
+  "centralSha": "aae6edfcdae98289a7c017e2255a5c56a1aeb171",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "6eaaf71b75e45da8243f27c420467ffe86df3a25db49a9f7e0eb4ef79adc07d1",
+      "sha256": "7dd39f0038ac5fd3dfdae7693ef7d190b77575eae3719417545238b206da91ae",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -237,6 +237,11 @@
       "mode": "full",
       "sha256": "c0656500744c937d8c5a7c8a6033342f0d8160b32997e6f97a5c44c4cf4856a7",
       "source": "scripts/migration-lint.mjs"
+    },
+    ".standards/migration-order.mjs": {
+      "mode": "full",
+      "sha256": "bf22ace63e5cd0a9c22659e34bc3608f1454dd52f4c3930bf10924e0e4855701",
+      "source": "scripts/migration-order.mjs"
     },
     ".standards/migration-seeded-check.sh": {
       "mode": "full",
