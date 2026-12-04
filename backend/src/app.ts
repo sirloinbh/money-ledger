@@ -49,6 +49,7 @@ import type { KisSource } from './prices/kis.js';
 import { searchRouter } from './search.js';
 import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
+import { idempotent } from './standard/idempotency.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
@@ -140,14 +141,16 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   app.use(express.json({ limit: '256kb' }));
   app.use('/api/ledger/budgets', budgetsRouter(pool));
   app.use('/api/ledger/categories', categoriesRouter(pool));
-  app.use('/api/ledger/entries', entriesRouter(pool));
+  // The create routes take an Idempotency-Key (#446): a repeated key answers with the first result.
+  const once = idempotent(pool);
+  app.use('/api/ledger/entries', once, entriesRouter(pool));
   app.use('/api/ledger/fixed-costs', fixedCostsRouter(pool, { today }));
-  app.use('/api/ledger/loans', loansRouter(pool, { today }));
-  app.use('/api/ledger/savings', savingsRouter(pool, { today }));
+  app.use('/api/ledger/loans', once, loansRouter(pool, { today }));
+  app.use('/api/ledger/savings', once, savingsRouter(pool, { today }));
   app.use('/api/goals', goalsRouter(pool, { today }));
   app.use('/api/ledger/recurring', recurringRouter(pool, today));
   app.use('/api/ledger/tax', cardDeductionRouter(pool, { today }));
-  app.use('/api/ledger/payslips', payslipsRouter(pool, { today }));
+  app.use('/api/ledger/payslips', once, payslipsRouter(pool, { today }));
   app.use('/api/ledger/settlements', settlementRouter(pool, { today }));
   app.use('/api/ledger/support/programs', supportProgramsRouter(options.supportPrograms));
   app.use('/api/ledger/support/reminders', supportRemindersRouter(pool, { today }));
@@ -159,6 +162,7 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   app.use('/api/ledger/periods', periodsRouter(pool));
   app.use(
     '/api/portfolio/assets',
+    once,
     assetsRouter(pool, {
       today,
       now,

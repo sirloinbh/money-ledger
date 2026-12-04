@@ -17,6 +17,7 @@ import {
 import { Notice } from './components/ui/notice';
 import { formatDecimal } from './format';
 import { requestJson } from './lib/api';
+import { useCreateKey } from './lib/create-key';
 import { useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { portfolioKeys, usePortfolioReload } from './portfolio-query';
@@ -44,6 +45,7 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
   const [invalid, setInvalid] = useState<Field | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
+  const key = useCreateKey();
   const nameInput = useRef<HTMLInputElement>(null);
   const listTitle = useRef<HTMLHeadingElement>(null);
   // Where the delete dialog returns focus: empty (back to its trigger) unless the delete went through.
@@ -135,7 +137,12 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
       try {
         await (editing
           ? requestJson(`${assetsPath}/${editing.id}`, { method: 'PUT', body: result.body })
-          : requestJson(assetsPath, { method: 'POST', body: result.body }));
+          : requestJson(assetsPath, {
+              method: 'POST',
+              body: result.body,
+              headers: key.headersFor(assetsPath, result.body),
+            }));
+        key.done();
       } catch (cause) {
         showError(cause);
         return;

@@ -17,6 +17,7 @@ import { addDueOnce } from './fixed-costs-api';
 import { formatWon, withoutThousands, wonFromDigits } from './format';
 import { ledgerKeys, refreshLedger } from './ledger-query';
 import { type RequestError, requestJson } from './lib/api';
+import { useCreateKey } from './lib/create-key';
 import { serviceToday } from './lib/format';
 import { type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -74,7 +75,8 @@ export function SavingsManager() {
   const [saving, setSaving] = useState(false);
   const notice = useNotice();
   const { error: showError, status: showStatus, clear } = notice;
-  const write = useApiMutation<unknown, ApiRequest>((request) => request);
+  const key = useCreateKey();
+  const write = useApiMutation<unknown, ApiRequest>(key.keyed, { onSuccess: key.done });
 
   const run = async (request: ApiRequest, done: string) => {
     if (saving) return false;

@@ -89,10 +89,11 @@ const replaceableTables = [
 ] as const;
 
 /**
- * Never in the file. schema_migrations is the migration runner's own history; the Kakao tables hold the encrypted
+ * Never in the file. schema_migrations is the migration runner's own history, idempotency_keys holds short-lived stored answers (#446); the Kakao tables hold the encrypted
  * sign-in tokens and login states (secrets), which a backup must not carry (#298: keep secrets out of the file).
  */
 export const excludedTables = [
+  'idempotency_keys',
   'kakao_connection',
   'kakao_login_states',
   'schema_migrations',
