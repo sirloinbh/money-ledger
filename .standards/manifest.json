@@ -1,5 +1,5 @@
 {
-  "centralSha": "601c360d7bdf4d166664640d1c0ca0949dd86857",
+  "centralSha": "1ef99769184152e931fbef13040c1241ccc66dc7",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "0c461dc1fd613611e971986bc9b9cb4d7c5c2a88afd5e14599d255c1e21452f5",
+      "sha256": "6eaaf71b75e45da8243f27c420467ffe86df3a25db49a9f7e0eb4ef79adc07d1",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -1519,7 +1519,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "4b02f26cbd0610abdd41ac05e7c18181a5b1e72408a740629f51ff56324c95b1",
+      "sha256": "6f40c126f9829f7b6b8a670e48a30492f6372a1835050c6c4e4edd87aa43d31d",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {
