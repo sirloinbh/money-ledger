@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 
+import { FOREIGN_AMOUNT_PATTERN, FX_RATE_PATTERN } from '../../shared/contract';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
@@ -320,9 +321,9 @@ function IncomeForm({
       body = { ...base, amountKrw };
     } else {
       const fxRate = withoutThousands(draft.fxRate);
-      if (!/^\d{1,16}(\.\d{1,4})?$/.test(amount) || !/[1-9]/.test(amount))
+      if (!FOREIGN_AMOUNT_PATTERN.test(amount) || !/[1-9]/.test(amount))
         return refuse('amount', 'Enter the dollar amount above 0 with up to 4 decimal places');
-      if (!/^\d{1,8}(\.\d{1,4})?$/.test(fxRate) || !/[1-9]/.test(fxRate))
+      if (!FX_RATE_PATTERN.test(fxRate) || !/[1-9]/.test(fxRate))
         return refuse('fxRate', "Enter that day's exchange rate with up to 4 decimal places");
       body = { ...base, amountForeign: amount, fxRate };
     }

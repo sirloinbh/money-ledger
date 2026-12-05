@@ -2,7 +2,13 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { MAX_WON, MAX_WON_TEXT, serviceDate as date } from '../contract.js';
+import {
+  FOREIGN_AMOUNT_PATTERN,
+  FX_RATE_PATTERN,
+  MAX_WON,
+  MAX_WON_TEXT,
+  serviceDate as date,
+} from '../contract.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
 
@@ -39,7 +45,7 @@ export const incomeBody = z.object(
     amountKrw: wonCost('amount').nullable().default(null),
     amountForeign: z
       .string({ error: 'Send the dollar amount as a decimal string' })
-      .regex(/^\d{1,16}(\.\d{1,4})?$/, {
+      .regex(FOREIGN_AMOUNT_PATTERN, {
         error: 'Enter the dollar amount with up to 16 integer and 4 decimal digits',
         abort: true,
       })
@@ -48,7 +54,7 @@ export const incomeBody = z.object(
       .default(null),
     fxRate: z
       .string({ error: 'Send the exchange rate as a decimal string' })
-      .regex(/^\d{1,8}(\.\d{1,4})?$/, {
+      .regex(FX_RATE_PATTERN, {
         error: 'Enter the exchange rate with up to 8 integer and 4 decimal digits',
         abort: true,
       })

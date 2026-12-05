@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
-import { MAX_WON, MAX_WON_TEXT, serviceDate as date } from '../contract.js';
+import { MAX_WON, MAX_WON_TEXT, serviceDate as date, WON_DIGITS_PATTERN } from '../contract.js';
 import { inTransaction } from '../db.js';
 import { listFilter, listQuery } from './entries.js';
 import { merchantText, ruleCategorySql } from './rules.js';
@@ -97,7 +97,7 @@ async function check(db: Pool | PoolClient, rows: RowInput[], lock = false) {
       continue;
     }
     const digits = row.amount.trim();
-    if (!/^\d{1,16}$/.test(digits) || Number(digits) > MAX_WON) {
+    if (!WON_DIGITS_PATTERN.test(digits) || Number(digits) > MAX_WON) {
       fail(`Amount "${row.amount}" is not a whole number of won from 0 to ${MAX_WON_TEXT}`);
       continue;
     }

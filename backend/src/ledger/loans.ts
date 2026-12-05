@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
-import { MAX_WON, MAX_WON_TEXT } from '../contract.js';
+import { MAX_WON, MAX_WON_TEXT, RATE_PATTERN } from '../contract.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -34,7 +34,7 @@ const wonAmount = (label: string, min: number) =>
     );
 const rate = z
   .string({ error: 'Send the yearly rate as a decimal string' })
-  .regex(/^\d{1,3}(\.\d{1,4})?$/, {
+  .regex(RATE_PATTERN, {
     error: 'Enter the yearly rate in percent with up to 4 decimal digits',
     abort: true,
   })

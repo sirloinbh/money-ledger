@@ -2,7 +2,14 @@ import { Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
-import { MAX_WON, MAX_WON_TEXT, serviceDate as date } from '../contract.js';
+import {
+  FOREIGN_AMOUNT_PATTERN,
+  FX_RATE_PATTERN,
+  MAX_WON,
+  MAX_WON_TEXT,
+  QUANTITY_PATTERN,
+  serviceDate as date,
+} from '../contract.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -33,7 +40,7 @@ export const tradeBody = z.object(
     // numeric(20,8)
     quantity: z
       .string({ error: 'Send the quantity as a decimal string' })
-      .regex(/^\d{1,12}(\.\d{1,8})?$/, {
+      .regex(QUANTITY_PATTERN, {
         error: 'Enter the quantity with up to 12 integer and 8 decimal digits',
         abort: true,
       })
@@ -41,7 +48,7 @@ export const tradeBody = z.object(
     // numeric(20,4)
     price: z
       .string({ error: 'Send the unit price as a decimal string' })
-      .regex(/^\d{1,16}(\.\d{1,4})?$/, {
+      .regex(FOREIGN_AMOUNT_PATTERN, {
         error: 'Enter the unit price with up to 16 integer and 4 decimal digits',
         abort: true,
       })
@@ -49,7 +56,7 @@ export const tradeBody = z.object(
     // numeric(12,4), won per dollar
     fxRate: z
       .string({ error: 'Send the exchange rate as a decimal string' })
-      .regex(/^\d{1,8}(\.\d{1,4})?$/, {
+      .regex(FX_RATE_PATTERN, {
         error: 'Enter the exchange rate with up to 8 integer and 4 decimal digits',
         abort: true,
       })

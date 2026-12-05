@@ -1,6 +1,12 @@
 import { z } from 'zod/v4';
 
-import { MAX_WON, MAX_WON_TEXT, serviceDate as date } from '../contract.js';
+import {
+  FOREIGN_AMOUNT_PATTERN,
+  MAX_WON,
+  MAX_WON_TEXT,
+  QUANTITY_PATTERN,
+  serviceDate as date,
+} from '../contract.js';
 import { HttpError } from '../standard/http.js';
 
 // Request schemas of the asset API (#45, #46, #47, #63, #64). Formats follow AGENTS.project.md "Quantity,
@@ -16,11 +22,6 @@ export const assetTypes = [
   'prepaid',
   'other',
 ] as const;
-
-// Up to 12 integer and 8 fractional digits: numeric(20,8).
-const quantityPattern = /^\d{1,12}(\.\d{1,8})?$/;
-// Up to 16 integer and 4 fractional digits: numeric(20,4).
-const foreignPattern = /^\d{1,16}(\.\d{1,4})?$/;
 
 const wonAmount = (label: string) => {
   return z
@@ -63,7 +64,7 @@ const manualPrice = z.object(
   {
     price: z
       .string({ error: 'Send the current price as a decimal string' })
-      .regex(foreignPattern, {
+      .regex(FOREIGN_AMOUNT_PATTERN, {
         error: 'Enter the current price with up to 16 integer and 4 decimal digits',
         abort: true,
       })
@@ -106,7 +107,7 @@ export const assetBody = z
       currency: z.enum(['KRW', 'USD'], { error: 'Choose KRW or USD as the currency' }),
       quantity: z
         .string({ error: 'Send the quantity as a decimal string' })
-        .regex(quantityPattern, {
+        .regex(QUANTITY_PATTERN, {
           error: 'Enter the quantity with up to 12 integer and 8 decimal digits',
           abort: true,
         })
@@ -125,7 +126,7 @@ export const assetBody = z
       valueForeign: z
         .string({ error: 'Send the foreign-currency valuation as a decimal string' })
         .regex(
-          foreignPattern,
+          FOREIGN_AMOUNT_PATTERN,
           'Enter the foreign-currency valuation with up to 16 integer and 4 decimal digits',
         )
         .nullable()

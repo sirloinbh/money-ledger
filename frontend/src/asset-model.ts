@@ -1,4 +1,10 @@
-import { MAX_WON, MAX_WON_TEXT } from '../../shared/contract';
+import {
+  FOREIGN_AMOUNT_PATTERN,
+  MAX_WON,
+  MAX_WON_TEXT,
+  QUANTITY_PATTERN,
+  WON_DIGITS_PATTERN,
+} from '../../shared/contract';
 import {
   formatDecimal,
   formatUsd,
@@ -288,10 +294,7 @@ export function toBody(
     };
   }
   const quantityText = draft.type === 'debt' ? '' : digits(draft.quantity);
-  if (
-    quantityText &&
-    (!/^\d{1,12}(\.\d{1,8})?$/.test(quantityText) || !/[1-9]/.test(quantityText))
-  ) {
+  if (quantityText && (!QUANTITY_PATTERN.test(quantityText) || !/[1-9]/.test(quantityText))) {
     return { field: 'quantity', message: 'Enter a quantity above 0 with up to 8 decimal places' };
   }
   const security = draft.type === 'stock' ? draft.security : null;
@@ -303,7 +306,7 @@ export function toBody(
   let valueKrw: number | null = null;
   let valueForeign: string | null = null;
   if (valueText && draft.currency === 'KRW') {
-    if (!/^\d{1,16}$/.test(valueText)) {
+    if (!WON_DIGITS_PATTERN.test(valueText)) {
       return { field: 'value', message: 'Enter the valuation in won as a whole number, 0 or more' };
     }
     if (Number(valueText) > MAX_WON) {
@@ -312,7 +315,7 @@ export function toBody(
     valueKrw = Number(valueText);
   }
   if (valueText && draft.currency === 'USD') {
-    if (!/^\d{1,16}(\.\d{1,4})?$/.test(valueText)) {
+    if (!FOREIGN_AMOUNT_PATTERN.test(valueText)) {
       return { field: 'value', message: 'Enter a dollar valuation with up to 4 decimal places' };
     }
     valueForeign = valueText;
@@ -354,7 +357,7 @@ export function handPrice(
   const price = digits(draft.manualPrice);
   if (!price && !draft.manualPricedOn) return null;
   if (!price) return { field: 'manualPrice', message: 'Enter the current price' };
-  const pattern = draft.currency === 'KRW' ? /^\d{1,16}$/ : /^\d{1,16}(\.\d{1,4})?$/;
+  const pattern = draft.currency === 'KRW' ? WON_DIGITS_PATTERN : FOREIGN_AMOUNT_PATTERN;
   if (!pattern.test(price) || !/[1-9]/.test(price)) {
     return {
       field: 'manualPrice',

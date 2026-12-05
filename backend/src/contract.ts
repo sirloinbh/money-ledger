@@ -52,3 +52,22 @@ export const serviceDate = z
     const parsed = new Date(`${value}T00:00:00Z`);
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   }, 'That date does not exist');
+
+/**
+ * #449 The decimal limits of what a person types, in one place for the screens and the API: up to `whole` digits and,
+ * when `fraction` is above 0, an optional fraction of up to `fraction` digits.
+ */
+function decimalPattern(whole: number, fraction: number) {
+  return new RegExp(`^\\d{1,${whole}}${fraction > 0 ? `(\\.\\d{1,${fraction}})?` : ''}$`);
+}
+
+/** A quantity: numeric(20,8). */
+export const QUANTITY_PATTERN = decimalPattern(12, 8);
+/** A foreign-currency price or amount: numeric(20,4). */
+export const FOREIGN_AMOUNT_PATTERN = decimalPattern(16, 4);
+/** An exchange rate: numeric(12,4). */
+export const FX_RATE_PATTERN = decimalPattern(8, 4);
+/** A yearly rate in percent (0 to 100), with up to 4 decimals. */
+export const RATE_PATTERN = decimalPattern(3, 4);
+/** A won amount as digits only (the screens strip the thousands commas first). */
+export const WON_DIGITS_PATTERN = decimalPattern(16, 0);

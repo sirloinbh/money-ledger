@@ -1,6 +1,12 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 
-import { MAX_WON_TEXT } from '../../shared/contract';
+import {
+  FOREIGN_AMOUNT_PATTERN,
+  FX_RATE_PATTERN,
+  MAX_WON_TEXT,
+  QUANTITY_PATTERN,
+  WON_DIGITS_PATTERN,
+} from '../../shared/contract';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
@@ -96,11 +102,11 @@ function toBody(
     return { field: 'tradedOn', message: 'Trades dated after today cannot be recorded' };
   }
   const quantity = digits(draft.quantity);
-  if (!/^\d{1,12}(\.\d{1,8})?$/.test(quantity) || !/[1-9]/.test(quantity)) {
+  if (!QUANTITY_PATTERN.test(quantity) || !/[1-9]/.test(quantity)) {
     return { field: 'quantity', message: 'Enter a quantity above 0 with up to 8 decimal places' };
   }
   const price = digits(draft.price);
-  const pricePattern = currency === 'KRW' ? /^\d{1,16}$/ : /^\d{1,16}(\.\d{1,4})?$/;
+  const pricePattern = currency === 'KRW' ? WON_DIGITS_PATTERN : FOREIGN_AMOUNT_PATTERN;
   if (!pricePattern.test(price) || !/[1-9]/.test(price)) {
     return {
       field: 'price',
@@ -113,7 +119,7 @@ function toBody(
   let fxRate: string | null = null;
   if (currency === 'USD') {
     fxRate = digits(draft.fxRate);
-    if (!/^\d{1,8}(\.\d{1,4})?$/.test(fxRate) || !/[1-9]/.test(fxRate)) {
+    if (!FX_RATE_PATTERN.test(fxRate) || !/[1-9]/.test(fxRate)) {
       return {
         field: 'fxRate',
         message: "Enter that day's exchange rate (won per dollar) with up to 4 decimal places",

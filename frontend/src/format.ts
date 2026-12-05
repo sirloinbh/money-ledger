@@ -1,5 +1,5 @@
 // Shared display and date helpers for the ledger screens.
-import { MAX_WON, serviceDate } from '../../shared/contract';
+import { MAX_WON, serviceDate, WON_DIGITS_PATTERN } from '../../shared/contract';
 
 /** A real YYYY-MM-DD date between 1900 and 2100, the range the server accepts ("2026-02-30" is not one). */
 export function realDate(text: string) {
@@ -12,7 +12,7 @@ export function realDate(text: string) {
  * the one won cap the server also checks.
  */
 export function wonFromDigits(digits: string) {
-  if (!/^\d{1,16}$/.test(digits)) return undefined;
+  if (!WON_DIGITS_PATTERN.test(digits)) return undefined;
   const value = Number(digits);
   return value <= MAX_WON ? value : undefined;
 }
