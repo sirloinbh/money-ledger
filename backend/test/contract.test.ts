@@ -5,9 +5,14 @@ import { test } from 'node:test';
 import {
   categoryKind,
   categoryName,
+  FOREIGN_AMOUNT_PATTERN,
+  FX_RATE_PATTERN,
   MAX_WON,
   MAX_WON_TEXT,
+  QUANTITY_PATTERN,
+  RATE_PATTERN,
   serviceDate,
+  WON_DIGITS_PATTERN,
 } from '../../shared/contract.js';
 
 const message = (value: unknown) => categoryName.safeParse(value).error?.issues[0].message;
@@ -58,4 +63,21 @@ test('a service date is a real YYYY-MM-DD date between 1900 and 2100 (#186)', ()
   assert.equal(issue('2101-01-01'), 'Enter a date between 1900 and 2100');
   assert.equal(issue('2026-1-5'), 'Enter the date as YYYY-MM-DD');
   assert.equal(issue(20261122), 'Enter the date as YYYY-MM-DD');
+});
+
+test('#449 the decimal patterns hold the digit limits of the numeric columns', () => {
+  assert.ok(QUANTITY_PATTERN.test('123456789012.12345678'));
+  assert.ok(!QUANTITY_PATTERN.test('1234567890123'));
+  assert.ok(!QUANTITY_PATTERN.test('1.123456789'));
+  assert.ok(FOREIGN_AMOUNT_PATTERN.test('1234567890123456.1234'));
+  assert.ok(!FOREIGN_AMOUNT_PATTERN.test('1.12345'));
+  assert.ok(FX_RATE_PATTERN.test('12345678.1234'));
+  assert.ok(!FX_RATE_PATTERN.test('123456789'));
+  assert.ok(RATE_PATTERN.test('100.0001'));
+  assert.ok(!RATE_PATTERN.test('1000'));
+  assert.ok(WON_DIGITS_PATTERN.test('1234567890123456'));
+  assert.ok(!WON_DIGITS_PATTERN.test('12345678901234567'));
+  assert.ok(!WON_DIGITS_PATTERN.test('1.5'), 'won has no fraction');
+  assert.ok(!WON_DIGITS_PATTERN.test(''));
+  assert.ok(!WON_DIGITS_PATTERN.test('1\n'), 'no trailing newline slips through');
 });

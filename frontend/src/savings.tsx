@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 
-import { MAX_WON_TEXT } from '../../shared/contract';
+import { MAX_WON_TEXT, RATE_PATTERN } from '../../shared/contract';
 import { assetsPath } from './asset-model';
 import type { AssetsAnswer } from './assets';
 import { Badge } from './components/ui/badge';
@@ -55,7 +55,7 @@ const savingsPath = '/api/ledger/savings';
 const interestLabels: Record<InterestType, string> = { simple: 'Simple', compound: 'Compound' };
 
 const parseWon = (text: string) => wonFromDigits(withoutThousands(text));
-const ratePattern = /^\d{1,3}(\.\d{1,4})?$/;
+const ratePattern = RATE_PATTERN;
 
 export function SavingsManager() {
   const client = useQueryClient();

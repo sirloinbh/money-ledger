@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 
-import { MAX_WON_TEXT } from '../../shared/contract';
+import { MAX_WON_TEXT, RATE_PATTERN } from '../../shared/contract';
 import { assetsPath } from './asset-model';
 import type { AssetsAnswer } from './assets';
 import {
@@ -80,7 +80,7 @@ const repaymentLabels: Record<Repayment, string> = {
 const previewRows = 12;
 
 const parseWon = (text: string) => wonFromDigits(withoutThousands(text));
-const ratePattern = /^\d{1,3}(\.\d{1,4})?$/;
+const ratePattern = RATE_PATTERN;
 
 export function LoanManager() {
   const client = useQueryClient();
