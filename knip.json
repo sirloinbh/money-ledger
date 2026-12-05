@@ -49,6 +49,7 @@
     "frontend/src/lib/icons.ts",
     "frontend/src/lib/retry-keys.test.ts",
     "frontend/src/lib/retry-keys.ts",
+    "frontend/src/lib/share-target.ts",
     "frontend/src/lib/theme-config.ts",
     "frontend/src/lib/theme.test.ts",
     "frontend/src/lib/theme.ts",
