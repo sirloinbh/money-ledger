@@ -8,6 +8,7 @@ import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { formatDecimal } from './format';
 import { requestJson } from './lib/api';
+import { noticeOf } from './lib/notice-of';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { MockOrder } from './mock-order';
 import { formatClose, formatMonthDay, marketNames, type Quote, quoteBasis } from './quote-format';
@@ -272,9 +273,7 @@ function SecurityDetail({
         </h2>
         {error ? (
           <div className="flex flex-wrap items-center gap-3">
-            <p role="alert" className="text-body-sm text-destructive">
-              {error}
-            </p>
+            <Notice notice={noticeOf(error)} />
             <Button
               type="button"
               variant="outline"

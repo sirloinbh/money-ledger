@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { Notice } from './components/ui/notice';
 import { apiKey, useApiQuery } from './lib/query';
 
 // #433 Look up government support programs by name (Gov24 public data on data.go.kr). It lists programs; it cannot
@@ -52,19 +53,17 @@ export function SupportPrograms() {
           Search programs
         </Button>
       </form>
-      {read.isFetching ? (
-        <p role="status" className="text-body-sm text-muted-foreground">
-          Searching
-        </p>
-      ) : read.error ? (
-        <p role="alert" className="rounded-xl border p-3">
-          {read.error.message}
-        </p>
-      ) : searched && read.data && programs.length === 0 ? (
-        <p role="status" className="text-body-sm text-muted-foreground">
-          No programs found for {searched}.
-        </p>
-      ) : null}
+      <Notice
+        notice={
+          read.isFetching
+            ? { kind: 'status', text: 'Searching' }
+            : read.error
+              ? { kind: 'error', text: read.error.message }
+              : searched && read.data && programs.length === 0
+                ? { kind: 'status', text: `No programs found for ${searched}.` }
+                : undefined
+        }
+      />
       <ul className="flex flex-col gap-3" aria-label="Programs found">
         {programs.map((program) => (
           <li
