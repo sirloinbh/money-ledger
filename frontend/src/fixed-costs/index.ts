@@ -1,0 +1,1 @@
+export { FixedCostManager } from './manager';
