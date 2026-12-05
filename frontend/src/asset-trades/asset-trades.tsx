@@ -1,160 +1,30 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Notice } from '../components/ui/notice';
+import { formatDecimal } from '../format';
+import { RequestError, requestJson } from '../lib/api';
+import { useCreateKey } from '../lib/create-key';
+import { serviceToday } from '../lib/format';
+import { useApiQuery } from '../lib/query';
+import { useNotice } from '../lib/use-notice';
+import { portfolioKeys, usePortfolioReload } from '../portfolio-query';
+import { useLoadError } from '../query-reads';
+import { formatMonthDay } from '../quote-format';
 import {
-  FOREIGN_AMOUNT_PATTERN,
-  FX_RATE_PATTERN,
-  MAX_WON_TEXT,
-  QUANTITY_PATTERN,
-  WON_DIGITS_PATTERN,
-} from '../../shared/contract';
-import { Button } from './components/ui/button';
-import { ConfirmDialog } from './components/ui/confirm-dialog';
-import { EmptyState } from './components/ui/empty-state';
-import { Input } from './components/ui/input';
-import { Label } from './components/ui/label';
-import { Notice } from './components/ui/notice';
-import {
-  formatDecimal,
-  formatUsd,
-  formatWon,
-  realDate,
-  withoutThousands as digits,
-  wonFromDigits,
-} from './format';
-import { RequestError, requestJson } from './lib/api';
-import { useCreateKey } from './lib/create-key';
-import { serviceToday } from './lib/format';
-import { useApiQuery } from './lib/query';
-import { useNotice } from './lib/use-notice';
-import { portfolioKeys, usePortfolioReload } from './portfolio-query';
-import { useLoadError } from './query-reads';
-import { formatMonthDay } from './quote-format';
-
-// #46 Buy and sell records of a stock or other asset. The server works out the held quantity, the
-// moving-average price and the realized profit (decisions 2026-11-08): buy fees go into the cost, sell fees
-// and taxes come off the profit, a USD asset averages in dollars and realizes in won with the entered rate.
-// #47 A new USD trade starts with the newest stored USD rate in its rate field (decision 2026-11-10).
-
-type Side = 'buy' | 'sell';
-type Currency = 'KRW' | 'USD';
-export type Trade = {
-  id: number;
-  side: Side;
-  tradedOn: string;
-  quantity: string;
-  currency: Currency;
-  price: string;
-  fxRate: string | null;
-  amountKrw: number;
-  feeKrw: number;
-  taxKrw: number;
-  memo: string;
-  quantityAfter: string;
-  realizedKrw: number | null;
-};
-type Position = {
-  quantity: string | null;
-  averagePrice: string | null;
-  costKrw: number;
-  realizedKrw: number;
-};
-/** GET /api/portfolio/assets/:id/trades */
-export type TradesAnswer = { trades: Trade[]; position: Position };
-type Draft = {
-  side: Side;
-  tradedOn: string;
-  quantity: string;
-  price: string;
-  fxRate: string;
-  fee: string;
-  tax: string;
-  memo: string;
-};
-type Field = 'tradedOn' | 'quantity' | 'price' | 'fxRate' | 'fee' | 'tax';
-
-const emptyDraft = (): Draft => ({
-  side: 'buy',
-  tradedOn: serviceToday(),
-  quantity: '',
-  price: '',
-  fxRate: '',
-  fee: '0',
-  tax: '0',
-  memo: '',
-});
-
-const sideLabels: Record<Side, string> = { buy: 'Buy', sell: 'Sell' };
-
-const signedWon = (amount: number) =>
-  amount > 0 ? `+${formatWon(amount)}` : amount < 0 ? `-${formatWon(-amount)}` : formatWon(0);
-const priceText = (price: string, currency: Currency) =>
-  currency === 'USD' ? formatUsd(price) : `₩${formatDecimal(price)}`;
-
-/** The request body, or the field and message that is wrong (the server checks again). */
-function toBody(
-  draft: Draft,
-  currency: Currency,
-): { body: object } | { field: Field; message: string } {
-  if (!realDate(draft.tradedOn)) {
-    return { field: 'tradedOn', message: 'Enter a trade date between 1900 and 2100' };
-  }
-  if (draft.tradedOn > serviceToday()) {
-    return { field: 'tradedOn', message: 'Trades dated after today cannot be recorded' };
-  }
-  const quantity = digits(draft.quantity);
-  if (!QUANTITY_PATTERN.test(quantity) || !/[1-9]/.test(quantity)) {
-    return { field: 'quantity', message: 'Enter a quantity above 0 with up to 8 decimal places' };
-  }
-  const price = digits(draft.price);
-  const pricePattern = currency === 'KRW' ? WON_DIGITS_PATTERN : FOREIGN_AMOUNT_PATTERN;
-  if (!pricePattern.test(price) || !/[1-9]/.test(price)) {
-    return {
-      field: 'price',
-      message:
-        currency === 'KRW'
-          ? 'Enter a unit price above 0 as a whole number of won'
-          : 'Enter a unit price above 0 with up to 4 decimal places',
-    };
-  }
-  let fxRate: string | null = null;
-  if (currency === 'USD') {
-    fxRate = digits(draft.fxRate);
-    if (!FX_RATE_PATTERN.test(fxRate) || !/[1-9]/.test(fxRate)) {
-      return {
-        field: 'fxRate',
-        message: "Enter that day's exchange rate (won per dollar) with up to 4 decimal places",
-      };
-    }
-  }
-  const wonOf = (text: string) => {
-    const plain = digits(text) || '0';
-    return wonFromDigits(plain);
-  };
-  const feeKrw = wonOf(draft.fee);
-  if (feeKrw === undefined)
-    return {
-      field: 'fee',
-      message: `Enter the fee as a whole number of won, from 0 to ${MAX_WON_TEXT}`,
-    };
-  const taxKrw = wonOf(draft.tax);
-  if (taxKrw === undefined)
-    return {
-      field: 'tax',
-      message: `Enter the tax as a whole number of won, from 0 to ${MAX_WON_TEXT}`,
-    };
-  return {
-    body: {
-      side: draft.side,
-      tradedOn: draft.tradedOn,
-      quantity,
-      price,
-      fxRate,
-      feeKrw,
-      taxKrw,
-      memo: draft.memo,
-    },
-  };
-}
+  Currency,
+  Draft,
+  emptyDraft,
+  Field,
+  sideLabels,
+  toBody,
+  Trade,
+  TradesAnswer,
+} from './model';
+import { PositionSummary } from './position-summary';
+import { TradeList } from './trade-list';
 
 export function AssetTrades({
   assetId,
@@ -335,26 +205,7 @@ export function AssetTrades({
       >
         {assetName} trades
       </h4>
-      {position ? (
-        <dl className="grid grid-cols-2 gap-2 text-body-sm sm:grid-cols-4">
-          {[
-            ['Quantity held', position.quantity === null ? '0' : formatDecimal(position.quantity)],
-            [
-              // USD: in dollars without the won fees, which have no dollar rate of their own; the won
-              // cost below includes them (decision 3).
-              currency === 'USD' ? 'Average unit price (excl. fees)' : 'Average unit price',
-              position.averagePrice === null ? '-' : priceText(position.averagePrice, currency),
-            ],
-            ['Cost in KRW', formatWon(position.costKrw)],
-            ['Realized P/L', signedWon(position.realizedKrw)],
-          ].map(([label, value]) => (
-            <div key={label} className="flex flex-col">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-medium break-words tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+      {position ? <PositionSummary position={position} currency={currency} /> : null}
       {handQuantity !== null && trades?.length === 0 ? (
         <p id={`${prefix}-hand`} className="text-body-sm text-muted-foreground">
           The current quantity {formatDecimal(handQuantity)} was entered by hand. Recording the
@@ -497,67 +348,13 @@ export function AssetTrades({
           ) : null}
         </div>
       </form>
-      {trades === undefined ? null : trades.length === 0 ? (
-        <EmptyState title="No trades recorded yet." headingLevel="h3" />
-      ) : (
-        <ul aria-label={`${assetName} trade list`} className="flex flex-col divide-y">
-          {trades.map((trade) => {
-            const label = `${trade.tradedOn} ${sideLabels[trade.side]} ${formatDecimal(trade.quantity)} × ${priceText(trade.price, trade.currency)}`;
-            const costs = trade.feeKrw + trade.taxKrw;
-            return (
-              <li key={trade.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <div className="flex min-w-0 flex-col gap-1 text-body-sm">
-                  <span className="break-words">
-                    {trade.tradedOn} · {sideLabels[trade.side]} · {formatDecimal(trade.quantity)} ×{' '}
-                    {priceText(trade.price, trade.currency)}
-                    {trade.fxRate === null ? '' : ` · rate ${formatDecimal(trade.fxRate)}`}
-                    {trade.memo ? ` · ${trade.memo}` : ''}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {formatWon(trade.amountKrw)}
-                    {costs > 0 ? ` · costs ${formatWon(costs)}` : ''}
-                    {` · holding ${formatDecimal(trade.quantityAfter)}`}
-                    {trade.realizedKrw === null
-                      ? ''
-                      : ` · realized P/L ${signedWon(trade.realizedKrw)}`}
-                  </span>
-                </div>
-                <span className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Edit ${label}`}
-                    onClick={() => startEdit(trade)}
-                  >
-                    Edit
-                  </Button>
-                  <ConfirmDialog
-                    title="Delete this trade?"
-                    description={`${label}. Deleting it recalculates the quantity held and the P/L.`}
-                    confirmLabel="Delete"
-                    onConfirm={() => remove(trade)}
-                    returnFocusRef={afterDelete}
-                    onOpenChange={(open) => {
-                      if (open) afterDelete.current = null;
-                    }}
-                    trigger={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Delete ${label}`}
-                      >
-                        Delete
-                      </Button>
-                    }
-                  />
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <TradeList
+        assetName={assetName}
+        trades={trades}
+        onEdit={startEdit}
+        onDelete={remove}
+        afterDelete={afterDelete}
+      />
     </section>
   );
 }
