@@ -25,6 +25,7 @@ import {
   preloadPages,
   ReportPage,
   ReportsPage,
+  SharePage,
 } from './pages';
 import { makeReportsOnce } from './reports-api';
 import { searchContent } from './search-content';
@@ -42,6 +43,8 @@ const pages = {
   // #425: the long-term goal as levels Lv0 to Lv11 (central module, project-standards#1268).
   level: '/level',
   settings: '/settings',
+  // #1318 The phone share sheet opens here; it is not in the menu.
+  share: '/share',
 } as const;
 
 // Main menu (LNB) items, in display order.
@@ -137,6 +140,7 @@ function Workspace() {
                 </Page>
               }
             />
+            <Route path={pages.share} element={<SharePage health={health} />} />
             <Route path="*" element={<Navigate to={pages.dayLog} replace />} />
           </Routes>
         </Suspense>
