@@ -1,5 +1,5 @@
 {
-  "centralSha": "d655252581c159dacf9c7f8fb0d2973ebcf383b8",
+  "centralSha": "968e2968658f209d5720c996bbf01cc8cc30288d",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "298cc8b90e3d7849288a8fda8f3aaee1e77021fff527d9e0da86dea0d9392a7c",
+      "sha256": "7e5cd13933c02cb8f64459316a579a5e889474909a1cbb923e0e6e73e5769f06",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
