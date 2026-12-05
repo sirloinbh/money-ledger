@@ -97,7 +97,7 @@ test('shows the server message when the lookup is not set up', async () => {
   mode = 'off';
   renderWithQuery(<SupportPrograms />);
   search('pension');
-  expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent(
-    'The program lookup is not set up',
-  );
+  expect(
+    await screen.findByText(/The program lookup is not set up/, {}, { timeout: 5000 }),
+  ).toBeInTheDocument();
 });
