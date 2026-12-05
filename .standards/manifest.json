@@ -1,5 +1,5 @@
 {
-  "centralSha": "cbbd142430819687de2ecfa169694eb82d847c3b",
+  "centralSha": "d655252581c159dacf9c7f8fb0d2973ebcf383b8",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "ce4a04c322165613a7ab4bce5434a98a55036f1fd01e701b5c09a960fd8080f9",
+      "sha256": "298cc8b90e3d7849288a8fda8f3aaee1e77021fff527d9e0da86dea0d9392a7c",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -600,7 +600,7 @@
     },
     "frontend/public/manifest.webmanifest": {
       "mode": "full",
-      "sha256": "1a9363618fbbd71c88327df2056f3b4753eb742899ce6c926ff1318f65db15ea",
+      "sha256": "a0f9e1161c60d3797c7bf2a7c34ac0ec15d9072bf19d883e39ac9d4103d7473a",
       "source": "templates/app/frontend/public/manifest.webmanifest.tmpl"
     },
     "frontend/public/offline.html": {
@@ -610,8 +610,8 @@
     },
     "frontend/public/sw.js": {
       "mode": "full",
-      "sha256": "2f1fcd4cc1ff75fe95619ae5a9a86c2a91a4970119a41b4c56b2d8a30477fec7",
-      "source": "templates/app/frontend/public/sw.js"
+      "sha256": "d7af18e0f8eb84455794655d589907eb415125b05a1d3ab9e5f3a9a55b60f7c2",
+      "source": "templates/app/frontend/public/sw.js.tmpl"
     },
     "frontend/public/theme-init.js": {
       "mode": "full",
@@ -1320,17 +1320,17 @@
     },
     "frontend/src/level/level-page.test.tsx": {
       "mode": "full",
-      "sha256": "bb1a9ad913133f4921a397612c2cbe933ce28ef0bded7af71ccbe287bd279ebb",
+      "sha256": "26f0d4b1291c9640a5cbca999ba249564e3dcb2141e441ccd2d39d48edfbd90c",
       "source": "templates/query/frontend/src/level/level-page.test.tsx"
     },
     "frontend/src/level/level-page.tsx": {
       "mode": "full",
-      "sha256": "b569dde3619f172467f35bd422b40e6962aecb2acefda510391f1d481d0fe8b3",
+      "sha256": "4b4e816e7696af699123095dcbeb30163007bf661003fa7d2dae68bbd6ce03ce",
       "source": "templates/query/frontend/src/level/level-page.tsx"
     },
     "frontend/src/level/level-setup.tsx": {
       "mode": "full",
-      "sha256": "5c46f63615a7e78e2237eca52e8d28db2b910fdeaa6e7b5fac87180e42c9f023",
+      "sha256": "74b48e7b8703c39c6705c3c2d0f92a3f57b5a8a924ddfa38b018705848dc1598",
       "source": "templates/query/frontend/src/level/level-setup.tsx"
     },
     "frontend/src/lib/ai-chat.test.ts": {
@@ -1408,6 +1408,11 @@
       "sha256": "1cd5b1b4e56e3590547d3ab9c3154c666d138250ba0906be1c91680e5c2a8977",
       "source": "design-system/delivery/ui/frontend/src/lib/retry-keys.ts"
     },
+    "frontend/src/lib/share-target.ts": {
+      "mode": "full",
+      "sha256": "f2e8602b1b20b05670d327523a7b584d24d24043e9e329a06a32fb7987e85bf2",
+      "source": "templates/share-target/frontend/src/lib/share-target.ts"
+    },
     "frontend/src/lib/theme-config.ts": {
       "mode": "full",
       "sha256": "9808ff9bacdd5acf00e931a87d18b158325c6f9604e7fc6c5375511a04a45d8d",
@@ -1480,7 +1485,7 @@
     },
     "frontend/src/service-worker.test.tsx": {
       "mode": "full",
-      "sha256": "001906baa70c65f2bec7fb2b32882894817fd7f751e7a683cc4b0fd0452582b4",
+      "sha256": "81a91c52b93cff4946c2fe5b4acb018bb8ef29896de5ee68fc65b0f23eec72ea",
       "source": "templates/ui/frontend/src/service-worker.test.tsx"
     },
     "frontend/src/service-worker.ts": {
@@ -1535,7 +1540,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "6f40c126f9829f7b6b8a670e48a30492f6372a1835050c6c4e4edd87aa43d31d",
+      "sha256": "b4e9bbd661748f1022efda2b21d82df6605dc8cbd2b8031658a08e1934cb1440",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {

@@ -3,12 +3,29 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT, serviceDate as date } from '../contract.js';
-import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
+import {
+  applyRules,
+  applySuggestions,
+  classifyEntries,
+  deleteEntry,
+  insertCategorized,
+  insertRuled,
+  maxClassify,
+  type Row,
+  selectCategory,
+  selectDepositAccount,
+  selectEntry,
+  selectKind,
+  selectPage,
+  selectUncategorized,
+  suggestionsForUncategorized,
+  updateCategorized,
+  updateRuled,
+} from './entries-store.js';
 import { clearSplits, isSplit, loadSplits, splitsBody, writeSplitEntry } from './entry-splits.js';
-import { merchantText, ruleCategorySql } from './rules.js';
-import { loadHistory, suggester } from './suggestions.js';
+import { merchantText } from './rules.js';
 
 // #38 Income and expense entries: whole-won amounts, a date in the service calendar, a category of the same kind.
 // #60 An entry may have a merchant and may be uncategorized (category NULL, "Uncategorized"). Saved without a
@@ -118,7 +135,6 @@ export function listFilter(query: ListQuery) {
   return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
 
-const maxClassify = 200;
 const entryIds = z
   .array(
     z.number({ error: 'The entry ID is not valid' }).int().positive('The entry ID is not valid'),
@@ -138,22 +154,6 @@ export const classifyBody = z.object(
   },
   objectBody,
 );
-
-type Row = {
-  id: number;
-  entry_date: string;
-  kind: 'income' | 'expense' | 'transfer';
-  amount: string;
-  category_id: number | null;
-  category_name: string | null;
-  merchant: string;
-  memo: string;
-  payment_method: (typeof paymentMethods)[number] | null;
-};
-
-const select = `SELECT e.id, e.entry_date, e.kind, e.amount, e.category_id, c.name AS category_name,
-    e.merchant, e.memo, e.payment_method
-  FROM ledger_entries e LEFT JOIN ledger_categories c ON c.id = e.category_id`;
 
 // pg returns bigint as a string; amounts stay exact as long as they are safe integers.
 const toEntry = (row: Row, splits: Splits = []) => ({
@@ -191,11 +191,7 @@ async function checkCategory(
   body: { categoryId: number; kind: string },
   keep?: number | null,
 ) {
-  const { rows } = await pool.query<{ kind: string; hidden: boolean }>(
-    'SELECT kind, hidden FROM ledger_categories WHERE id = $1',
-    [body.categoryId],
-  );
-  const category = rows[0];
+  const category = await selectCategory(pool, body.categoryId);
   if (!category) throw new HttpError(400, 'Category not found');
   if (category.kind !== body.kind) {
     throw new HttpError(400, "The category's kind does not match the entry's kind");
@@ -221,9 +217,9 @@ async function writing<T>(run: () => Promise<T>) {
 const changedMeanwhile = 'The category just changed. Try again';
 
 async function findEntry(pool: Pool, id: number) {
-  const { rows } = await pool.query<Row>(`${select} WHERE e.id = $1`, [id]);
-  if (!rows[0]) throw new HttpError(404, 'Entry not found');
-  return rows[0];
+  const row = await selectEntry(pool, id);
+  if (!row) throw new HttpError(404, 'Entry not found');
+  return row;
 }
 
 type Chosen = EntryBody & { categoryId: number };
@@ -233,21 +229,8 @@ const chosen = (body: EntryBody): body is Chosen => body.categoryId !== null;
 export async function listEntries(db: Pick<Pool, 'query'>, query: ListQuery) {
   const page = query.page ?? 1;
   const pageSize = query.size ?? pageSizes.default;
-  const { where, params } = listFilter(query);
-  const n = params.length;
-  const [list, count] = await Promise.all([
-    db.query<Row>(
-      `${select} ${where} ORDER BY e.entry_date DESC, e.id DESC LIMIT $${n + 1} OFFSET $${n + 2}`,
-      [...params, pageSize, (page - 1) * pageSize],
-    ),
-    db.query<{ total: string }>(`SELECT count(*) AS total FROM ledger_entries e ${where}`, params),
-  ]);
-  return {
-    entries: await present(db, list.rows),
-    total: Number(count.rows[0].total),
-    page,
-    pageSize,
-  };
+  const { rows, total } = await selectPage(db, listFilter(query), pageSize, (page - 1) * pageSize);
+  return { entries: await present(db, rows), total, page, pageSize };
 }
 
 export function entriesRouter(pool: Pool) {
@@ -257,10 +240,7 @@ export function entriesRouter(pool: Pool) {
   router.get('/', async (req, res) => {
     const query = listQuery.parse(req.query);
     if (query.uncategorized) {
-      const { rows } = await pool.query<Row>(
-        `${select} WHERE e.category_id IS NULL AND e.kind <> 'transfer' ORDER BY e.entry_date DESC, e.id DESC LIMIT ${maxClassify}`,
-      );
-      res.json({ entries: await present(pool, rows) });
+      res.json({ entries: await present(pool, await selectUncategorized(pool)) });
       return;
     }
     res.json(await listEntries(pool, query));
@@ -275,177 +255,51 @@ export function entriesRouter(pool: Pool) {
       return;
     }
     if (!chosen(body)) {
-      // Uncategorized unless a rule matches, decided in the same statement as the write.
-      const { rows } = await pool.query<{ id: number }>(
-        `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, merchant, memo, payment_method)
-         VALUES ($1::date, $2::text, $3::bigint, ${ruleCategorySql('$2::text', '$4::text')}, $4::text, $5::text, $6::text)
-         RETURNING id`,
-        [body.date, body.kind, body.amount, body.merchant, body.memo, body.paymentMethod ?? null],
-      );
-      res
-        .status(201)
-        .json({ entry: (await present(pool, [await findEntry(pool, rows[0].id)]))[0] });
+      const id = await insertRuled(pool, body);
+      res.status(201).json({ entry: (await present(pool, [await findEntry(pool, id)]))[0] });
       return;
     }
     await checkCategory(pool, body);
-    // One statement: the row is written only if the category is still visible and of the same kind.
-    const { rows } = await writing(() =>
-      pool.query<{ id: number }>(
-        `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, merchant, memo, payment_method)
-         SELECT $1::date, $2, $3::bigint, c.id, $5::text, $6::text, $7::text FROM ledger_categories c
-         WHERE c.id = $4 AND c.kind = $2 AND NOT c.hidden
-         RETURNING id`,
-        [
-          body.date,
-          body.kind,
-          body.amount,
-          body.categoryId,
-          body.merchant,
-          body.memo,
-          body.paymentMethod ?? null,
-        ],
-      ),
-    );
-    if (!rows[0]) {
+    const id = await writing(() => insertCategorized(pool, body));
+    if (id === undefined) {
       await checkCategory(pool, body); // names what changed, e.g. the category was just hidden
       throw new HttpError(409, changedMeanwhile);
     }
-    res.status(201).json({ entry: (await present(pool, [await findEntry(pool, rows[0].id)]))[0] });
+    res.status(201).json({ entry: (await present(pool, [await findEntry(pool, id)]))[0] });
   });
 
   // Bulk classification of uncategorized entries. Entries that got a category meanwhile are left alone.
   router.post('/classify', async (req, res) => {
     const body = classifyBody.parse(req.body);
     const ids = [...new Set(body.entryIds)];
-    const result = await inTransaction(pool, async (client) => {
-      // FOR SHARE: the category cannot be hidden or changed until this commits.
-      const category = (
-        await client.query<{ kind: string; hidden: boolean }>(
-          'SELECT kind, hidden FROM ledger_categories WHERE id = $1 FOR SHARE',
-          [body.categoryId],
-        )
-      ).rows[0];
-      if (!category) throw new HttpError(400, 'Category not found');
-      if (category.hidden) throw new HttpError(400, 'Cannot classify into a hidden category');
-      // Entries of the other kind are skipped like those classified meanwhile, so the rest are still
-      // classified (#199); the update below only touches rows of the category's kind.
-      const updated = await client.query<{ merchant: string }>(
-        // Rows are locked in id order first, so two overlapping bulk classifications wait instead of deadlocking.
-        `WITH target AS (
-           SELECT id FROM ledger_entries WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE
-         )
-         UPDATE ledger_entries e SET category_id = $2, updated_at = now()
-         FROM target WHERE e.id = target.id AND e.kind = $3 AND e.category_id IS NULL
-         RETURNING e.merchant`,
-        [ids, body.categoryId, category.kind],
-      );
-      let rulesAdded = 0;
-      let rulesUpdated = 0;
-      if (body.remember) {
-        // One rule per merchant (ignoring letter case); an existing rule for it now points at this category.
-        // A rule that already points there is left alone and not counted. `xmax = 0` marks a new row: an
-        // implementation detail of PostgreSQL (true for ordinary tables up to 17), not a documented API.
-        const saved = await client.query<{ added: boolean }>(
-          `INSERT INTO ledger_category_rules (keyword, kind, category_id)
-           SELECT DISTINCT ON (lower(m)) m, $2::text, $3::bigint FROM unnest($1::text[]) AS m
-           WHERE m <> '' ORDER BY lower(m), m
-           ON CONFLICT (kind, lower(keyword))
-           DO UPDATE SET category_id = EXCLUDED.category_id, updated_at = now()
-           WHERE ledger_category_rules.category_id <> EXCLUDED.category_id
-           RETURNING (xmax = 0) AS added`,
-          [updated.rows.map((row) => row.merchant), category.kind, body.categoryId],
-        );
-        rulesAdded = saved.rows.filter((row) => row.added).length;
-        rulesUpdated = saved.rows.length - rulesAdded;
-      }
-      const classified = updated.rowCount ?? 0;
-      // Skipped: of the other kind, already categorized, or deleted meanwhile.
-      return { classified, skipped: ids.length - classified, rulesAdded, rulesUpdated };
-    });
-    res.json(result);
+    res.json(
+      await classifyEntries(pool, ids, body.categoryId, body.remember, {
+        missing: () => new HttpError(400, 'Category not found'),
+        hidden: () => new HttpError(400, 'Cannot classify into a hidden category'),
+      }),
+    );
   });
 
-  // #154 A suggestion for each entry of the uncategorized list whose merchant was classified before.
   router.get('/suggestions', async (_req, res) => {
-    const [list, history] = await Promise.all([
-      pool.query<{ id: number; kind: 'income' | 'expense'; merchant: string }>(
-        `SELECT id, kind, merchant FROM ledger_entries WHERE category_id IS NULL AND kind <> 'transfer'
-         ORDER BY entry_date DESC, id DESC LIMIT ${maxClassify}`,
-      ),
-      loadHistory(pool),
-    ]);
-    const suggestFor = suggester(history);
-    const suggestions = list.rows.flatMap((entry) => {
-      const found = suggestFor(entry);
-      return found ? [{ entryId: entry.id, ...found }] : [];
-    });
-    res.json({ suggestions });
+    res.json({ suggestions: await suggestionsForUncategorized(pool) });
   });
 
-  // #154 Classifies the chosen entries by their suggestion, worked out again here; entries without one, or
-  // classified meanwhile, are skipped. No rule is saved.
+  // Classifies the chosen entries by their suggestion; entries without one, or classified meanwhile, are skipped.
   router.post('/apply-suggestions', async (req, res) => {
     const ids = [...new Set(applySuggestionsBody.parse(req.body).entryIds)];
-    const result = await inTransaction(pool, async (client) => {
-      // Locked in id order, like /classify, so the merchant and kind cannot change before the update.
-      const targets = await client.query<{
-        id: number;
-        kind: 'income' | 'expense';
-        merchant: string;
-      }>(
-        `SELECT id, kind, merchant FROM ledger_entries
-         WHERE id = ANY($1::bigint[]) AND category_id IS NULL AND kind <> 'transfer' ORDER BY id FOR UPDATE`,
-        [ids],
-      );
-      const suggestFor = suggester(await loadHistory(client));
-      const picks = targets.rows.flatMap((entry) => {
-        const found = suggestFor(entry);
-        return found ? [{ id: entry.id, categoryId: found.categoryId }] : [];
-      });
-      if (picks.length === 0) return 0;
-      // FOR SHARE: a category cannot be hidden or change kind until this commits.
-      const { rowCount } = await client.query(
-        `WITH pick AS (
-           SELECT p.id, p.category_id FROM unnest($1::bigint[], $2::bigint[]) AS p(id, category_id)
-         ), shown AS (
-           SELECT c.id, c.kind FROM ledger_categories c
-           WHERE c.id IN (SELECT category_id FROM pick) AND NOT c.hidden FOR SHARE
-         )
-         UPDATE ledger_entries e SET category_id = pick.category_id, updated_at = now()
-         FROM pick JOIN shown ON shown.id = pick.category_id
-         WHERE e.id = pick.id AND e.kind = shown.kind AND e.category_id IS NULL`,
-        [picks.map((pick) => pick.id), picks.map((pick) => pick.categoryId)],
-      );
-      return rowCount ?? 0;
-    });
-    res.json({ classified: result, skipped: ids.length - result });
+    const classified = await applySuggestions(pool, ids);
+    res.json({ classified, skipped: ids.length - classified });
   });
 
-  // Applies the current rules to uncategorized entries only; categorized entries are never touched.
   router.post('/apply-rules', async (_req, res) => {
-    const { rowCount } = await pool.query(
-      `UPDATE ledger_entries e SET category_id = m.category_id, updated_at = now()
-       FROM (
-         SELECT u.id, u.kind, u.merchant, ${ruleCategorySql('u.kind', 'u.merchant')} AS category_id
-         FROM ledger_entries u WHERE u.category_id IS NULL AND u.merchant <> ''
-       ) m
-       -- The kind and merchant are checked again on the row being updated: an edit committed while this runs
-       -- must not get a category picked for its old kind or merchant.
-       WHERE e.id = m.id AND m.category_id IS NOT NULL AND e.category_id IS NULL
-         AND e.kind = m.kind AND e.merchant = m.merchant`,
-    );
-    res.json({ classified: rowCount ?? 0 });
+    res.json({ classified: await applyRules(pool) });
   });
 
   router.put('/:id', async (req, res) => {
     const id = parseId(req.params.id, 'entry');
     const body = entryBody.parse(req.body);
     // #390 A savings deposit (kind transfer) is written by its account, not edited like spending.
-    const existing = await pool.query<{ kind: string }>(
-      'SELECT kind FROM ledger_entries WHERE id = $1',
-      [id],
-    );
-    if (existing.rows[0]?.kind === 'transfer') {
+    if ((await selectKind(pool, id)) === 'transfer') {
       throw new HttpError(409, 'A savings deposit cannot be edited');
     }
     if (body.splits && body.splits.length > 0) {
@@ -466,55 +320,16 @@ export function entriesRouter(pool: Pool) {
       await clearSplits(pool, id);
     }
     if (!chosen(body)) {
-      const { rows } = await pool.query<{ id: number }>(
-        `UPDATE ledger_entries
-         SET entry_date = $2::date, kind = $3::text, amount = $4::bigint,
-             category_id = ${ruleCategorySql('$3::text', '$5::text')}, merchant = $5::text, memo = $6::text,
-             payment_method = CASE WHEN $7::boolean THEN $8::text ELSE payment_method END,
-             updated_at = now()
-         WHERE id = $1 RETURNING id`,
-        [
-          id,
-          body.date,
-          body.kind,
-          body.amount,
-          body.merchant,
-          body.memo,
-          body.paymentMethod !== undefined,
-          body.paymentMethod ?? null,
-        ],
-      );
-      if (!rows[0]) throw new HttpError(404, 'Entry not found');
+      if ((await updateRuled(pool, id, body)) === undefined) {
+        throw new HttpError(404, 'Entry not found');
+      }
       res.json({ entry: (await present(pool, [await findEntry(pool, id)]))[0] });
       return;
     }
     const current = await findEntry(pool, id);
     await checkCategory(pool, body, current.category_id === null ? null : current.category_id);
-    // The hidden-category exception compares with the entry's category at write time, not at the check.
-    const { rows } = await writing(() =>
-      pool.query<{ id: number }>(
-        `UPDATE ledger_entries e
-         SET entry_date = $2, kind = $3, amount = $4, category_id = $5, merchant = $6, memo = $7,
-             payment_method = CASE WHEN $8::boolean THEN $9::text ELSE e.payment_method END,
-             updated_at = now()
-         FROM ledger_categories c
-         WHERE e.id = $1 AND c.id = $5 AND c.kind = $3
-           AND (NOT c.hidden OR c.id = e.category_id)
-         RETURNING e.id`,
-        [
-          id,
-          body.date,
-          body.kind,
-          body.amount,
-          body.categoryId,
-          body.merchant,
-          body.memo,
-          body.paymentMethod !== undefined,
-          body.paymentMethod ?? null,
-        ],
-      ),
-    );
-    if (!rows[0]) {
+    const updated = await writing(() => updateCategorized(pool, id, body));
+    if (updated === undefined) {
       const latest = await findEntry(pool, id); // 404 if it was deleted meanwhile
       await checkCategory(pool, body, latest.category_id === null ? null : latest.category_id);
       throw new HttpError(409, changedMeanwhile);
@@ -526,18 +341,14 @@ export function entriesRouter(pool: Pool) {
     const id = parseId(req.params.id, 'entry');
     // #417 A deposit of a savings account raised its cash asset: deleting only the entry would leave the asset and the
     // account's count of paid months as they are. Its account is removed on the savings screen instead.
-    const account = await pool.query<{ name: string }>(
-      `SELECT s.name FROM ledger_savings_runs r JOIN ledger_savings s ON s.id = r.savings_id WHERE r.entry_id = $1`,
-      [id],
-    );
-    if (account.rows[0]) {
+    const account = await selectDepositAccount(pool, id);
+    if (account !== undefined) {
       throw new HttpError(
         409,
-        `This is a deposit of the savings account "${account.rows[0].name}". Its deposits can be deleted after the account is removed on the Savings screen`,
+        `This is a deposit of the savings account "${account}". Its deposits can be deleted after the account is removed on the Savings screen`,
       );
     }
-    const { rowCount } = await pool.query('DELETE FROM ledger_entries WHERE id = $1', [id]);
-    if (!rowCount) throw new HttpError(404, 'Entry not found');
+    if (!(await deleteEntry(pool, id))) throw new HttpError(404, 'Entry not found');
     res.status(204).end();
   });
 
