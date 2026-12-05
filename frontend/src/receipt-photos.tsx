@@ -4,26 +4,18 @@ import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
-import { requestForm, requestJson, type RequestOptions } from './lib/api';
+import { requestJson } from './lib/api';
 import { useNotice } from './lib/use-notice';
+import { maxPhotoBytes, photoTypes, requestBytes } from './receipt-photo-api';
 
 // #300 Receipt photos of one entry: a "Receipts" button under the row opens the photos, with attach and delete. The
 // server removes location and other metadata from every photo and keeps the files in a private bucket; they are shown
 // through the API only (never a public address).
 
-const maxBytes = 8 * 1024 * 1024;
 const maxPhotos = 5;
-const accepted = ['image/jpeg', 'image/png'];
 
 type Photo = { id: number; contentType: string; byteSize: number };
 type Listing = { photos: Photo[]; enabled: boolean };
-
-/** Sends the file's bytes as they are; the shared helper only has a multipart variant, which passes a Blob through. */
-const requestBytes = <T,>(path: string, file: Blob, init: RequestOptions = {}) =>
-  requestForm<T>(path, file as unknown as FormData, {
-    ...init,
-    headers: { 'content-type': file.type, ...init.headers },
-  });
 
 export function ReceiptPhotos({ entryId, label }: { entryId: number; label: string }) {
   const [open, setOpen] = useState(false);
@@ -49,8 +41,8 @@ export function ReceiptPhotos({ entryId, label }: { entryId: number; label: stri
   const attach = async (file: File | undefined) => {
     if (!file) return;
     clear();
-    if (!accepted.includes(file.type)) return error('Choose a JPEG or PNG photo');
-    if (file.size > maxBytes) return error('The photo is larger than 8 MB');
+    if (!photoTypes.includes(file.type)) return error('Choose a JPEG or PNG photo');
+    if (file.size > maxPhotoBytes) return error('The photo is larger than 8 MB');
     setBusy(true);
     try {
       await requestBytes(base, file);

@@ -13,6 +13,7 @@ export const MockTradingPage = lazyPage(() =>
   import('./mock-trading').then((m) => m.MockTradingPage),
 );
 export const PortfolioPage = lazyPage(() => import('./portfolio').then((m) => m.PortfolioPage));
+export const SharePage = lazyPage(() => import('./share').then((m) => m.SharePage));
 export const ReportPage = lazyPage(() => import('./reports').then((m) => m.ReportPage));
 export const ReportsPage = lazyPage(() => import('./reports').then((m) => m.ReportsPage));
 
@@ -27,6 +28,7 @@ const all = [
   PortfolioPage,
   ReportPage,
   ReportsPage,
+  SharePage,
 ];
 
 /** Loads every page chunk; a failure is ignored here because the page itself retries when it is opened. */
