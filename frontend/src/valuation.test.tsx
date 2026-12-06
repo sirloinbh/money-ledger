@@ -148,6 +148,10 @@ beforeEach(() => {
     'fetch',
     vi.fn((url: string, init: RequestInit = {}) => {
       const method = init.method ?? 'GET';
+      // #458 The asset list reads the saved net worth days for its sparklines: none here.
+      if (method === 'GET' && url.startsWith('/api/portfolio/net-worth')) {
+        return json({ today: '2026-11-16', snapshots: [] });
+      }
       const body = init.body ? (JSON.parse(init.body as string) as object) : undefined;
       requests.push({ method, url, body });
       const path = url.split('?')[0] ?? url;
