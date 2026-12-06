@@ -137,6 +137,21 @@ test('the table lists every saved day, newest first, with how many were left out
   ]);
 });
 
+test('a column heading sorts the table (#504)', async () => {
+  saveError = 'Not saved in this test';
+  renderWithQuery(<NetWorthHistory />);
+  fireEvent.click(await screen.findByRole('button', { name: 'All' }));
+  fireEvent.click(await screen.findByText('Show as a table (2 days)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Net worth (₩)' }));
+  const table = screen.getByRole('table');
+  expect(within(table).getByRole('columnheader', { name: 'Net worth (₩)' })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  );
+  const rows = within(table).getAllByRole('row').slice(1);
+  expect(rows[0]).toHaveTextContent('Jan 2, 2026');
+});
+
 test('a period without saves says so instead of a flat chart', async () => {
   saved = [];
   // The quiet save on opening is refused, so nothing is saved at all.
@@ -151,7 +166,12 @@ test('"Save current values" saves again, says what was saved and reads the list 
   await screen.findByTestId('chart');
   const before = gets().length;
   fireEvent.click(screen.getByRole('button', { name: 'Save current values' }));
-  expect(await findLive('status')).toHaveTextContent(/Saved the net worth of ₩13,000,000 for /);
+  // The closed table also has a status line (its row count), so pick the save message among the status regions.
+  await vi.waitFor(() =>
+    expect(screen.getAllByRole('status').map((live) => live.textContent)).toContainEqual(
+      expect.stringMatching(/Saved the net worth of ₩13,000,000 for /),
+    ),
+  );
   await vi.waitFor(() => expect(gets().length).toBe(before + 1));
   expect(await screen.findByTestId('chart')).toHaveTextContent(`${today}=13000000`);
 });

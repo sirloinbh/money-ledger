@@ -2,15 +2,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useState } from 'react';
 
 import { ChartBoundary } from './chart-boundary';
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './components/table/table';
+import { DataTable } from './components/table/data-table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
@@ -186,43 +178,55 @@ export function NetWorthHistory() {
   );
 }
 
-/** Every saved day, newest first. The unit is in the column headings so four columns fit on a phone. */
+/** Every saved day, newest first; any column sorts and a long history is paged. The unit is in the column headings so four columns fit on a phone. */
 function SnapshotTable({ snapshots }: { snapshots: Snapshot[] }) {
   return (
-    <Table label="Net worth, assets, and liabilities by date">
-      <TableCaption className="sr-only">Net worth, assets, and liabilities by date</TableCaption>
-      <TableHeader>
-        <TableRow>
-          <TableHead scope="col">Date</TableHead>
-          <TableHead scope="col" numeric>
-            Net worth (₩)
-          </TableHead>
-          <TableHead scope="col" numeric>
-            Assets (₩)
-          </TableHead>
-          <TableHead scope="col" numeric>
-            Liabilities (₩)
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {[...snapshots].reverse().map((snapshot) => (
-          <TableRow key={snapshot.date}>
-            <TableHead scope="row" className="whitespace-nowrap">
+    <DataTable
+      caption="Net worth, assets, and liabilities by date"
+      rows={[...snapshots].reverse()}
+      rowKey={(snapshot) => snapshot.date}
+      filterable={false}
+      columnToggle={false}
+      pageSize={12}
+      columns={[
+        {
+          id: 'date',
+          header: 'Date',
+          value: (snapshot) => snapshot.date,
+          cell: (snapshot) => (
+            <span className="whitespace-nowrap">
               {dayLabel(snapshot.date)}
               {snapshot.uncounted > 0 ? (
                 <span className="block text-caption text-muted-foreground">
                   {plural(snapshot.uncounted, 'item')} left out
                 </span>
               ) : null}
-            </TableHead>
-            <TableCell numeric>{number(snapshot.netKrw)}</TableCell>
-            <TableCell numeric>{number(snapshot.assetsKrw)}</TableCell>
-            <TableCell numeric>{number(snapshot.debtsKrw)}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+            </span>
+          ),
+        },
+        {
+          id: 'net',
+          header: 'Net worth (₩)',
+          numeric: true,
+          value: (snapshot) => snapshot.netKrw,
+          cell: (snapshot) => number(snapshot.netKrw),
+        },
+        {
+          id: 'assets',
+          header: 'Assets (₩)',
+          numeric: true,
+          value: (snapshot) => snapshot.assetsKrw,
+          cell: (snapshot) => number(snapshot.assetsKrw),
+        },
+        {
+          id: 'debts',
+          header: 'Liabilities (₩)',
+          numeric: true,
+          value: (snapshot) => snapshot.debtsKrw,
+          cell: (snapshot) => number(snapshot.debtsKrw),
+        },
+      ]}
+    />
   );
 }
 
