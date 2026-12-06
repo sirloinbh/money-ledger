@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { CircleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -14,6 +13,7 @@ import { Notice } from './components/ui/notice';
 import { formatWon, withoutThousands, wonFromDigits } from './format';
 import { ledgerKeys, refreshLedger, usePagedRead } from './ledger-query';
 import { serviceToday } from './lib/format';
+import { ErrorIcon } from './lib/icons';
 import { useApiMutation } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { cn } from './lib/utils';
@@ -314,7 +314,7 @@ function BudgetRow({
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-body-sm">
             {flagged ? (
               <p className="flex items-center gap-1 font-medium text-destructive">
-                <CircleAlert aria-hidden className="size-4" />
+                <ErrorIcon aria-hidden className="size-4" />
                 {over
                   ? `${formatWon(budget.over ?? 0)} over (${budget.percent}%)`
                   : `Budget reached (${budget.percent}%)`}
@@ -368,7 +368,7 @@ function SpendingReview({
             <ul aria-label="Overspending" className="flex flex-col gap-2">
               {flagged.map((budget) => (
                 <li key={budget.categoryId} className="flex items-start gap-2 text-body-sm">
-                  <CircleAlert aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
+                  <ErrorIcon aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
                   <p className="min-w-0 break-words">
                     <span className="font-medium">{shownName(budget)}</span>
                     {': '}
