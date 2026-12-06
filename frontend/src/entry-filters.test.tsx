@@ -335,9 +335,10 @@ test('a save that ends after the filters changed reloads the new list, after the
         resolve(new Response(JSON.stringify({ entry: entry(9, '2026-11-03') }), { status: 201 }));
     });
   await show();
-  fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '9000' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+  fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '9000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next month', hidden: true }));
   await vi.waitFor(() => expect(log).toContain('GET 2026-12-01'));
   finishSave();
   await screen.findByText('Expense ₩9,000 recorded');
@@ -414,9 +415,10 @@ test('a load started before a save that answers last does not hide the saved ent
     return json({ entries: [entry(9, '2026-12-01')], total: 1 });
   };
   await show();
-  fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '9000' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+  fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '9000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next month', hidden: true }));
   await vi.waitFor(() => expect(decemberLoads).toBe(1));
   finishSave();
   await screen.findByText('Entry 9');
