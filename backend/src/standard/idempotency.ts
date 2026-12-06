@@ -141,7 +141,7 @@ export function idempotent(db: IdempotencyDb, options: IdempotencyOptions = {}) 
           id,
         );
         const found = rows[0];
-        if (found === undefined || found.request_hash !== hash) {
+        if (found === undefined || found['request_hash'] !== hash) {
           // A missing row means the first request gave up a moment ago: ask the client to try again.
           const mismatch = found !== undefined;
           res
@@ -149,15 +149,15 @@ export function idempotent(db: IdempotencyDb, options: IdempotencyOptions = {}) 
             .json({ error: mismatch ? MISMATCH_MESSAGE : RUNNING_MESSAGE });
           return;
         }
-        if (typeof found.status !== 'number') {
+        if (typeof found['status'] !== 'number') {
           res.setHeader('Retry-After', '1');
           res.status(409).json({ error: RUNNING_MESSAGE });
           return;
         }
         res.setHeader('Idempotent-Replay', 'true');
-        res.status(found.status);
-        if (found.body === null || found.body === undefined) res.end();
-        else res.json(found.body);
+        res.status(found['status']);
+        if (found['body'] === null || found['body'] === undefined) res.end();
+        else res.json(found['body']);
         return;
       }
 
