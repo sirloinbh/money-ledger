@@ -7,6 +7,11 @@ import { MonthlySummary } from './monthly-summary';
 import { renderWithQuery, testQueryClient } from './test/query';
 
 // The chart itself is checked in category-share-chart.test.tsx; here it only reports what it was given.
+vi.mock('./waterfall-chart', () => ({
+  WaterfallChart: ({ flow }: { flow: { income: number } }) => (
+    <p data-testid="waterfall">income {flow.income}</p>
+  ),
+}));
 vi.mock('./category-share-chart', () => ({
   CategoryShareChart: ({ categories }: { categories: { name: string }[] }) => (
     <p data-testid="chart">{categories.map((category) => category.name).join(',')}</p>
@@ -65,11 +70,12 @@ const show = (path = '/ledger') =>
     </MemoryRouter>,
   );
 const address = () => screen.getByLabelText('Address').textContent;
-const total = (label: string) =>
+const card = (label: string) =>
   screen
-    .getByText(label, { selector: '[data-slot="stat"] div' })
-    .closest('[data-slot="stat"]')
-    ?.querySelector('[data-slot="stat-value"]')?.textContent;
+    .getAllByText(label)
+    .map((element) => element.closest('[data-slot="kpi-card"]'))
+    .find((element) => element !== null)!;
+const total = (label: string) => card(label).querySelector('[data-slot="kpi-value"]')?.textContent;
 
 test('this month in Seoul: the totals, the chart, and the same values in a table', async () => {
   show();
@@ -213,4 +219,45 @@ test('months outside 1900–2100 in the address fall back to this month', async 
   expect(urls.at(-1)).toBe('/api/ledger/summary?month=2026-11');
   show('/ledger?month=2100-12');
   await vi.waitFor(() => expect(urls.at(-1)).toBe('/api/ledger/summary?month=2100-12'));
+});
+
+const withFlow = {
+  ...november,
+  previous: { income: 3_000_000, expense: 120_000, balance: 2_880_000 },
+  flow: {
+    income: 3_050_000,
+    fixedCosts: 50_000,
+    loans: 0,
+    savings: 300_000,
+    otherSpending: 50_000,
+    leftOver: 2_650_000,
+  },
+};
+
+test('the cards show the change from last month and the waterfall comes with a table (#457)', async () => {
+  answer = () => json(withFlow);
+  show();
+  expect(await screen.findByTestId('waterfall')).toHaveTextContent('income 3050000');
+  expect(card('Income')).toHaveTextContent('Up: ₩50,000 (2%) vs last month');
+  // Less spending than last month is good news.
+  expect(card('Expense')).toHaveTextContent('Down: ₩20,000 (17%) vs last month');
+  expect(card('Expense').querySelector('[data-slot="kpi-change"]')).toHaveClass('text-success');
+  expect(card('Balance')).toHaveTextContent('Up: ₩70,000 (2%) vs last month');
+
+  const table = screen.getByRole('table', {
+    name: 'Income, deductions and what is left over',
+  });
+  expect(
+    within(table)
+      .getAllByRole('row')
+      .map((row) => row.textContent),
+  ).toEqual([
+    'StepAmountRunning total',
+    'Income₩3,050,000₩3,050,000',
+    'Fixed costs−₩50,000₩3,000,000',
+    'Loan interest−₩0₩3,000,000',
+    'Savings−₩300,000₩2,700,000',
+    'Other spending−₩50,000₩2,650,000',
+    'Left over₩2,650,000₩2,650,000',
+  ]);
 });

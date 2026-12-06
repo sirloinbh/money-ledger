@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { MAX_WON_TEXT } from '../../shared/contract';
+import { BudgetBullet } from './budget-bullet';
 import { categoryLabel } from './category-label';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -309,16 +310,7 @@ function BudgetRow({
         </p>
       ) : (
         <>
-          {/* The bar repeats the text next to it, so it is hidden from screen readers. */}
-          <div aria-hidden className="h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className={cn('h-full rounded-full', flagged && 'bg-destructive')}
-              style={{
-                width: `${Math.min(Number(budget.percent), 100)}%`,
-                background: flagged ? undefined : 'var(--chart-series-1)',
-              }}
-            />
-          </div>
+          <BudgetBullet spent={budget.spent} budget={budget.budget} flagged={flagged} />
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-body-sm">
             {flagged ? (
               <p className="flex items-center gap-1 font-medium text-destructive">

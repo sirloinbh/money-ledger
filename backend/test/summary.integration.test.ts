@@ -15,6 +15,15 @@ type Summary = {
   income: number;
   expense: number;
   balance: number;
+  previous: { income: number; expense: number; balance: number };
+  flow: {
+    income: number;
+    fixedCosts: number;
+    loans: number;
+    savings: number;
+    otherSpending: number;
+    leftOver: number;
+  };
   categories: {
     categoryId: number | null;
     name: string;
@@ -134,6 +143,8 @@ test('monthly summary against the real database', { skip: !url }, async (t) => {
       income: 0,
       expense: 0,
       balance: 0,
+      flow: { income: 0, fixedCosts: 0, loans: 0, savings: 0, otherSpending: 0, leftOver: 0 },
+      previous: { income: 0, expense: 0, balance: 0 },
       categories: [],
     });
   });
@@ -146,6 +157,71 @@ test('monthly summary against the real database', { skip: !url }, async (t) => {
     const may = await summary('2026-05');
     assert.equal(may.balance, -1500);
   });
+
+  await t.test(
+    'the flow splits the month into fixed costs, loan interest, savings and the rest (#457)',
+    async () => {
+      await reset();
+      const ids = await categoryIds();
+      const food = must(ids['expense/식비']);
+      const entry = async (date: string, kind: string, amount: number) =>
+        Number(
+          must(
+            (
+              await pool.query<{ id: string }>(
+                'INSERT INTO ledger_entries (entry_date, kind, amount, category_id) VALUES ($1, $2, $3, $4) RETURNING id',
+                [date, kind, amount, kind === 'transfer' ? null : food],
+              )
+            ).rows[0],
+          ).id,
+        );
+      await add('2026-06-01', 'income', 3000000, must(ids['income/급여']));
+      const rent = await entry('2026-06-02', 'expense', 500000);
+      const interest = await entry('2026-06-03', 'expense', 40000);
+      await entry('2026-06-04', 'transfer', 300000);
+      await entry('2026-06-05', 'expense', 160000);
+      // A fixed cost run of the month before must not count.
+      const lastMonth = await entry('2026-05-02', 'expense', 500000);
+      const fixed = await pool.query<{ id: string }>(
+        `INSERT INTO ledger_fixed_costs (name, category_id, amount, day_of_month, start_month)
+       VALUES ('Rent', $1, 500000, 2, '2026-05-01') RETURNING id`,
+        [food],
+      );
+      const fixedId = must(fixed.rows[0]).id;
+      await pool.query(
+        `INSERT INTO ledger_fixed_cost_runs (fixed_cost_id, month, entry_id, confirmed) VALUES
+         ($1, '2026-06-01', $2, true), ($1, '2026-05-01', $3, true)`,
+        [fixedId, rent, lastMonth],
+      );
+      const loan = await pool.query<{ id: string }>(
+        `INSERT INTO ledger_loans (name, principal, annual_rate, repayment, term_months, payment_day, start_month, category_id)
+       VALUES ('Loan', 10000000, 4.8, 'interest_only', 12, 3, '2026-06-01', $1) RETURNING id`,
+        [food],
+      );
+      await pool.query(
+        `INSERT INTO ledger_loan_runs (loan_id, month, interest, principal_paid, balance_after, entry_id)
+       VALUES ($1, '2026-06-01', 40000, 0, 10000000, $2)`,
+        [must(loan.rows[0]).id, interest],
+      );
+
+      const june = await summary('2026-06');
+      // May has one entry, the rent run of that month (an expense of 500000 and no income).
+      assert.deepEqual(june.previous, { income: 0, expense: 500000, balance: -500000 });
+      assert.deepEqual(june.flow, {
+        income: 3000000,
+        fixedCosts: 500000,
+        loans: 40000,
+        savings: 300000,
+        otherSpending: 160000,
+        leftOver: 2000000,
+      });
+      // The steps add up: income minus every step is what is left, and savings are not spending.
+      const { income, fixedCosts, loans, savings, otherSpending, leftOver } = june.flow;
+      assert.equal(income - fixedCosts - loans - savings - otherSpending, leftOver);
+      assert.equal(june.expense, fixedCosts + loans + otherSpending);
+      assert.equal(june.balance - savings, leftOver);
+    },
+  );
 
   await t.test('the first and last months the API accepts are answered', async () => {
     await reset();

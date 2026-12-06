@@ -31,3 +31,28 @@ for (const { query, error } of invalid) {
     });
   });
 }
+
+test('the flow steps add up, savings are not spending and other spending is what is left of the expense (#457)', async () => {
+  const { flowOf } = await import('../src/ledger/summary.js');
+  const flow = flowOf({
+    income: '3000000',
+    expense: '700000',
+    fixed_costs: '500000',
+    loan_interest: '40000',
+    savings: '300000',
+  });
+  assert.deepEqual(flow, {
+    income: 3000000,
+    fixedCosts: 500000,
+    loans: 40000,
+    savings: 300000,
+    otherSpending: 160000,
+    leftOver: 2000000,
+  });
+  // A fixed cost entry changed to be larger than the whole expense cannot make other spending negative.
+  assert.equal(
+    flowOf({ income: '0', expense: '10', fixed_costs: '20', loan_interest: '0', savings: '0' })
+      .otherSpending,
+    0,
+  );
+});
