@@ -7,7 +7,7 @@ import type { Entry } from './entry-model';
 // Undo inside that time sends nothing. Leaving the page, the page being hidden, or the toast ending sends it.
 
 /** How long Undo is offered, in milliseconds. */
-export const undoMs = 5000;
+const undoMs = 5000;
 
 type Pending = { entry: Entry; timer: ReturnType<typeof setTimeout> };
 
