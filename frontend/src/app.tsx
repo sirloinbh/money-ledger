@@ -47,14 +47,15 @@ const pages = {
   share: '/share',
 } as const;
 
-// Main menu (LNB) items, in display order.
+// Main menu (LNB) items, in display order. #453: on a phone the first four are the bottom tabs and the rest open from
+// the "More" tab.
 const nav: NavItem[] = [
   { to: pages.dayLog, label: 'Day log', icon: DayLogIcon },
   { to: pages.ledger, label: 'Ledger', icon: Wallet },
   { to: pages.portfolio, label: 'Asset portfolio', icon: ChartPie },
+  { to: pages.reports, label: 'Reports', icon: FileText },
   { to: pages.goals, label: 'Goals', icon: PiggyBank },
   { to: pages.mockTrading, label: 'Mock trading', icon: TrendingUp },
-  { to: pages.reports, label: 'Reports', icon: FileText },
   { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
   { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
@@ -107,6 +108,7 @@ function Workspace() {
       <AppShell
         appName="Ledger, Assets, Mock Trading"
         nav={nav}
+        navigation="adaptive"
         actions={<AccountActions />}
         searchContent={searchContent}
       >
