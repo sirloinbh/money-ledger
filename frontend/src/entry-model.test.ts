@@ -6,6 +6,7 @@ import {
   dayBefore,
   draftFromEntry,
   entryLabel,
+  groupByDay,
   maskAmount,
   parseAmount,
   recentCategories,
@@ -123,5 +124,29 @@ describe('amount mask, day before and recent categories (#454)', () => {
     ]);
     expect(recentCategories(entries, choices, 2).map((category) => category.id)).toEqual([3, 1]);
     expect(recentCategories([], choices)).toEqual([]);
+  });
+});
+
+describe('groupByDay (#455)', () => {
+  const row = (id: number, date: string, kind: 'income' | 'expense' | 'transfer', amount: number) =>
+    ({ id, date, kind, amount }) as Parameters<typeof groupByDay>[0][number];
+
+  test('groups by date in first-seen order and totals income and spending, not transfers', () => {
+    const groups = groupByDay([
+      row(1, '2026-11-02', 'expense', 100),
+      row(2, '2026-11-02', 'income', 500),
+      row(3, '2026-11-02', 'transfer', 900),
+      row(4, '2026-11-01', 'expense', 50),
+    ]);
+    expect(
+      groups.map((group) => [group.date, group.income, group.expense, group.entries.length]),
+    ).toEqual([
+      ['2026-11-02', 500, 100, 3],
+      ['2026-11-01', 0, 50, 1],
+    ]);
+  });
+
+  test('an empty list has no groups', () => {
+    expect(groupByDay([])).toEqual([]);
   });
 });

@@ -23,6 +23,7 @@ import {
   emptyDraft,
   entriesPath,
   type Entry,
+  entryLabel,
   pageSize,
   parseAmount,
   partsFromDraft,
@@ -35,6 +36,7 @@ import { serviceToday } from './lib/format';
 import { type ApiRequest, useApiMutation } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { useLoadError } from './query-reads';
+import { useUndoDelete } from './use-undo-delete';
 
 // #38 Income and expense entries: add, edit, delete.
 // #39 The list is filtered by period, kind, category and search (kept in the address) and split into pages.
@@ -68,8 +70,6 @@ export function EntryManager({ day }: { day?: string } = {}) {
   const [invalid, setInvalid] = useState<EntryField | undefined>(undefined);
   const dateInput = useRef<HTMLInputElement>(null);
   const sectionTitle = useRef<HTMLHeadingElement>(null);
-  // Where the delete dialog returns focus: empty (back to its trigger) unless the delete went through.
-  const afterDelete = useRef<HTMLElement | null>(null);
   const notice = useNotice();
   const { error: showError, status: showStatus } = notice;
   const explained = useLoadError(loadError, showError, 'Could not load the entries');
@@ -213,10 +213,10 @@ export function EntryManager({ day }: { day?: string } = {}) {
     }
   };
 
-  const remove = async (entry: Entry) => {
-    if (saving.current) {
-      showError('Saving in progress. Try again in a moment');
-      throw new Error('saving'); // keeps the dialog open
+  // #455 The DELETE is sent after the undo time. It waits for a save in flight, except when the page is going away.
+  const commitDelete = async (entry: Entry, flushing: boolean) => {
+    if (!flushing) {
+      while (saving.current) await new Promise((resolve) => setTimeout(resolve, 200));
     }
     // Blocks a save, an edit and a second delete until this one is done.
     saving.current = true;
@@ -224,11 +224,13 @@ export function EntryManager({ day }: { day?: string } = {}) {
       try {
         await write.mutateAsync({ path: `${entriesPath}/${entry.id}`, method: 'DELETE' });
       } catch (cause) {
-        showError(cause);
-        throw cause; // keeps the dialog open
+        showError(cause); // the row comes back
+        return;
       }
-      afterDelete.current = sectionTitle.current;
-      if (editing?.id === entry.id) stopEdit();
+      if (flushing) {
+        void refreshLedger(client);
+        return;
+      }
       showStatus(
         (await reloadEntries()).ok
           ? 'Entry deleted'
@@ -238,10 +240,19 @@ export function EntryManager({ day }: { day?: string } = {}) {
       saving.current = false;
     }
   };
+  const undoDelete = useUndoDelete(commitDelete, entryLabel);
+  const hiddenInList = (entries ?? []).filter((entry) => undoDelete.hidden.has(entry.id));
+  const shownEntries = entries?.filter((entry) => !undoDelete.hidden.has(entry.id));
+  const filtered =
+    filters.from !== '' ||
+    filters.to !== '' ||
+    filters.kind !== '' ||
+    filters.category !== '' ||
+    filters.q !== '';
 
   return (
     <section aria-labelledby="entries-title" className="flex flex-col gap-4">
-      {/* Focus lands here after a delete: the deleted row held the dialog trigger. */}
+      {/* Focus lands here after a delete: the deleted row held the delete button. */}
       <h2 id="entries-title" ref={sectionTitle} tabIndex={-1} className="outline-none">
         {day ? 'Entries' : 'Income and expense entries'}
       </h2>
@@ -295,19 +306,27 @@ export function EntryManager({ day }: { day?: string } = {}) {
         </>
       )}
       <EntryList
-        entries={entries}
+        entries={shownEntries}
         loading={loading}
-        total={listing?.total ?? 0}
+        total={Math.max(0, (listing?.total ?? 0) - hiddenInList.length)}
         failed={loadFailed}
         onRetry={retry}
         page={filters.page}
         onPage={(page) => setSearchParams((prev) => writeFilters({ ...filters, page }, prev))}
         onEdit={startEdit}
-        onDelete={remove}
-        returnFocusRef={afterDelete}
-        onDeleteOpen={() => {
-          afterDelete.current = null;
+        onDelete={(entry) => {
+          if (editing?.id === entry.id) stopEdit();
+          sectionTitle.current?.focus();
+          undoDelete.start(entry);
         }}
+        onClearFilters={
+          day || !filtered
+            ? undefined
+            : () =>
+                setSearchParams((prev) =>
+                  writeFilters({ from: '', to: '', kind: '', category: '', q: '', page: 1 }, prev),
+                )
+        }
       />
     </section>
   );
