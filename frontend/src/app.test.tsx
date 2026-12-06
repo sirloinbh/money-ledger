@@ -4,6 +4,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { App } from './app';
 import { preloadPages } from './pages';
 import { findLive } from './test/live';
+import { fullMenu } from './test/nav';
 import { testQueryClient } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
 
@@ -107,7 +108,7 @@ test('reports a server error as an alert', async () => {
 test('each page has its own address and is marked in the main menu', async () => {
   health({ today: '2026-10-26' });
   render(<App queryClient={testQueryClient()} />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = fullMenu();
   fireEvent.click(within(menu).getByRole('link', { name: 'Settings' }));
   expect(window.location.pathname).toBe('/settings');
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
@@ -128,7 +129,7 @@ test.each(areas)('the main menu opens the $label page', async ({ label, path, co
   health({ today: '2026-10-26' });
   window.history.replaceState(null, '', '/');
   render(<App queryClient={testQueryClient()} />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = fullMenu();
   fireEvent.click(within(menu).getByRole('link', { name: label }));
   expect(window.location.pathname).toBe(path);
   expect(await screen.findByRole('heading', { level: 1, name: label })).toBeInTheDocument();
@@ -153,11 +154,12 @@ test('an area page reports a server error as an alert', async () => {
   expect(await findLive('alert')).toHaveTextContent('Cannot connect to the database');
 });
 
+// #453: the first four are the phone's bottom tabs, so Reports moved up; Settings stays last (#359).
 test('the main menu lists the pages in the shared order (#359)', () => {
   health({ today: '2026-10-26' });
   window.history.replaceState(null, '', '/');
   render(<App queryClient={testQueryClient()} />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = fullMenu();
   expect(
     within(menu)
       .getAllByRole('link')
@@ -166,9 +168,9 @@ test('the main menu lists the pages in the shared order (#359)', () => {
     'Day log',
     'Ledger',
     'Asset portfolio',
+    'Reports',
     'Goals',
     'Mock trading',
-    'Reports',
     'Dashboard',
     'Level',
     'Settings',
@@ -234,7 +236,7 @@ test('the main menu opens the Reports page (#62)', async () => {
   health({ today: '2026-10-26' });
   window.history.replaceState(null, '', '/');
   render(<App queryClient={testQueryClient()} />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = fullMenu();
   fireEvent.click(within(menu).getByRole('link', { name: 'Reports' }));
   expect(window.location.pathname).toBe('/reports');
   expect(await screen.findByRole('heading', { level: 1, name: 'Reports' })).toBeInTheDocument();
