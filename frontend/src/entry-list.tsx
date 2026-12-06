@@ -1,16 +1,16 @@
-import type { RefObject } from 'react';
-
 import { categoryLabel } from './category-label';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
-import { ConfirmDialog } from './components/ui/confirm-dialog';
+import { EmptyState } from './components/ui/empty-state';
+import { SkeletonList } from './components/ui/skeleton';
 import { kindLabel } from './entry-filters-state';
-import { type Entry, entryLabel, pageSize, paymentMethodLabel } from './entry-model';
+import { type Entry, entryLabel, groupByDay, pageSize, paymentMethodLabel } from './entry-model';
 import { formatWon } from './format';
 import { cn } from './lib/utils';
 import { ReceiptPhotos } from './receipt-photos';
 
 // #190 The entry list with its pages, its load failure, and each row's edit and delete.
+// #455 Rows are grouped by day under a sticky header with the day's totals; a delete is undone from a toast.
 
 export function EntryList({
   entries,
@@ -22,8 +22,7 @@ export function EntryList({
   onPage,
   onEdit,
   onDelete,
-  returnFocusRef,
-  onDeleteOpen,
+  onClearFilters,
 }: {
   entries: Entry[] | undefined;
   /** The list shown is for the previous filters while the new one loads. */
@@ -34,9 +33,10 @@ export function EntryList({
   page: number;
   onPage: (page: number) => void;
   onEdit: (entry: Entry) => void;
-  onDelete: (entry: Entry) => Promise<void>;
-  returnFocusRef: RefObject<HTMLElement | null>;
-  onDeleteOpen: () => void;
+  /** Starts the delete; the caller offers Undo. */
+  onDelete: (entry: Entry) => void;
+  /** Set when filters narrow the list: the empty state then offers to clear them. */
+  onClearFilters?: (() => void) | undefined;
 }) {
   // Shown above the previous list, which stays with its page buttons so focus is not lost.
   const failure = failed ? (
@@ -49,7 +49,12 @@ export function EntryList({
   ) : null;
   if (entries === undefined) {
     if (failure) return failure;
-    return <p className="text-body-sm text-muted-foreground">Loading entries</p>;
+    return (
+      <div aria-busy="true" className="flex flex-col gap-3">
+        <p className="sr-only">Loading entries</p>
+        <SkeletonList rows={6} />
+      </div>
+    );
   }
   const pages = Math.max(1, Math.ceil(total / pageSize));
   // aria-disabled, not disabled: a button that becomes unavailable on the last page keeps the focus.
@@ -89,9 +94,26 @@ export function EntryList({
       <div aria-busy={pending || undefined} className="flex flex-col gap-3">
         {failure}
         {pending ? status : null}
-        <p className="text-body-sm text-muted-foreground">
-          {total > 0 ? 'There are no entries on this page.' : 'No entries match the filters.'}
-        </p>
+        {total > 0 ? (
+          <p className="text-body-sm text-muted-foreground">There are no entries on this page.</p>
+        ) : (
+          <EmptyState
+            headingLevel="h3"
+            title={onClearFilters ? 'No entries match the filters.' : 'No entries yet'}
+            description={
+              onClearFilters
+                ? 'Try another period or category, or clear the filters.'
+                : 'Entries you add show up here.'
+            }
+            action={
+              onClearFilters ? (
+                <Button type="button" variant="outline" onClick={onClearFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
         {pager}
       </div>
     );
@@ -104,78 +126,82 @@ export function EntryList({
         aria-label="Entry list"
         className={cn('flex flex-col divide-y rounded-xl border', loading && 'opacity-60')}
       >
-        {entries.map((entry) => (
+        {groupByDay(entries).flatMap((group) => [
           <li
-            key={entry.id}
-            className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+            key={`day-${group.date}`}
+            role="presentation"
+            className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-[1] flex items-baseline justify-between gap-2 bg-muted px-4 py-2 first:rounded-t-xl"
           >
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
-                {entry.date}
-                <Badge variant={entry.kind === 'income' ? 'success' : 'secondary'}>
-                  {entry.kind === 'transfer' ? 'Transfer' : kindLabel[entry.kind]}
-                </Badge>
-                {entry.kind === 'transfer'
-                  ? 'Savings deposit'
-                  : entry.splits?.length
-                    ? 'Split'
-                    : entry.categoryName
-                      ? categoryLabel(entry.categoryName)
-                      : 'Uncategorized'}
-                {entry.paymentMethod ? ` · ${paymentMethodLabel[entry.paymentMethod]}` : ''}
-              </span>
-              {entry.splits?.length ? (
-                <span className="text-body-sm text-muted-foreground">
-                  {entry.splits
-                    .map((part) => `${categoryLabel(part.categoryName)} ${formatWon(part.amount)}`)
-                    .join(' · ')}
+            <h3 className="text-body-sm font-semibold">{group.date}</h3>
+            <span className="flex gap-3 text-body-sm text-muted-foreground tabular-nums">
+              {group.income > 0 ? <span>Income +{formatWon(group.income)}</span> : null}
+              {group.expense > 0 ? <span>Expense -{formatWon(group.expense)}</span> : null}
+            </span>
+          </li>,
+          ...group.entries.map((entry) => (
+            <li
+              key={entry.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+            >
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
+                  <Badge variant={entry.kind === 'income' ? 'success' : 'secondary'}>
+                    {entry.kind === 'transfer' ? 'Transfer' : kindLabel[entry.kind]}
+                  </Badge>
+                  {entry.kind === 'transfer'
+                    ? 'Savings deposit'
+                    : entry.splits?.length
+                      ? 'Split'
+                      : entry.categoryName
+                        ? categoryLabel(entry.categoryName)
+                        : 'Uncategorized'}
+                  {entry.paymentMethod ? ` · ${paymentMethodLabel[entry.paymentMethod]}` : ''}
                 </span>
-              ) : null}
-              {entry.merchant || entry.memo ? (
-                <span className="break-words">
-                  {[entry.merchant, entry.memo].filter(Boolean).join(' · ')}
+                {entry.splits?.length ? (
+                  <span className="text-body-sm text-muted-foreground">
+                    {entry.splits
+                      .map(
+                        (part) => `${categoryLabel(part.categoryName)} ${formatWon(part.amount)}`,
+                      )
+                      .join(' · ')}
+                  </span>
+                ) : null}
+                {entry.merchant || entry.memo ? (
+                  <span className="break-words">
+                    {[entry.merchant, entry.memo].filter(Boolean).join(' · ')}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-medium tabular-nums">
+                  {entry.kind === 'transfer' ? '' : entry.kind === 'income' ? '+' : '-'}
+                  {formatWon(entry.amount)}
                 </span>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-medium tabular-nums">
-                {entry.kind === 'transfer' ? '' : entry.kind === 'income' ? '+' : '-'}
-                {formatWon(entry.amount)}
-              </span>
-              {entry.kind === 'transfer' ? null : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Edit ${entryLabel(entry)}`}
-                  onClick={() => onEdit(entry)}
-                >
-                  Edit
-                </Button>
-              )}
-              <ConfirmDialog
-                title="Delete this entry?"
-                description={`${entryLabel(entry)}. Deleting it cannot be undone.`}
-                onConfirm={() => onDelete(entry)}
-                returnFocusRef={returnFocusRef}
-                onOpenChange={(open) => {
-                  if (open) onDeleteOpen();
-                }}
-                trigger={
+                {entry.kind === 'transfer' ? null : (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
-                    aria-label={`Delete ${entryLabel(entry)}`}
+                    aria-label={`Edit ${entryLabel(entry)}`}
+                    onClick={() => onEdit(entry)}
                   >
-                    Delete
+                    Edit
                   </Button>
-                }
-              />
-            </div>
-            <ReceiptPhotos entryId={entry.id} label={entryLabel(entry)} />
-          </li>
-        ))}
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Delete ${entryLabel(entry)}`}
+                  onClick={() => onDelete(entry)}
+                >
+                  Delete
+                </Button>
+              </div>
+              <ReceiptPhotos entryId={entry.id} label={entryLabel(entry)} />
+            </li>
+          )),
+        ])}
       </ul>
       {pager}
     </div>

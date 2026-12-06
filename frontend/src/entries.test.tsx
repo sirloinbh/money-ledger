@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { Toaster } from './components/ui/sonner';
 import { EntryManager } from './entries';
 import { ledgerKey } from './ledger-query';
 import { findLive, getLive, queryLive } from './test/live';
@@ -12,8 +13,21 @@ import { unexpectedRequest } from './test/unexpected';
 
 // The list filters live in the address, so the manager renders inside a router.
 const Router = ({ children }: { children: ReactNode }) => (
-  <MemoryRouter initialEntries={['/ledger']}>{children}</MemoryRouter>
+  <MemoryRouter initialEntries={['/ledger']}>
+    {children}
+    <Toaster />
+  </MemoryRouter>
 );
+
+// The undo time of a delete runs on a fake clock that also follows real time, so lookups still resolve.
+const fakeClock = () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date('2026-11-02T15:30:00Z'));
+};
+const deleteRow = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Delete 2026-11-01 Leisure ₩5,000' }));
+const deleteRequests = () => requests.filter((request) => request.method === 'DELETE');
+const waitUndoTime = () => act(() => vi.advanceTimersByTimeAsync(5100));
 
 type Entry = {
   id: number;
@@ -224,7 +238,7 @@ test('recording sends whole won, keeps the date and kind, and lists the entry', 
   const first = within(screen.getByRole('list', { name: 'Entry list' })).getAllByRole(
     'listitem',
   )[0];
-  expect(first).toHaveTextContent('2026-11-03');
+  expect(screen.getByRole('heading', { name: /^2026-11-03/ })).toBeInTheDocument();
   expect(first).toHaveTextContent('-₩12,500');
 });
 
@@ -332,12 +346,15 @@ test('cancelling an edit goes back to an empty new entry', async () => {
   expect(optionLabels()).toEqual(['Uncategorized', 'Food']);
 });
 
-test('deleting asks first, then removes the entry', async () => {
+test('deleting hides the row and a toast offers Undo; the entry is removed after the undo time (#455)', async () => {
   await ready();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete 2026-11-01 Leisure ₩5,000' }));
-  const dialog = screen.getByRole('dialog', { name: 'Delete this entry?' });
-  expect(requests.some((request) => request.method === 'DELETE')).toBe(false);
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  fakeClock();
+  deleteRow();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Delete 2026-11-01/ })).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+  expect(deleteRequests()).toHaveLength(0);
+  await waitUndoTime();
   expect(await screen.findByText('No entries match the filters.')).toBeInTheDocument();
   expect(requests).toContainEqual({
     method: 'DELETE',
@@ -345,6 +362,43 @@ test('deleting asks first, then removes the entry', async () => {
     body: undefined,
   });
   expect(getLive('status')).toHaveTextContent('Entry deleted');
+});
+
+test('pressing Undo within the toast time sends no DELETE and brings the row back (#455)', async () => {
+  await ready();
+  fakeClock();
+  deleteRow();
+  expect(screen.queryByRole('list', { name: 'Entry list' })).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitUndoTime();
+  expect(deleteRequests()).toHaveLength(0);
+  expect(
+    screen.getByRole('button', { name: 'Delete 2026-11-01 Leisure ₩5,000' }),
+  ).toBeInTheDocument();
+});
+
+test('leaving the page sends a pending delete at once (#455)', async () => {
+  const view = renderWithQuery(<EntryManager />, { wrapper: Router });
+  await screen.findByRole('list', { name: 'Entry list' });
+  fakeClock();
+  deleteRow();
+  expect(deleteRequests()).toHaveLength(0);
+  view.unmount();
+  await vi.waitFor(() => expect(deleteRequests()).toHaveLength(1));
+});
+
+test('a second delete is sent after the first, not together (#455)', async () => {
+  stored = [
+    ...stored,
+    { ...must(stored[0]), id: 2, memo: 'Dinner', categoryId: 1, categoryName: 'Food' },
+  ];
+  await ready();
+  fakeClock();
+  deleteRow();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete 2026-11-01 Food ₩5,000' }));
+  await waitUndoTime();
+  await vi.waitFor(() => expect(deleteRequests()).toHaveLength(2));
 });
 
 // A change in another section of the Ledger page reloads every ledger read (#213).
@@ -458,19 +512,13 @@ test('a category change reloads the list, and a chosen category hidden meanwhile
   }
 });
 
-test('after a delete focus goes to the section title; after cancelling, back to the delete button', async () => {
+test('after a delete focus goes to the section title (#455)', async () => {
   await ready();
-  const remove = screen.getByRole('button', { name: 'Delete 2026-11-01 Leisure ₩5,000' });
-  fireEvent.click(remove);
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  await vi.waitFor(() => expect(remove).toHaveFocus());
-
-  fireEvent.click(remove);
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+  fakeClock();
+  deleteRow();
+  expect(screen.getByRole('heading', { name: 'Income and expense entries' })).toHaveFocus();
+  await waitUndoTime();
   await screen.findByText('No entries match the filters.');
-  await vi.waitFor(() =>
-    expect(screen.getByRole('heading', { name: 'Income and expense entries' })).toHaveFocus(),
-  );
 });
 
 test('what is typed while a save runs is kept', async () => {
@@ -634,20 +682,14 @@ test('a delete blocks a save until it is done (#198)', async () => {
       : api(url, init),
   );
   await ready();
+  fakeClock();
+  deleteRow();
   await openForm();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Delete 2026-11-01 Leisure ₩5,000', hidden: true }),
-  );
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Delete this entry?' })).getByRole('button', {
-      name: 'Delete',
-    }),
-  );
+  await waitUndoTime();
   await vi.waitFor(() => expect(requests.some((r) => r.method === 'DELETE')).toBe(true));
 
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '3000' } });
-  // The dialog is still open while the delete runs, so the form behind it is hidden from the tree.
-  fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0);
 
   stored = [];
@@ -682,9 +724,9 @@ test('a saved entry or delete whose list fails to reload is a note, not an error
   expect(queryLive('alert')).toBeNull();
 
   failReloadAfterSave('/api/ledger/entries');
-  fireEvent.click(screen.getByRole('button', { name: 'Delete 2026-11-01 Leisure ₩5,000' }));
-  const dialog = screen.getByRole('dialog', { name: 'Delete this entry?' });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  fakeClock();
+  deleteRow();
+  await waitUndoTime();
   await vi.waitFor(() =>
     expect(getLive('status')).toHaveTextContent(
       'Entry deleted. The list could not be reloaded; reload the page to see it',

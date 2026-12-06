@@ -164,3 +164,24 @@ export function categoryChoice(
 /** "2026-11-05 Food ₩12,500": names a row in button labels and the delete dialog. */
 export const entryLabel = (entry: Entry) =>
   `${entry.date} ${entry.kind === 'transfer' ? 'Savings deposit' : entry.categoryName ? categoryLabel(entry.categoryName) : 'Uncategorized'} ${formatWon(entry.amount)}`;
+
+/** #455 The entries of one day with that day's income and spending (a transfer counts as neither). */
+export type DayGroup = { date: string; income: number; expense: number; entries: Entry[] };
+
+/** Groups the list by date, in the order the dates first appear (the list is newest first). */
+export function groupByDay(entries: readonly Entry[]): DayGroup[] {
+  const groups = new Map<string, DayGroup>();
+  for (const entry of entries) {
+    const group = groups.get(entry.date) ?? {
+      date: entry.date,
+      income: 0,
+      expense: 0,
+      entries: [],
+    };
+    group.entries.push(entry);
+    if (entry.kind === 'income') group.income += entry.amount;
+    else if (entry.kind === 'expense') group.expense += entry.amount;
+    groups.set(entry.date, group);
+  }
+  return [...groups.values()];
+}
