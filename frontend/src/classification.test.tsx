@@ -168,10 +168,12 @@ beforeEach(() => {
   fakeApi();
 });
 
+// The table has live regions of its own (row count, selection count), so the notice is read inside its own box.
+const notice = () => document.getElementById('uncategorized-notice')!;
 const posts = () => requests.filter((request) => request.method === 'POST');
 const row = (text: string) =>
-  within(screen.getByRole('list', { name: 'Uncategorized entries' }))
-    .getAllByRole('listitem')
+  within(screen.getByRole('table', { name: 'Uncategorized entries' }))
+    .getAllByRole('row')
     .find((item) => item.textContent?.includes(text))!;
 
 test('selected entries are classified at once and their merchant is remembered', async () => {
@@ -179,15 +181,15 @@ test('selected entries are classified at once and their merchant is remembered',
   expect(
     await screen.findByRole('heading', { name: 'Uncategorized entries (4)' }),
   ).toBeInTheDocument();
-  await screen.findByRole('option', { name: 'Food' });
 
   fireEvent.click(within(row('₩1,000')).getByRole('checkbox'));
   fireEvent.click(within(row('₩2,000')).getByRole('checkbox'));
+  await screen.findByRole('option', { name: 'Food' });
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '1' } });
   expect(screen.getByRole('checkbox', { name: /save as a rule/ })).toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Classify 2 selected' }));
 
-  expect(await findLive('status')).toHaveTextContent(
+  expect(await findLive('status', notice())).toHaveTextContent(
     '2 entries classified as Food. Saved 1 merchant rule',
   );
   expect(posts()).toEqual([
@@ -198,22 +200,23 @@ test('selected entries are classified at once and their merchant is remembered',
     },
   ]);
   expect(screen.getByRole('heading', { name: 'Uncategorized entries (2)' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Classify 0 selected' })).toBeInTheDocument();
+  // The bulk bar goes away with the selection.
+  expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument();
 });
 
 test('without remember no rule is asked for', async () => {
   renderWithQuery(<UncategorizedEntries />);
-  await screen.findByRole('option', { name: 'Food' });
+  await screen.findByRole('heading', { name: /^Uncategorized entries \(/ });
   fireEvent.click(within(row('₩3,000')).getByRole('checkbox'));
   fireEvent.click(screen.getByRole('checkbox', { name: /save as a rule/ }));
+  await screen.findByRole('option', { name: 'Food' });
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: 'Classify 1 selected' }));
-  await findLive('status');
+  await findLive('status', notice());
   expect(must(posts()[0]).body).toEqual({ entryIds: [3], categoryId: 2, remember: false });
 });
 
 test.each([
-  { label: 'no entry', pick: [], category: '1', message: 'Select the entries to classify' },
   { label: 'no category', pick: ['₩1,000'], category: '', message: 'Choose a category' },
   {
     label: 'only income entries and an expense category',
@@ -223,21 +226,34 @@ test.each([
   },
 ])('classifying with $label is refused before sending', async ({ pick, category, message }) => {
   renderWithQuery(<UncategorizedEntries />);
-  await screen.findByRole('option', { name: 'Food' });
+  await screen.findByRole('heading', { name: /^Uncategorized entries \(/ });
   for (const text of pick) fireEvent.click(within(row(text)).getByRole('checkbox'));
+  await screen.findByRole('option', { name: 'Food' });
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: category } });
   fireEvent.click(screen.getByRole('button', { name: /^Classify \d+ selected$/ }));
-  expect(await findLive('alert')).toHaveTextContent(message);
+  expect(await findLive('alert', notice())).toHaveTextContent(message);
   expect(posts()).toEqual([]);
+});
+
+test('the selected count is shown in the bulk bar and a filter with no match says so', async () => {
+  renderWithQuery(<UncategorizedEntries />);
+  await screen.findByRole('heading', { name: 'Uncategorized entries (4)' });
+  expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument();
+  fireEvent.click(within(row('₩1,000')).getByRole('checkbox'));
+  fireEvent.click(within(row('₩2,000')).getByRole('checkbox'));
+  expect(screen.getByRole('region', { name: 'Bulk actions' })).toHaveTextContent('2 selected');
+  fireEvent.change(screen.getByLabelText('Filter rows'), { target: { value: 'zzz' } });
+  expect(screen.getByText('No uncategorized entries match the filter.')).toBeInTheDocument();
 });
 
 test('select all picks every uncategorized entry', async () => {
   renderWithQuery(<UncategorizedEntries />);
   await screen.findByRole('heading', { name: 'Uncategorized entries (4)' });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all rows on this page' }));
   expect(screen.getByRole('button', { name: 'Classify 4 selected' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
-  expect(screen.getByRole('button', { name: 'Classify 0 selected' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Bulk actions' })).toHaveTextContent('4 selected');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all rows on this page' }));
+  expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument();
 });
 
 test('applying rules reports how many were classified and focus survives an emptied list', async () => {
@@ -247,7 +263,7 @@ test('applying rules reports how many were classified and focus survives an empt
   const apply = await screen.findByRole('button', { name: 'Reclassify with rules' });
   apply.focus();
   fireEvent.click(apply);
-  expect(await findLive('status')).toHaveTextContent('1 entry classified by rules');
+  expect(await findLive('status', notice())).toHaveTextContent('1 entry classified by rules');
   expect(screen.getByText('There are no uncategorized entries.')).toBeInTheDocument();
   await vi.waitFor(() =>
     expect(screen.getByRole('heading', { name: 'Uncategorized entries' })).toHaveFocus(),
@@ -257,17 +273,22 @@ test('applying rules reports how many were classified and focus survives an empt
 test('applying rules with nothing to match says so', async () => {
   renderWithQuery(<UncategorizedEntries />);
   fireEvent.click(await screen.findByRole('button', { name: 'Reclassify with rules' }));
-  expect(await findLive('status')).toHaveTextContent('No uncategorized entries match the rules');
+  expect(await findLive('status', notice())).toHaveTextContent(
+    'No uncategorized entries match the rules',
+  );
 });
 
 test('a server refusal of the classification is shown', async () => {
   renderWithQuery(<UncategorizedEntries />);
-  await screen.findByRole('option', { name: 'Food' });
+  await screen.findByRole('heading', { name: /^Uncategorized entries \(/ });
   fireEvent.click(within(row('₩1,000')).getByRole('checkbox'));
+  await screen.findByRole('option', { name: 'Food' });
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '1' } });
   failNext = { status: 400, error: 'Cannot classify into a hidden category' };
   fireEvent.click(screen.getByRole('button', { name: 'Classify 1 selected' }));
-  expect(await findLive('alert')).toHaveTextContent('Cannot classify into a hidden category');
+  expect(await findLive('alert', notice())).toHaveTextContent(
+    'Cannot classify into a hidden category',
+  );
   expect(screen.getByRole('heading', { name: 'Uncategorized entries (4)' })).toBeInTheDocument();
 });
 
@@ -336,11 +357,12 @@ const ledgerChangedElsewhere = () =>
 
 test('a classification made here loads the list once more, not twice', async () => {
   renderWithQuery(<UncategorizedEntries />);
-  await screen.findByRole('option', { name: 'Food' });
+  await screen.findByRole('heading', { name: /^Uncategorized entries \(/ });
   const loads = () =>
     requests.filter((request) => request.url === '/api/ledger/entries?uncategorized=true').length;
   expect(loads()).toBe(1);
   fireEvent.click(within(row('₩1,000')).getByRole('checkbox'));
+  await screen.findByRole('option', { name: 'Food' });
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Classify 1 selected' }));
   // onChange is reported right after the classification, before the list reloads, so a second load caused by
@@ -360,22 +382,25 @@ test('updated and skipped counts are reported in words', async () => {
     return json({ entries: [entry(1, 'Kimbap Place'), entry(2, 'Kimbap Place')] });
   });
   renderWithQuery(<UncategorizedEntries />);
+  await screen.findByRole('heading', { name: /^Uncategorized entries \(/ });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all rows on this page' }));
   await screen.findByRole('option', { name: 'Food' });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Classify 2 selected' }));
-  expect(await findLive('status')).toHaveTextContent(
+  expect(await findLive('status', notice())).toHaveTextContent(
     '1 entry classified as Food. 1 skipped (a different kind, or already classified or changed). 1 existing rule changed to Food',
   );
 });
 
 test('a category of the other kind marks the category field', async () => {
   renderWithQuery(<UncategorizedEntries />);
-  await screen.findByRole('option', { name: 'Salary' });
+  await screen.findByRole('heading', { name: /^Uncategorized entries \(/ });
+
   fireEvent.click(within(row('₩1,000')).getByRole('checkbox'));
+  await screen.findByRole('option', { name: 'Salary' });
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '3' } });
   fireEvent.click(screen.getByRole('button', { name: 'Classify 1 selected' }));
-  expect(await findLive('alert')).toHaveTextContent(
+  expect(await findLive('alert', notice())).toHaveTextContent(
     'None of the selected entries is the kind of this category',
   );
   expect(screen.getByLabelText('Category to apply')).toHaveAttribute('aria-invalid', 'true');
@@ -409,7 +434,7 @@ test('a suggestion is shown on its entry and used alone, without a rule', async 
       name: 'Use Food for Kimbap Place, ₩1,000 on 2026-11-05',
     }),
   );
-  expect(await findLive('status')).toHaveTextContent('1 entry classified by suggestion');
+  expect(await findLive('status', notice())).toHaveTextContent('1 entry classified by suggestion');
   expect(posts()).toEqual([
     { method: 'POST', url: '/api/ledger/entries/apply-suggestions', body: { entryIds: [1] } },
   ]);
@@ -427,7 +452,7 @@ test('every shown suggestion is applied at once and skips are reported', async (
   // Classified elsewhere after the list loaded: the server skips it.
   must(entries[1]).categoryId = 2;
   fireEvent.click(screen.getByRole('button', { name: 'Apply 2 suggestions' }));
-  expect(await findLive('status')).toHaveTextContent(
+  expect(await findLive('status', notice())).toHaveTextContent(
     '1 entry classified by suggestion. 1 skipped (changed meanwhile)',
   );
   expect(must(posts()[0]).body).toEqual({ entryIds: [1, 2] });
@@ -442,13 +467,14 @@ test('without suggestions, or when they fail to load, the list still works', asy
   ).toBeInTheDocument();
   expect(screen.queryByText(/Suggested/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Apply \d+ suggestion/ })).not.toBeInTheDocument();
-  expect(queryLive('alert')).toBeNull();
+  expect(queryLive('alert', notice())).toBeNull();
 });
 
 test('after a classification here, a later change elsewhere still reloads the list (#198)', async () => {
   renderWithQuery(<UncategorizedEntries />);
-  await screen.findByRole('option', { name: 'Food' });
+  await screen.findByRole('heading', { name: /^Uncategorized entries \(/ });
   fireEvent.click(within(row('₩1,000')).getByRole('checkbox'));
+  await screen.findByRole('option', { name: 'Food' });
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Classify 1 selected' }));
   await screen.findByRole('heading', { name: 'Uncategorized entries (3)' });
@@ -476,12 +502,13 @@ test('after a rule added here, a later change elsewhere still reloads the rules 
 
 test('a selection with an entry of the other kind classifies the rest and reports the skip (#199)', async () => {
   renderWithQuery(<UncategorizedEntries />);
-  await screen.findByRole('option', { name: 'Food' });
+  await screen.findByRole('heading', { name: /^Uncategorized entries \(/ });
   fireEvent.click(within(row('₩1,000')).getByRole('checkbox'));
   fireEvent.click(within(row('₩4,000')).getByRole('checkbox'));
+  await screen.findByRole('option', { name: 'Food' });
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Classify 2 selected' }));
-  expect(await findLive('status')).toHaveTextContent(
+  expect(await findLive('status', notice())).toHaveTextContent(
     '1 entry classified as Food. 1 skipped (a different kind, or already classified or changed)',
   );
   expect(must(posts()[0]).body).toMatchObject({ entryIds: [1, 4], categoryId: 1 });
@@ -506,15 +533,15 @@ function failReloadAfterSave(path: string) {
 test('a classification or rule saved while its list fails to reload is a note, not an error (#262)', async () => {
   const { unmount } = renderWithQuery(<UncategorizedEntries />);
   await screen.findByRole('heading', { name: 'Uncategorized entries (4)' });
-  await screen.findByRole('option', { name: 'Food' });
   failReloadAfterSave('/api/ledger/entries?uncategorized=true');
   fireEvent.click(within(row('₩1,000')).getByRole('checkbox'));
+  await screen.findByRole('option', { name: 'Food' });
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Classify 1 selected' }));
-  expect(await findLive('status')).toHaveTextContent(
+  expect(await findLive('status', notice())).toHaveTextContent(
     'The list could not be reloaded; reload the page to see it',
   );
-  expect(queryLive('alert')).toBeNull();
+  expect(queryLive('alert', notice())).toBeNull();
   unmount();
 
   // The classification above saved a merchant rule, so the rule list is not empty.
