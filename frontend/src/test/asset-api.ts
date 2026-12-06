@@ -152,6 +152,11 @@ export function fakeAssetApi(start: Partial<Omit<AssetFake, 'requests'>>): Asset
     'fetch',
     vi.fn((url: string, init: RequestInit = {}) => {
       const method = init.method ?? 'GET';
+      // #458 The asset list also reads the saved net worth days for its sparklines: none here, and not a request
+      // the asset tests are about, so it is answered before the requests are recorded.
+      if (method === 'GET' && url.startsWith('/api/portfolio/net-worth')) {
+        return json({ today: '2026-11-16', snapshots: [] });
+      }
       const body = init.body ? (JSON.parse(init.body as string) as unknown) : undefined;
       fake.requests.push({ method, url, body });
       const match = /^\/api\/portfolio\/assets(?:\/(\d+)(\/trades(?:\/(\d+))?)?)?$/.exec(url);

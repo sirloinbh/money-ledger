@@ -1,7 +1,9 @@
 import {
+  Area,
   CartesianGrid,
+  ComposedChart,
+  Legend,
   Line,
-  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -14,9 +16,10 @@ import { EmptyChart } from './chart-boundary';
 import { formatWon } from './format';
 import { dayLabel, dayValue, type Snapshot, timeTicks, wonAxisLabel } from './net-worth';
 
-// #49 Net worth over time as one line (decisions 2026-11-10). The x axis is real time, so days without a save
+// #49 Net worth over time (decisions 2026-11-10). The x axis is real time, so days without a save
 // keep their width and the line joins the saved days on either side; nothing is drawn as 0. Every saved day has
-// a dot. The exact values are in the table under the chart, so the chart is one image for screen readers.
+// a dot.
+// #458 Assets and liabilities are areas under the net worth line; the three differ by line dash as well as colour. The exact values are in the table under the chart, so the chart is one image for screen readers.
 // Colors: --chart-series-1 (index.css) for the line, text tokens for every label.
 
 type Point = Snapshot & { day: number };
@@ -67,11 +70,11 @@ export function NetWorthChart({
   return (
     <div
       role="img"
-      aria-label={`Net worth line chart from ${dayLabel(from)} to ${dayLabel(to)}. ${snapshots.length} ${snapshots.length === 1 ? 'day' : 'days'} saved; the last one (${dayLabel(latest.date)}) is ${formatWon(latest.netKrw)}. Every value is in the table below.`}
+      aria-label={`Net worth area chart from ${dayLabel(from)} to ${dayLabel(to)}. ${snapshots.length} ${snapshots.length === 1 ? 'day' : 'days'} saved; the last one (${dayLabel(latest.date)}) is ${formatWon(latest.netKrw)}. Every value is in the table below.`}
       className="h-64 w-full sm:h-72"
     >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart
+        <ComposedChart
           data={points}
           margin={{ top: 8, right: 16, bottom: 4, left: 0 }}
           accessibilityLayer={false}
@@ -90,12 +93,18 @@ export function NetWorthChart({
           />
           <YAxis
             width={56}
-            tickFormatter={wonAxisLabel(snapshots.map((snapshot) => snapshot.netKrw))}
+            tickFormatter={wonAxisLabel(
+              snapshots.flatMap((snapshot) => [
+                snapshot.netKrw,
+                snapshot.assetsKrw,
+                snapshot.debtsKrw,
+              ]),
+            )}
             tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
             axisLine={false}
             tickLine={false}
             allowDecimals={false}
-            domain={['auto', 'auto']}
+            domain={[(min: number) => Math.min(0, min), 'auto']}
           />
           {negative ? (
             <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1} />
@@ -103,6 +112,38 @@ export function NetWorthChart({
           <Tooltip
             content={NetWorthTooltip}
             cursor={{ stroke: 'var(--muted-foreground)', strokeWidth: 1 }}
+            isAnimationActive={false}
+          />
+          <Legend
+            verticalAlign="top"
+            height={28}
+            iconType="plainline"
+            wrapperStyle={{ fontSize: 12 }}
+          />
+          <Area
+            dataKey="assetsKrw"
+            name="Assets"
+            type="linear"
+            stroke="var(--chart-series-3)"
+            strokeWidth={1.5}
+            strokeDasharray="6 4"
+            fill="var(--chart-series-3)"
+            fillOpacity={0.12}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+          <Area
+            dataKey="debtsKrw"
+            name="Liabilities"
+            type="linear"
+            stroke="var(--chart-series-2)"
+            strokeWidth={1.5}
+            strokeDasharray="2 3"
+            fill="var(--chart-series-2)"
+            fillOpacity={0.12}
+            dot={false}
+            activeDot={false}
             isAnimationActive={false}
           />
           <Line
@@ -122,7 +163,7 @@ export function NetWorthChart({
             }}
             isAnimationActive={false}
           />
-        </LineChart>
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   );

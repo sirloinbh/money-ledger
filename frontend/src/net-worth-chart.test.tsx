@@ -21,7 +21,7 @@ test('the chart is one image naming the period, the number of days and the lates
     />,
   );
   expect(screen.getByRole('img')).toHaveAccessibleName(
-    'Net worth line chart from Aug 10, 2026 to Nov 10, 2026. 2 days saved; the last one (Nov 10, 2026) is ₩12,345,000. Every value is in the table below.',
+    'Net worth area chart from Aug 10, 2026 to Nov 10, 2026. 2 days saved; the last one (Nov 10, 2026) is ₩12,345,000. Every value is in the table below.',
   );
 });
 

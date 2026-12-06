@@ -12,7 +12,19 @@ export type Snapshot = {
   debtsKrw: number;
   netKrw: number;
   uncounted: number;
+  /** #458 The asset total of each type that day, whole won; {} for a day saved before the types were kept. */
+  types?: Record<string, number>;
 };
+
+/** The saved days from `from` (the whole history without it), after today's quiet save. */
+export function fetchNetWorth(from: string | undefined, signal?: AbortSignal) {
+  return saveTodayOnce().then(() =>
+    requestJson<{ today: string; snapshots: Snapshot[] }>(
+      from ? `${netWorthPath}?from=${from}` : netWorthPath,
+      { signal },
+    ),
+  );
+}
 
 let todaySave: { day: string; done: Promise<void> } | undefined;
 

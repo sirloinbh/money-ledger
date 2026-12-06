@@ -13,13 +13,15 @@ import {
   valueText,
 } from './asset-model';
 import { AssetTrades } from './asset-trades';
+import { Sparkline } from './components/kpi-card/sparkline';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
-import { formatDecimal } from './format';
+import { formatDecimal, formatWon } from './format';
 import { plural } from './lib/format';
 import { PrepaidUsages } from './prepaid-usages';
 import { securityText } from './quote-format';
+import { trendLabel, type TypeTrend } from './type-trends';
 
 // #190 The totals and the asset list, grouped by type, with each row's usage and trade panels.
 
@@ -59,7 +61,13 @@ export function AssetList({
   onDelete,
   returnFocusRef,
   onDeleteOpen,
+  typeTotals,
+  trends,
 }: {
+  /** #458 The asset total of each type (from the allocation), shown next to the type's name. */
+  typeTotals?: ReadonlyMap<string, number | null> | undefined;
+  /** #458 The recent values of each type, drawn as a sparkline next to its total. */
+  trends?: ReadonlyMap<string, TypeTrend> | undefined;
   assets: Asset[] | undefined;
   failed: boolean;
   onEdit: (asset: Asset) => void;
@@ -83,9 +91,25 @@ export function AssetList({
         .filter((type) => assets.some((asset) => asset.type === type))
         .map((type) => (
           <section key={type} aria-labelledby={`assets-${type}`} className="flex flex-col gap-2">
-            <h3 id={`assets-${type}`} className="text-body font-semibold">
-              {typeLabels[type]}
-            </h3>
+            <div className="flex items-center justify-between gap-3">
+              <h3 id={`assets-${type}`} className="text-body font-semibold">
+                {typeLabels[type]}
+              </h3>
+              {typeTotals?.has(type) ? (
+                <div className="flex items-center gap-3">
+                  {trends?.get(type) ? (
+                    <Sparkline
+                      values={trends.get(type)!.values}
+                      label={trendLabel(trends.get(type)!)}
+                      className="h-6 w-20"
+                    />
+                  ) : null}
+                  <span className="text-body-sm font-medium tabular-nums">
+                    {typeTotals.get(type) === null ? '—' : formatWon(typeTotals.get(type)!)}
+                  </span>
+                </div>
+              ) : null}
+            </div>
             <ul
               aria-labelledby={`assets-${type}`}
               className="flex flex-col divide-y rounded-xl border"
