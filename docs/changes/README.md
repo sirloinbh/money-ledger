@@ -12,3 +12,4 @@ For each issue, create `<issue-number>-<slug>.md` and record the purpose, the ch
 - [432-support-reminders.md](432-support-reminders.md): hand-entered expected government support payments with paid, due and missed states
 - [433-gov24-program-lookup.md](433-gov24-program-lookup.md): Gov24 support program lookup behind a fakeable source (key is a user step)
 - [449-decimal-patterns.md](449-decimal-patterns.md): the decimal digit limits live in shared/contract.ts instead of 14 copies
+- [502-kit-line-chart.md](502-kit-line-chart.md): the monthly trend draws with the design-system LineChart instead of recharts

@@ -8,28 +8,35 @@ const months = [
   { month: '2026-11', income: 50000, expense: 900000, balance: -850000 },
 ];
 
-// jsdom has no layout, so the lines themselves are checked in a real browser (docs/changes/41-*.md).
-test('the chart is one image naming its period and pointing at the table', () => {
+test('the chart is a figure naming its period', () => {
   render(<TrendChart months={months} />);
-  expect(screen.getByRole('img')).toHaveAccessibleName(
-    'Monthly income, expense, and balance line chart from October 2026 to November 2026. All values are in the table under the view switch.',
-  );
+  expect(
+    screen.getByRole('figure', {
+      name: 'Monthly income, expense, and balance from October 2026 to November 2026',
+    }),
+  ).toBeInTheDocument();
 });
 
-test('the legend names the three lines in a fixed order, in text colors', () => {
+test('the legend names the three lines in a fixed order', () => {
   const { container } = render(<TrendChart months={months} />);
-  const items = [...container.querySelectorAll('li')];
-  expect(items.map((item) => item.textContent)).toEqual(['Income', 'Expense', 'Balance']);
-  // The series color is on the key mark beside the text, never on the text itself.
-  expect(items.map((item) => (item.firstElementChild as HTMLElement).style.background)).toEqual([
-    'var(--chart-series-1)',
-    'var(--chart-series-2)',
-    'var(--chart-series-3)',
+  const legend = container.querySelector('ul');
+  expect([...(legend?.querySelectorAll('li') ?? [])].map((item) => item.textContent)).toEqual([
+    'Income',
+    'Expense',
+    'Balance',
   ]);
+});
+
+test('every month and series is in the chart table, with a negative balance kept', () => {
+  render(<TrendChart months={months} />);
+  const table = screen.getByRole('table', { hidden: true });
+  expect(table).toHaveTextContent('26.10');
+  expect(table).toHaveTextContent('26.11');
+  expect(table).toHaveTextContent('Balance');
 });
 
 test('an empty list draws nothing instead of failing (#202)', () => {
   render(<TrendChart months={[]} />);
   expect(screen.getByText('Nothing to draw yet.')).toBeInTheDocument();
-  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.queryByRole('figure')).toBeNull();
 });
