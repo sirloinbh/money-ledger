@@ -331,7 +331,7 @@
     },
     "backend/src/standard/jobs.ts": {
       "mode": "full",
-      "sha256": "bd68835fd602904e14471809c69f3ca69112d0d1b8c1cfa924ef6df723365420",
+      "sha256": "97e85d9f98f40bded4891bb01fcb018be02fc568bc58a46f02a613988806e63c",
       "source": "templates/jobs/backend/src/standard/jobs.ts"
     },
     "backend/src/standard/level-tables.sql": {
