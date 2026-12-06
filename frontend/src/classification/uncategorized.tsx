@@ -1,8 +1,10 @@
 import { type FormEvent, useMemo, useRef, useState } from 'react';
 
 import { categoryLabel } from '../category-label';
+import { type Column, DataTable } from '../components/table/data-table';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
+import { EmptyState } from '../components/ui/empty-state';
 import { Label } from '../components/ui/label';
 import { NativeSelect } from '../components/ui/native-select';
 import { Notice } from '../components/ui/notice';
@@ -54,14 +56,6 @@ export function UncategorizedEntries() {
     if (entries)
       setSelected((current) => new Set(entries.filter((e) => current.has(e.id)).map((e) => e.id)));
   }
-
-  const toggle = (id: number) =>
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   // After a reload that empties the list the controls go away; focus moves to the section heading.
   const reloadAfter = async (done: string) => {
@@ -183,7 +177,66 @@ export function UncategorizedEntries() {
   };
 
   const withSuggestion = entries?.filter((entry) => suggestions.has(entry.id)) ?? [];
-  const allSelected = !!entries && entries.length > 0 && selected.size === entries.length;
+
+  // #456 The selectable table keeps the selection by row key; the bulk bar offers the category and the rule.
+  const columns: Column<Entry>[] = [
+    {
+      id: 'merchant',
+      header: 'Merchant and memo',
+      value: (entry) => [entry.merchant || 'No merchant', entry.memo].filter(Boolean).join(' · '),
+      cell: (entry) => (
+        <span className="break-words">
+          {[entry.merchant || 'No merchant', entry.memo].filter(Boolean).join(' · ')}
+        </span>
+      ),
+    },
+    { id: 'date', header: 'Date', value: (entry) => entry.date, cell: (entry) => entry.date },
+    {
+      id: 'kind',
+      header: 'Kind',
+      value: (entry) => kindLabel[entry.kind],
+      cell: (entry) => (
+        <Badge variant={entry.kind === 'income' ? 'success' : 'secondary'}>
+          {kindLabel[entry.kind]}
+        </Badge>
+      ),
+    },
+    {
+      id: 'amount',
+      header: 'Amount',
+      numeric: true,
+      value: (entry) => entry.amount,
+      cell: (entry) => <span className="font-medium tabular-nums">{formatWon(entry.amount)}</span>,
+    },
+    {
+      id: 'suggestion',
+      header: 'Suggestion',
+      cell: (entry) => {
+        const suggestion = suggestions.get(entry.id);
+        if (!suggestion) return null;
+        return (
+          <span className="flex flex-wrap items-center gap-2 text-body-sm">
+            <span className="min-w-0 break-words text-muted-foreground">
+              Suggested:{' '}
+              <span className="font-medium text-foreground">
+                {categoryLabel(suggestion.categoryName)}
+              </span>{' '}
+              (from {suggestion.from})
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={`Use ${categoryLabel(suggestion.categoryName)} for ${entry.merchant}, ${formatWon(entry.amount)} on ${entry.date}`}
+              onClick={() => void applySuggestions([entry.id])}
+            >
+              Use
+            </Button>
+          </span>
+        );
+      },
+    },
+  ];
 
   return (
     <section aria-labelledby="uncategorized-title" className="flex flex-col gap-4">
@@ -196,108 +249,66 @@ export function UncategorizedEntries() {
           <p className="text-body-sm text-muted-foreground">Loading uncategorized entries</p>
         )
       ) : entries.length === 0 ? (
-        <p className="text-body-sm text-muted-foreground">There are no uncategorized entries.</p>
+        <EmptyState
+          headingLevel="h3"
+          title="There are no uncategorized entries."
+          description="New entries without a category show up here."
+        />
       ) : (
-        <form
-          aria-label="Classify uncategorized entries"
-          onSubmit={(event) => void classify(event)}
-          className="flex flex-col gap-4"
-        >
-          <label className="flex items-center gap-2 text-body-sm">
-            <input
-              type="checkbox"
-              className={checkboxClass}
-              checked={allSelected}
-              onChange={() =>
-                setSelected(allSelected ? new Set() : new Set(entries.map((entry) => entry.id)))
-              }
-            />
-            Select all
-          </label>
-          <ul
-            aria-label="Uncategorized entries"
-            className="flex flex-col divide-y rounded-xl border"
-          >
-            {entries.map((entry) => {
-              const suggestion = suggestions.get(entry.id);
-              return (
-                <li key={entry.id} className="flex flex-col gap-2 px-4 py-3">
-                  <label className="flex flex-wrap items-center gap-3">
-                    <input
-                      type="checkbox"
-                      className={checkboxClass}
-                      checked={selected.has(entry.id)}
-                      onChange={() => toggle(entry.id)}
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
-                        {entry.date}
-                        <Badge variant={entry.kind === 'income' ? 'success' : 'secondary'}>
-                          {kindLabel[entry.kind]}
-                        </Badge>
-                      </span>
-                      <span className="break-words">
-                        {[entry.merchant || 'No merchant', entry.memo].filter(Boolean).join(' · ')}
-                      </span>
-                    </span>
-                    <span className="font-medium tabular-nums">{formatWon(entry.amount)}</span>
-                  </label>
-                  {suggestion && (
-                    <div className="flex flex-wrap items-center gap-2 pl-7 text-body-sm">
-                      <span className="min-w-0 break-words text-muted-foreground">
-                        Suggested:{' '}
-                        <span className="font-medium text-foreground">
-                          {categoryLabel(suggestion.categoryName)}
-                        </span>{' '}
-                        (from {suggestion.from})
-                      </span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        aria-label={`Use ${categoryLabel(suggestion.categoryName)} for ${entry.merchant}, ${formatWon(entry.amount)} on ${entry.date}`}
-                        onClick={() => void applySuggestions([entry.id])}
-                      >
-                        Use
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="grid gap-4 md:grid-cols-2 md:items-end">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="classify-category">Category to apply</Label>
-              <NativeSelect
-                id="classify-category"
-                value={categoryId}
-                aria-invalid={categoryInvalid || undefined}
-                aria-describedby={categoryInvalid ? 'uncategorized-notice' : undefined}
-                onChange={(event) => {
-                  setCategoryInvalid(false);
-                  setCategoryId(event.target.value);
-                }}
+        <div className="flex flex-col gap-4">
+          <DataTable<Entry>
+            caption="Uncategorized entries"
+            columns={columns}
+            rows={entries}
+            rowKey={(entry) => String(entry.id)}
+            rowLabel={(entry) =>
+              `${entry.merchant || 'No merchant'} ${formatWon(entry.amount)} on ${entry.date}`
+            }
+            selectable
+            selected={[...selected].map(String)}
+            onSelectedChange={(keys) => setSelected(new Set(keys.map(Number)))}
+            emptyMessage="No uncategorized entries match the filter."
+            pageSize={25}
+            columnToggle={false}
+            bulkActions={({ selectedRows }) => (
+              <form
+                aria-label="Classify selected entries"
+                onSubmit={(event) => void classify(event)}
+                className="flex flex-wrap items-end gap-3"
               >
-                <option value="">Choose</option>
-                <CategoryOptions categories={categories} />
-              </NativeSelect>
-            </div>
-            <label className="flex items-center gap-2 text-body-sm">
-              <input
-                type="checkbox"
-                className={checkboxClass}
-                checked={remember}
-                onChange={(event) => setRemember(event.target.checked)}
-              />
-              Classify the same merchant into this category next time (save as a rule)
-            </label>
-          </div>
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="classify-category">Category to apply</Label>
+                  <NativeSelect
+                    id="classify-category"
+                    value={categoryId}
+                    aria-invalid={categoryInvalid || undefined}
+                    aria-describedby={categoryInvalid ? 'uncategorized-notice' : undefined}
+                    onChange={(event) => {
+                      setCategoryInvalid(false);
+                      setCategoryId(event.target.value);
+                    }}
+                  >
+                    <option value="">Choose</option>
+                    <CategoryOptions categories={categories} />
+                  </NativeSelect>
+                </div>
+                <label className="flex items-center gap-2 text-body-sm">
+                  <input
+                    type="checkbox"
+                    className={checkboxClass}
+                    checked={remember}
+                    onChange={(event) => setRemember(event.target.checked)}
+                  />
+                  Create a rule for the same merchant (save as a rule)
+                </label>
+                {/* Stays enabled while saving so focus is kept; the ref ignores a second press. */}
+                <Button type="submit" aria-busy={busy || undefined}>
+                  {busy ? 'Working…' : `Classify ${selectedRows.length} selected`}
+                </Button>
+              </form>
+            )}
+          />
           <div className="flex flex-wrap gap-2">
-            {/* Stays enabled while saving so focus is kept; the ref ignores a second press. */}
-            <Button type="submit" aria-busy={busy || undefined}>
-              {busy ? 'Working…' : `Classify ${selected.size} selected`}
-            </Button>
             <Button type="button" variant="outline" onClick={() => void applyRules()}>
               Reclassify with rules
             </Button>
@@ -311,7 +322,7 @@ export function UncategorizedEntries() {
               </Button>
             )}
           </div>
-        </form>
+        </div>
       )}
     </section>
   );

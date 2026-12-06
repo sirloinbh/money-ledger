@@ -230,8 +230,8 @@ test('a start after the end is refused before any request', async () => {
   fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-11-20' } });
   fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-10' } });
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  expect(getLive('alert')).toHaveTextContent('Start date is after the end date');
-  expect(screen.getByLabelText('Start date')).toHaveAttribute('aria-invalid', 'true');
+  expect(getLive('alert')).toHaveTextContent('The end date is before the start date');
+  expect(screen.getByLabelText('End date')).toHaveAttribute('aria-invalid', 'true');
   expect(listUrls.length).toBe(before);
 });
 
@@ -506,4 +506,57 @@ test('a month button applies only the month, not what is typed but not applied (
     '/api/ledger/entries?from=2025-12-01&to=2025-12-31&kind=income&page=1&size=50',
   );
   expect(address()).toBe('?from=2025-12-01&to=2025-12-31&kind=income');
+});
+
+test('applied filters show as chips and removing one applies the rest (#456)', async () => {
+  await show();
+  await screen.findByRole('list', { name: 'Entry list' });
+  fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'expense' } });
+  fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'Lunch' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  const chips = await screen.findByRole('list', { name: 'Applied filters' });
+  expect(within(chips).getByText('Kind: Expense')).toBeInTheDocument();
+  expect(within(chips).getByText('Search: Lunch')).toBeInTheDocument();
+
+  fireEvent.click(within(chips).getByRole('button', { name: 'Remove filter Search: Lunch' }));
+  await vi.waitFor(() => expect(address()).toBe('?from=2026-11-01&to=2026-11-30&kind=expense'));
+  expect(screen.getByLabelText('Search')).toHaveValue('');
+  expect(screen.queryByText('Search: Lunch')).not.toBeInTheDocument();
+  expect(screen.getByText('Kind: Expense')).toBeInTheDocument();
+});
+
+test('a custom period is a chip, and removing it goes back to this month (#456)', async () => {
+  await show('/ledger?from=2026-10-15&to=2026-11-15');
+  const chip = await screen.findByText('Period: 2026-10-15 – 2026-11-15');
+  expect(chip).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Remove filter Period: 2026-10-15 – 2026-11-15' }),
+  );
+  await vi.waitFor(() => expect(address()).toBe('?from=2026-11-01&to=2026-11-30'));
+});
+
+test('typing a month in the month picker applies that whole month at once (#456)', async () => {
+  await show();
+  await screen.findByRole('list', { name: 'Entry list' });
+  fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2026-09' } });
+  await vi.waitFor(() => expect(address()).toBe('?from=2026-09-01&to=2026-09-30'));
+  expect(screen.getByLabelText('Month')).toHaveValue('2026-09');
+});
+
+test('a quick chip fills the period and Apply sends it (#456)', async () => {
+  await show();
+  await screen.findByRole('list', { name: 'Entry list' });
+  fireEvent.click(screen.getByRole('button', { name: 'Last month' }));
+  expect(screen.getByLabelText('Start date')).toHaveValue('2026-10-01');
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  await vi.waitFor(() => expect(address()).toBe('?from=2026-10-01&to=2026-10-31'));
+});
+
+test('on a phone the form opens from the Filters button (#456)', async () => {
+  await show();
+  const button = await screen.findByRole('button', { name: 'Filters' });
+  expect(button).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('form', { name: 'Entry filters' })).toHaveClass('grid');
 });
