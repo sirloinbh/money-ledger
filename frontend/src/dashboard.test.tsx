@@ -41,6 +41,21 @@ const normal = (): Record<string, Answer> => ({
     json({ today: '2026-11-16', snapshots: snapshots.slice(-1) }),
   'GET /api/mock/accounts': () => json({ account: { id: 7 }, closedAccounts: [] }),
   'GET /api/mock/accounts/7/holdings': () => json(holdings),
+  'GET /api/ledger/periods?from=2026-11-01&unit=day&count=30': () =>
+    json({
+      unit: 'day',
+      periods: Array.from({ length: 30 }, (_, i) => {
+        const day = String(i + 1).padStart(2, '0');
+        const expense = i === 9 ? 80_000 : i % 3 === 0 ? 10_000 : 0;
+        return {
+          start: `2026-11-${day}`,
+          end: `2026-11-${day}`,
+          income: 0,
+          expense,
+          balance: -expense,
+        };
+      }),
+    }),
   'POST /api/ledger/fixed-costs/generate': () => json({ added: 0 }),
   'POST /api/reports/generate': () => json({ created: [] }),
   'GET /api/reports': () => json({ reports: [] }),
@@ -158,6 +173,8 @@ test('the month is Seoul time: 15:30 UTC on Nov 30 is already December', async (
   answers['GET /api/ledger/summary?month=2026-12'] = must(
     answers['GET /api/ledger/summary?month=2026-11'],
   );
+  answers['GET /api/ledger/periods?from=2026-12-01&unit=day&count=31'] = () =>
+    json({ unit: 'day', periods: [] });
   show();
   const ledger = card('This month');
   expect(within(ledger).getByText('Income and spending in December 2026')).toBeInTheDocument();
@@ -222,4 +239,12 @@ test('no notice when every report was opened', async () => {
   show();
   expect(await within(card('This month')).findByText('₩3,000,000')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: /New spending report/ })).toBeNull();
+});
+
+test('the month is a heatmap whose busiest day is named and whose days open the Day log (#459)', async () => {
+  show();
+  expect(await screen.findByText('Highest spending: 2026-11-10, ₩80,000.')).toBeTruthy();
+  const heatmap = await screen.findByRole('region', { name: 'Daily spending this month' });
+  expect(within(heatmap).getAllByRole('button').length).toBe(30);
+  expect(within(heatmap).getByRole('button', { name: /80000 KRW/ })).toBeTruthy();
 });

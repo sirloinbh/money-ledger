@@ -82,8 +82,9 @@ test('the 12 weeks view shows 12 weekly rows ending this week, each linking to t
       <TwelveWeeksView />
     </MemoryRouter>,
   );
-  const table = await screen.findByRole('table');
+  const table = await screen.findByRole('table', { name: /each of the last 12 weeks/ });
   expect(requests[0]).toBe('/api/ledger/periods?from=2026-09-06&unit=week&count=12');
+  expect(screen.getByText(/^Average: /)).toBeInTheDocument();
   const links = within(table).getAllByRole('link');
   expect(links).toHaveLength(12);
   expect(links[11]).toHaveTextContent('2026-11-22 – 2026-11-28');
