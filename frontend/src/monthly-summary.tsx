@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 
 import { categoryLabel } from './category-label';
 import { ChartBoundary } from './chart-boundary';
+import { KpiCard } from './components/kpi-card/kpi-card';
 import {
   Table,
   TableBody,
@@ -15,7 +16,6 @@ import {
 } from './components/table/table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { StatCard } from './components/ui/stat-card';
 import { shiftMonth } from './entry-filters-state';
 import { formatWon } from './format';
 import { lazyChart } from './lazy-chart';
@@ -23,8 +23,10 @@ import { ledgerKeys, usePagedRead } from './ledger-query';
 import { serviceToday } from './lib/format';
 import { ICON_SIZE } from './lib/icons';
 import { cn } from './lib/utils';
+import { changeOf } from './summary-change';
 import { readSummaryMonth } from './summary-month';
 import { monthLabel } from './trend-series';
+import { type Flow, waterfallSteps } from './waterfall-model';
 
 // #40 One month at a glance: income, expense, balance, and the expense by category as a horizontal bar chart
 // with the same values in a table. The month is in the address (`?month=2026-11`, default this month in Seoul),
@@ -43,6 +45,10 @@ type Summary = {
   income: number;
   expense: number;
   balance: number;
+  /** Where the money went; absent from a server that is not updated yet. */
+  flow?: Flow;
+  /** The month before, for the change on the cards; absent from a server that is not updated yet. */
+  previous?: { income: number; expense: number; balance: number };
   categories: CategoryShare[];
 };
 
@@ -50,6 +56,9 @@ type Summary = {
 // After a failed download, ChartBoundary (#202) loads the file again on the next try; a drawing error is logged.
 const chart = lazyChart(() =>
   import('./category-share-chart').then((module) => module.CategoryShareChart),
+);
+const waterfall = lazyChart(() =>
+  import('./waterfall-chart').then((module) => module.WaterfallChart),
 );
 
 /** The totals reload by themselves when entries or categories change elsewhere on the page (`ledgerKey`, #213). */
@@ -139,28 +148,51 @@ export function MonthlySummary() {
           className={cn('flex flex-col gap-4', loading && 'opacity-60')}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <StatCard
+            <KpiCard
               label="Income"
               value={formatWon(shown.income)}
-              unit=""
               icon={<TrendingUp className={ICON_SIZE.inline} aria-hidden />}
+              change={
+                shown.previous ? changeOf(shown.income, shown.previous.income, true) : undefined
+              }
               foot="Money received this month"
             />
-            <StatCard
+            <KpiCard
               label="Expense"
               value={formatWon(shown.expense)}
-              unit=""
               icon={<TrendingDown className={ICON_SIZE.inline} aria-hidden />}
+              change={
+                shown.previous ? changeOf(shown.expense, shown.previous.expense, false) : undefined
+              }
               foot="Money spent this month"
             />
-            <StatCard
+            <KpiCard
               label="Balance"
               value={formatWon(shown.balance)}
-              unit=""
               icon={<Scale className={ICON_SIZE.inline} aria-hidden />}
+              change={
+                shown.previous ? changeOf(shown.balance, shown.previous.balance, true) : undefined
+              }
               foot="Income − expense"
             />
           </div>
+          {shown.flow ? (
+            <Card>
+              <CardHeader>
+                <CardTitle asHeading="h3">Where the money went</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <ChartBoundary
+                  chart={waterfall}
+                  message="Could not load the chart. Check the values in the table below."
+                  key={`flow:${month}:${attempt}`}
+                >
+                  <waterfall.Chart flow={shown.flow} />
+                </ChartBoundary>
+                <FlowTable flow={shown.flow} />
+              </CardContent>
+            </Card>
+          ) : null}
           <Card>
             <CardHeader>
               <CardTitle asHeading="h3">Expense by category</CardTitle>
@@ -226,6 +258,38 @@ function ShareTable({ categories, total }: { categories: CategoryShare[]; total:
           <TableCell numeric>{total > 0 ? '100%' : '-'}</TableCell>
         </TableRow>
       </tfoot>
+    </Table>
+  );
+}
+
+/** The waterfall's values as text: every step, and what is left over. Savings are not spending. */
+function FlowTable({ flow }: { flow: Flow }) {
+  return (
+    <Table label="Income, deductions and what is left over">
+      <TableCaption className="sr-only">Income, deductions and what is left over</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Step</TableHead>
+          <TableHead scope="col" numeric>
+            Amount
+          </TableHead>
+          <TableHead scope="col" numeric>
+            Running total
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {waterfallSteps(flow).map((step) => (
+          <TableRow key={step.id}>
+            <TableHead scope="row">{step.label}</TableHead>
+            <TableCell numeric>
+              {step.kind === 'deduction' ? '−' : ''}
+              {formatWon(step.amount)}
+            </TableCell>
+            <TableCell numeric>{formatWon(step.to)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
     </Table>
   );
 }

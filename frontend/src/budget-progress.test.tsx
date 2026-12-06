@@ -122,7 +122,12 @@ test('the summary month: over, under and unset budgets, each said in words', asy
   expect(excess.querySelector('svg')).not.toBeNull();
   const foodBar = food.querySelector('[aria-hidden="true"] > div') as HTMLElement;
   expect(foodBar).toHaveClass('bg-destructive');
-  expect(foodBar.style.width).toBe('100%');
+  // The bullet track runs 12% past the larger of the two: the bar is the spending, the line is the budget.
+  expect(Number.parseFloat(foodBar.style.width)).toBeCloseTo((337_500 / (337_500 * 1.12)) * 100, 1);
+  const foodLine = food.querySelector('[data-slot="budget-line"]') as HTMLElement;
+  expect(foodLine.style.left).toContain(
+    `${((300_000 / (337_500 * 1.12)) * 100).toFixed(2).slice(0, 4)}`,
+  );
 
   // Under: what is left, and the month the budget carries on from.
   const housing = row('Housing');
@@ -130,7 +135,7 @@ test('the summary month: over, under and unset budgets, each said in words', asy
   expect(within(housing).getByText('₩79,000 left (1.3%)')).toBeInTheDocument();
   expect(within(housing).getByText('Budget set in August 2026')).toBeInTheDocument();
   const housingBar = housing.querySelector('[aria-hidden="true"] > div') as HTMLElement;
-  expect(housingBar.style.width).toBe('1.3%');
+  expect(Number.parseFloat(housingBar.style.width)).toBeCloseTo((1_000 / (80_000 * 1.12)) * 100, 1);
   expect(housingBar).not.toHaveClass('bg-destructive');
 
   // No budget: Not set instead of a progress bar.
