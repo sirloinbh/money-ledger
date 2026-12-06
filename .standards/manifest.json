@@ -1,5 +1,5 @@
 {
-  "centralSha": "f125eaa27119d46612bdfc178208a7ee1525f89d",
+  "centralSha": "97df7ae3b8cb66667ebed1b1a1f015f91cc363a6",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -541,7 +541,7 @@
     },
     "eslint.config.mjs": {
       "mode": "full",
-      "sha256": "161f9c39961f38bbed3ac13e9cfa2897c3f4ff6ac1444b11186980a30d85c8f3",
+      "sha256": "d881a9eedc349e6f2f8a578bac4440ec3cced92b0e864adcede0576f3d38ca71",
       "source": "templates/app/eslint.config.mjs.tmpl"
     },
     "frontend/.gitignore": {
