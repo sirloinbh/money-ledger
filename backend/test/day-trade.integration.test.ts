@@ -8,6 +8,7 @@ import { runDayTradeCheck } from '../src/mock/day-trade.js';
 import { buyAllIn, chooseStrategy } from '../src/mock/positions.js';
 import { KisError, type KisSource } from '../src/prices/kis.js';
 import { resetDatabase } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #309 Day trade auto sell, with a fake clock and scripted prices. Tuesday 2026-11-24 is a trading day.
@@ -67,12 +68,12 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
       `INSERT INTO securities (market, symbol, name, kind, currency, active)
        VALUES ('KOSPI', '005930', '삼성전자', 'stock', 'KRW', true) RETURNING id`,
     );
-    securityId = Number(security.rows[0].id);
+    securityId = Number(must(security.rows[0]).id);
     const account = await pool.query<{ id: string }>(
       `INSERT INTO mock_accounts (initial_cash_krw, cash_krw, fee_rate)
        VALUES (10000000, 10000000, '0.00015') RETURNING id`,
     );
-    accountId = Number(account.rows[0].id);
+    accountId = Number(must(account.rows[0]).id);
   };
 
   /** Buys all-in at 70,100 and chooses the strategy. */
@@ -90,25 +91,32 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
     return id;
   };
   const row = async (id: number) =>
-    (
-      await pool.query<{
-        closed_at: Date | null;
-        strategy: string;
-        strategy_source: string | null;
-        exit_reason: string | null;
-        net_gain_krw: string | null;
-        net_gain_pct: string | null;
-        carried_over_at: Date | null;
-      }>(
-        `SELECT closed_at, strategy, strategy_source, exit_reason, net_gain_krw, net_gain_pct, carried_over_at
+    must(
+      (
+        await pool.query<{
+          closed_at: Date | null;
+          strategy: string;
+          strategy_source: string | null;
+          exit_reason: string | null;
+          net_gain_krw: string | null;
+          net_gain_pct: string | null;
+          carried_over_at: Date | null;
+        }>(
+          `SELECT closed_at, strategy, strategy_source, exit_reason, net_gain_krw, net_gain_pct, carried_over_at
          FROM mock_positions WHERE id = $1`,
-        [id],
-      )
-    ).rows[0];
+          [id],
+        )
+      ).rows[0],
+    );
   const sells = async () =>
     Number(
-      (await pool.query<{ n: string }>("SELECT count(*) AS n FROM mock_orders WHERE side = 'sell'"))
-        .rows[0].n,
+      must(
+        (
+          await pool.query<{ n: string }>(
+            "SELECT count(*) AS n FROM mock_orders WHERE side = 'sell'",
+          )
+        ).rows[0],
+      ).n,
     );
   const check = (kis: KisSource, time: string, options = {}) =>
     runDayTradeCheck(pool, kis, at(time), today, options);
@@ -130,9 +138,9 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
       hit.sold.map(({ positionId, reason }) => ({ positionId, reason })),
       [{ positionId: id, reason: 'take_profit' }],
     );
-    assert.equal(hit.sold[0].position.netGainKrw, 473_745);
-    assert.equal(hit.sold[0].position.security.symbol, '005930');
-    const closed = await row(id);
+    assert.equal(must(hit.sold[0]).position.netGainKrw, 473_745);
+    assert.equal(must(hit.sold[0]).position.security.symbol, '005930');
+    const closed = must(await row(id));
     assert.notEqual(closed.closed_at, null);
     assert.equal(closed.exit_reason, 'take_profit');
     // 142 shares: buy 9,954,200 + fee 1,493; sale 10,451,910 - fee 1,568 - tax 20,904 -> +473,745 (4.76%).
@@ -142,7 +150,7 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
       'SELECT cash_krw FROM mock_accounts WHERE id = $1',
       [accountId],
     );
-    assert.equal(Number(cash.rows[0].cash_krw), 10_000_000 + 473_745);
+    assert.equal(Number(must(cash.rows[0]).cash_krw), 10_000_000 + 473_745);
   });
 
   await t.test(
@@ -162,7 +170,7 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
         hit.sold.map(({ positionId, reason }) => ({ positionId, reason })),
         [{ positionId: id, reason: 'stop_loss' }],
       );
-      const closed = await row(id);
+      const closed = must(await row(id));
       assert.equal(closed.exit_reason, 'stop_loss');
       assert.ok(Number(closed.net_gain_krw) < 0);
       assert.match(closed.net_gain_pct!, /^-\d+\.\d{2}$/);
@@ -179,7 +187,7 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
     const order = await pool.query<{ price: string }>(
       "SELECT price FROM mock_orders WHERE side = 'sell'",
     );
-    assert.equal(Number(order.rows[0].price), 73500);
+    assert.equal(Number(must(order.rows[0]).price), 73500);
   });
 
   await t.test('only runs from 09:00 to 15:20 KST on a trading day', async () => {
@@ -251,7 +259,7 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
 
     const run = await check(source, '15:20');
     assert.deepEqual(run.carriedOver, [id]);
-    const carried = await row(id);
+    const carried = must(await row(id));
     assert.equal(carried.closed_at, null);
     assert.equal(carried.strategy, 'long_hold');
     assert.equal(carried.strategy_source, 'auto');
@@ -314,7 +322,7 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
     state.fail = new KisError('rate_limit', 'KIS says too many requests, try again in a moment');
     const run = await check(source, '10:00');
     assert.equal(run.failed.length, 1);
-    assert.equal(run.failed[0].positionId, id);
+    assert.equal(must(run.failed[0]).positionId, id);
     assert.equal((await row(id)).closed_at, null);
     state.fail = undefined;
     state.price = '80000';

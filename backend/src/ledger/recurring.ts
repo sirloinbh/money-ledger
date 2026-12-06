@@ -57,7 +57,12 @@ const shiftMonth = (month: string, by: number) => {
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : Math.floor((sorted[mid - 1] + sorted[mid]) / 2);
+  const at = (index: number) => {
+    const value = sorted[index];
+    if (value === undefined) throw new Error('The median of an empty list');
+    return value;
+  };
+  return sorted.length % 2 ? at(mid) : Math.floor((at(mid - 1) + at(mid)) / 2);
 };
 
 /**

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -53,7 +54,7 @@ test('keyword rules and classification against the real database', { skip: !url 
       body: { date: '2026-11-05', kind: 'expense', amount: 1000, ...body },
     });
     assert.equal(response.status, 201, JSON.stringify(response.data));
-    return response.data.entry as Entry;
+    return response.data['entry'] as Entry;
   };
   const addRule = async (call: Call, keyword: string, categoryId: number) => {
     const response = await call('/api/ledger/rules', {
@@ -69,10 +70,10 @@ test('keyword rules and classification against the real database', { skip: !url 
       await reset();
       const ids = await categoryIds();
       await withApi(pool, async (call) => {
-        assert.equal((await addRule(call, '스타벅스', ids['expense/식비'])).status, 201);
+        assert.equal((await addRule(call, '스타벅스', must(ids['expense/식비']))).status, 201);
         // Longer keywords win over shorter ones that also match.
-        await addRule(call, '쿠팡', ids['expense/생활']);
-        await addRule(call, '쿠팡이츠', ids['expense/식비']);
+        await addRule(call, '쿠팡', must(ids['expense/생활']));
+        await addRule(call, '쿠팡이츠', must(ids['expense/식비']));
 
         const coffee = await addEntry(call, { merchant: 'STARBUCKS 스타벅스 강남점' });
         assert.deepEqual([coffee.categoryId, coffee.categoryName], [ids['expense/식비'], '식비']);
@@ -108,7 +109,7 @@ test('keyword rules and classification against the real database', { skip: !url 
     await reset();
     const ids = await categoryIds();
     await withApi(pool, async (call) => {
-      await addRule(call, 'netflix', ids['expense/여가']);
+      await addRule(call, 'netflix', must(ids['expense/여가']));
       assert.equal(
         (await addEntry(call, { merchant: 'NETFLIX.COM' })).categoryId,
         ids['expense/여가'],
@@ -119,8 +120,8 @@ test('keyword rules and classification against the real database', { skip: !url 
         body: { hidden: true },
       });
       assert.equal((await addEntry(call, { merchant: 'Netflix' })).categoryId, null);
-      const rules = (await call('/api/ledger/rules')).data.rules as Rule[];
-      assert.equal(rules[0].categoryHidden, true);
+      const rules = (await call('/api/ledger/rules')).data['rules'] as Rule[];
+      assert.equal(must(rules[0]).categoryHidden, true);
     });
   });
 
@@ -130,15 +131,15 @@ test('keyword rules and classification against the real database', { skip: !url 
     await withApi(pool, async (call) => {
       const entry = await addEntry(call, { merchant: '이마트' });
       assert.equal(entry.categoryId, null);
-      await addRule(call, '이마트', ids['expense/생활']);
+      await addRule(call, '이마트', must(ids['expense/생활']));
       const base = { date: '2026-11-05', kind: 'expense', amount: 1000, merchant: '이마트' };
       const ruled = await call(`/api/ledger/entries/${entry.id}`, { method: 'PUT', body: base });
-      assert.equal((ruled.data.entry as Entry).categoryId, ids['expense/생활']);
+      assert.equal((ruled.data['entry'] as Entry).categoryId, ids['expense/생활']);
       const kept = await call(`/api/ledger/entries/${entry.id}`, {
         method: 'PUT',
         body: { ...base, categoryId: ids['expense/식비'] },
       });
-      assert.equal((kept.data.entry as Entry).categoryId, ids['expense/식비']);
+      assert.equal((kept.data['entry'] as Entry).categoryId, ids['expense/식비']);
       const missing = await call('/api/ledger/entries/999999', { method: 'PUT', body: base });
       assert.equal(missing.status, 404);
     });
@@ -159,7 +160,9 @@ test('keyword rules and classification against the real database', { skip: !url 
         });
         const income = await addEntry(call, { kind: 'income', merchant: '회사' });
 
-        const list = (await call('/api/ledger/entries?uncategorized=true')).data.entries as Entry[];
+        const list = (await call('/api/ledger/entries?uncategorized=true')).data[
+          'entries'
+        ] as Entry[];
         assert.deepEqual(
           list.map((entry) => entry.id).sort(),
           [a.id, b.id, c.id, income.id].sort(),
@@ -175,7 +178,9 @@ test('keyword rules and classification against the real database', { skip: !url 
         });
         assert.equal(done.status, 200);
         assert.deepEqual(done.data, { classified: 3, skipped: 3, rulesAdded: 0, rulesUpdated: 0 });
-        const left = (await call('/api/ledger/entries?uncategorized=true')).data.entries as Entry[];
+        const left = (await call('/api/ledger/entries?uncategorized=true')).data[
+          'entries'
+        ] as Entry[];
         assert.deepEqual(
           left.map((entry) => entry.id),
           [income.id],
@@ -186,8 +191,8 @@ test('keyword rules and classification against the real database', { skip: !url 
           'SELECT id, category_id FROM ledger_entries WHERE id = $1',
           [chosen.id],
         );
-        assert.equal(Number(rows[0].category_id), ids['expense/여가']);
-        assert.equal(((await call('/api/ledger/rules')).data.rules as Rule[]).length, 0);
+        assert.equal(Number(must(rows[0]).category_id), ids['expense/여가']);
+        assert.equal(((await call('/api/ledger/rules')).data['rules'] as Rule[]).length, 0);
       });
     },
   );
@@ -196,14 +201,14 @@ test('keyword rules and classification against the real database', { skip: !url 
     await reset();
     const ids = await categoryIds();
     await withApi(pool, async (call) => {
-      await addRule(call, 'gs25', ids['expense/생활']);
+      await addRule(call, 'gs25', must(ids['expense/생활']));
       const entries = [
         await addEntry(call, { merchant: 'GS25' }), // matches the existing rule: not uncategorized
         await addEntry(call, { merchant: '올리브영' }),
         await addEntry(call, { merchant: '올리브영' }),
         await addEntry(call, { merchant: '' }),
       ];
-      assert.equal(entries[0].categoryId, ids['expense/생활']);
+      assert.equal(must(entries[0]).categoryId, ids['expense/생활']);
       const gs = await addEntry(call, { merchant: 'GS25', categoryId: ids['expense/식비'] });
       // Reclassify by hand: move GS25 to Food via a fresh uncategorized entry.
       await pool.query('UPDATE ledger_entries SET category_id = NULL WHERE id = $1', [gs.id]);
@@ -211,13 +216,13 @@ test('keyword rules and classification against the real database', { skip: !url 
       const done = await call('/api/ledger/entries/classify', {
         method: 'POST',
         body: {
-          entryIds: [entries[1].id, entries[2].id, entries[3].id, gs.id],
+          entryIds: [must(entries[1]).id, must(entries[2]).id, must(entries[3]).id, gs.id],
           categoryId: ids['expense/식비'],
           remember: true,
         },
       });
       assert.deepEqual(done.data, { classified: 4, skipped: 0, rulesAdded: 1, rulesUpdated: 1 });
-      const rules = (await call('/api/ledger/rules')).data.rules as Rule[];
+      const rules = (await call('/api/ledger/rules')).data['rules'] as Rule[];
       assert.deepEqual(
         rules.map((rule) => [rule.keyword, rule.categoryName]),
         [
@@ -246,7 +251,7 @@ test('keyword rules and classification against the real database', { skip: !url 
     const ids = await categoryIds();
     await withApi(pool, async (call) => {
       const entry = await addEntry(call, { merchant: '편의점' });
-      await addRule(call, '편의점', ids['expense/생활']);
+      await addRule(call, '편의점', must(ids['expense/생활']));
       // Hold the row while apply-rules starts, then change its kind before releasing it.
       const editor = await pool.connect();
       try {
@@ -273,7 +278,7 @@ test('keyword rules and classification against the real database', { skip: !url 
         'SELECT category_id FROM ledger_entries WHERE id = $1',
         [entry.id],
       );
-      assert.equal(rows[0].category_id, null);
+      assert.equal(must(rows[0]).category_id, null);
     });
   });
 
@@ -312,7 +317,7 @@ test('keyword rules and classification against the real database', { skip: !url 
         merchant: '배달의민족',
         categoryId: ids['expense/여가'],
       });
-      await addRule(call, '배달의민족', ids['expense/식비']);
+      await addRule(call, '배달의민족', must(ids['expense/식비']));
 
       const applied = await call('/api/ledger/entries/apply-rules', { method: 'POST' });
       assert.deepEqual(applied.data, { classified: 1 });
@@ -339,26 +344,26 @@ test('keyword rules and classification against the real database', { skip: !url 
       await reset();
       const ids = await categoryIds();
       await withApi(pool, async (call) => {
-        const created = await addRule(call, '  월급 ', ids['income/급여']);
+        const created = await addRule(call, '  월급 ', must(ids['income/급여']));
         assert.equal(created.status, 201);
-        const rule = created.data.rule as Rule;
+        const rule = created.data['rule'] as Rule;
         assert.deepEqual([rule.keyword, rule.kind, rule.categoryName], ['월급', 'income', '급여']);
 
-        const duplicate = await addRule(call, 'STARBUCKS', ids['expense/식비']);
+        const duplicate = await addRule(call, 'STARBUCKS', must(ids['expense/식비']));
         assert.equal(duplicate.status, 201);
-        const again = await addRule(call, 'starbucks', ids['expense/여가']);
+        const again = await addRule(call, 'starbucks', must(ids['expense/여가']));
         assert.deepEqual(
           [again.status, again.data],
           [409, { error: 'A keyword already exists for this kind' }],
         );
         // The same keyword may exist once per kind.
-        assert.equal((await addRule(call, 'starbucks', ids['income/급여'])).status, 201);
+        assert.equal((await addRule(call, 'starbucks', must(ids['income/급여']))).status, 201);
 
         await call(`/api/ledger/categories/${ids['expense/여가']}`, {
           method: 'PATCH',
           body: { hidden: true },
         });
-        const hidden = await addRule(call, '영화', ids['expense/여가']);
+        const hidden = await addRule(call, '영화', must(ids['expense/여가']));
         assert.deepEqual(
           [hidden.status, hidden.data],
           [400, { error: 'Cannot create a rule for a hidden category' }],

@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
+import { onlyRow } from './data/rows.js';
 import { sniffPhotoType } from './ledger/photo-strip.js';
 import { HttpError } from './standard/http.js';
 import type { ObjectStorage } from './storage.js';
@@ -236,7 +237,7 @@ export async function exportBackup(
     }
     const schemaMigration = await latestMigration(client);
     await client.query('COMMIT');
-    const photoRows = tables.ledger_entry_photos ?? [];
+    const photoRows = tables['ledger_entry_photos'] ?? [];
     const backup: Backup = {
       app: backupApp,
       format: backupFormat,
@@ -250,7 +251,7 @@ export async function exportBackup(
         throw new HttpError(503, 'Photo storage is not set up, so the photos cannot be backed up');
       backup.photos = {};
       for (const row of photoRows) {
-        const key = String(row.storage_key);
+        const key = String(row['storage_key']);
         const found = await storage.get(key);
         if (!found)
           throw new HttpError(500, `A stored photo is missing (${key}); the backup was not made`);
@@ -314,10 +315,10 @@ async function restoreBackup(
     if (!backedUp(name))
       throw new HttpError(422, `The backup has a table this app does not know: ${name}`);
   }
-  const photoRows = input.tables.ledger_entry_photos ?? [];
+  const photoRows = input.tables['ledger_entry_photos'] ?? [];
   const photoFiles = new Map<string, Buffer>();
   for (const row of photoRows) {
-    const key = String(row.storage_key);
+    const key = String(row['storage_key']);
     const file = input.photos?.[key];
     if (!file) throw new HttpError(422, `The backup has a photo row without its file (${key})`);
     const bytes = Buffer.from(file.data, 'base64');
@@ -350,7 +351,7 @@ async function restoreBackup(
       const { rows } = await client.query<{ found: boolean }>(
         `SELECT EXISTS (SELECT 1 FROM public.${quote(name)}) AS found`,
       );
-      if (rows[0].found) filled.push(name);
+      if (onlyRow(rows).found) filled.push(name);
     }
     if (filled.length > 0) {
       throw new HttpError(
@@ -435,7 +436,7 @@ async function restoreBackup(
 
 export function backupRouter(
   pool: Pool,
-  { today, storage }: { today: () => string; storage?: ObjectStorage },
+  { today, storage }: { today: () => string; storage?: ObjectStorage | undefined },
 ) {
   const router = Router();
   // Its own, larger limit: a restore carries the whole database (the app-wide 256kb default is for forms).

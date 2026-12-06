@@ -10,6 +10,7 @@ import {
   QUANTITY_PATTERN,
   serviceDate as date,
 } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -130,7 +131,7 @@ async function position(db: PoolClient, assetId: number, currency: 'KRW' | 'USD'
        coalesce((SELECT sum(realized_krw) FROM p), 0)::text AS realized_krw`,
     [assetId, currency],
   );
-  const row = rows[0];
+  const row = onlyRow(rows);
   return {
     quantity: row.quantity,
     averagePrice: row.average_price,
@@ -160,7 +161,7 @@ async function amountFor(client: PoolClient, body: TradeBody, currency: 'KRW' | 
   if (currency === 'KRW') {
     if (body.fxRate !== null)
       throw new HttpError(400, 'Trades of won assets take no exchange rate');
-    if (body.price.includes('.') && /[1-9]/.test(body.price.split('.')[1])) {
+    if (body.price.includes('.') && /[1-9]/.test(body.price.split('.')[1] ?? '')) {
       throw new HttpError(400, 'Enter a won unit price as a whole number of won');
     }
   } else if (body.fxRate === null) {
@@ -172,8 +173,8 @@ async function amountFor(client: PoolClient, body: TradeBody, currency: 'KRW' | 
      FROM (SELECT round($1::numeric * $2::numeric * coalesce($3::numeric, 1)) AS a) x`,
     [body.quantity, body.price, body.fxRate, MAX_WON],
   );
-  if (rows[0].too_big) throw new HttpError(400, `The trade amount exceeds ${MAX_WON_TEXT}`);
-  return rows[0].amount;
+  if (onlyRow(rows).too_big) throw new HttpError(400, `The trade amount exceeds ${MAX_WON_TEXT}`);
+  return onlyRow(rows).amount;
 }
 
 /**
@@ -208,7 +209,7 @@ async function settle(client: PoolClient, assetId: number) {
     // The one won cap (#186), the same as a single amount: a position cannot outgrow it either.
     [assetId, MAX_WON],
   );
-  const result = rows[0];
+  const result = onlyRow(rows);
   if (result.oversold_on !== null) {
     throw new HttpError(
       400,
@@ -236,7 +237,7 @@ const tradeColumns = `t.id, t.side, t.traded_on, t.quantity::text, t.currency, t
 
 export function tradesRouter(pool: Pool, today: () => string) {
   const router = Router({ mergeParams: true });
-  const assetIdOf = (params: Record<string, string>) => parseId(params.id, 'asset');
+  const assetIdOf = (params: Record<string, string>) => parseId(params['id'], 'asset');
 
   router.get('/', async (req, res) => {
     const assetId = assetIdOf(req.params);
@@ -278,7 +279,7 @@ export function tradesRouter(pool: Pool, today: () => string) {
        WHERE t.id = $2`,
       [assetId, tradeId],
     );
-    return toTrade(rows[0]);
+    return toTrade(onlyRow(rows));
   };
 
   router.post('/', async (req, res) => {
@@ -306,7 +307,7 @@ export function tradesRouter(pool: Pool, today: () => string) {
         ],
       );
       await settle(client, assetId);
-      return tradeResponse(client, assetId, rows[0].id);
+      return tradeResponse(client, assetId, onlyRow(rows).id);
     });
     res.status(201).json({ trade });
   });

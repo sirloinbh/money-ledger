@@ -12,6 +12,7 @@ import { SourceError } from '../src/prices/sources.js';
 import { parseSupportedTickers, parseTiingoCloses, tiingoSource } from '../src/prices/tiingo.js';
 import { firstZipEntry } from '../src/prices/zip.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 test('dates to fetch start the day after the checked date and stay within the last 10 days', () => {
   assert.deepEqual(datesToFetch('2026-11-05', '2026-11-08'), [
@@ -261,8 +262,8 @@ test('source errors never carry the key or the URL', async (t) => {
     return true;
   });
   // Tiingo takes the key in a header, so it is not in the URL at all.
-  assert.ok(!seen[1].url.includes(secret));
-  assert.equal(seen[1].headers.Authorization, `Token ${secret}`);
+  assert.ok(!must(seen[1]).url.includes(secret));
+  assert.equal(must(seen[1]).headers['Authorization'], `Token ${secret}`);
 });
 
 const reached = async () => {

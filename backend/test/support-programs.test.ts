@@ -11,6 +11,7 @@ import {
 } from '../src/ledger/support-programs.js';
 import { fakeSupportPrograms } from '../src/ledger/support-programs-fake.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // #433 The program lookup: the route with a fake source, the parser, and the real source with a stubbed fetch (the
 // real API is never called).
@@ -33,7 +34,7 @@ test('the lookup lists programs by name, trims and limits the answer', async () 
         data.programs.map((program) => program.name),
         ['Basic pension'],
       );
-      assert.equal(data.programs[0].url, 'https://example.com/programs/FAKE001');
+      assert.equal(must(data.programs[0]).url, 'https://example.com/programs/FAKE001');
 
       const none = await api('/api/ledger/support/programs?q=zzzz');
       assert.deepEqual((none.data as { programs: unknown[] }).programs, []);
@@ -50,14 +51,14 @@ test('without a key the lookup answers 503 and a failing source answers 502', as
   await withApi(noPool, async (api) => {
     const off = await api('/api/ledger/support/programs?q=pension');
     assert.equal(off.status, 503);
-    assert.match(String(off.data.error), /not set up/);
+    assert.match(String(off.data['error']), /not set up/);
   });
   await withApi(
     noPool,
     async (api) => {
       const failed = await api('/api/ledger/support/programs?q=pension');
       assert.equal(failed.status, 502);
-      assert.match(String(failed.data.error), /Could not connect/);
+      assert.match(String(failed.data['error']), /Could not connect/);
     },
     {
       supportPrograms: fakeSupportPrograms({
@@ -90,10 +91,10 @@ test('the Gov24 list parser cleans text, keeps only https links and skips rows w
     10,
   );
   assert.equal(programs.length, 2);
-  assert.equal(programs[0].name, 'Basic pension');
-  assert.equal(programs[0].url, 'https://www.gov.kr/portal/service/serviceInfo/S1');
-  assert.equal(programs[1].id, 'S3');
-  assert.equal(programs[1].url, null);
+  assert.equal(must(programs[0]).name, 'Basic pension');
+  assert.equal(must(programs[0]).url, 'https://www.gov.kr/portal/service/serviceInfo/S1');
+  assert.equal(must(programs[1]).id, 'S3');
+  assert.equal(must(programs[1]).url, null);
   assert.equal(parseGov24List({ data: [row(), row(), row()] }, 2).length, 2);
   assert.throws(() => parseGov24List({ nope: 1 }, 5), ProgramSourceError);
   assert.throws(() => parseGov24List(null, 5), ProgramSourceError);
@@ -107,7 +108,7 @@ test('the real source sends the key and the name filter, and never leaks the key
   }) as unknown as typeof fetch);
   const programs = await ok.search('pension', 5);
   assert.equal(programs.length, 1);
-  const url = new URL(seen[0]);
+  const url = new URL(must(seen[0]));
   assert.equal(url.hostname, 'api.odcloud.kr');
   assert.equal(url.searchParams.get('serviceKey'), 'SECRET-KEY');
   assert.equal(url.searchParams.get('cond[서비스명::LIKE]'), 'pension');

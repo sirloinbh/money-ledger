@@ -13,7 +13,7 @@ import { unexpectedRequest } from './unexpected';
 export type StoredAsset = Pick<
   Asset,
   'id' | 'name' | 'type' | 'currency' | 'quantity' | 'valueKrw' | 'valueForeign' | 'memo'
-> & { depreciation?: Asset['depreciation']; hasTrades?: boolean };
+> & { depreciation?: Asset['depreciation']; hasTrades?: boolean | undefined };
 
 type Sent = { method: string; url: string; body: unknown };
 

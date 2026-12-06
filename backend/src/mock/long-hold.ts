@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { onlyRow } from '../data/rows.js';
 import { won } from '../money.js';
 import type { KisSource } from '../prices/kis.js';
 import { isBusinessDay } from '../prices/krx-calendar.js';
@@ -210,7 +211,7 @@ export async function answerQuestion(
   const { rows } = await pool.query<QuestionRow>(`${questionSelect} WHERE q.id = $1`, [
     question.id,
   ]);
-  return toQuestion(rows[0]);
+  return toQuestion(onlyRow(rows));
 }
 
 export function mockQuestionsRouter(pool: Pool, now: () => Date) {

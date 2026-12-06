@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { MockHoldings } from './mock-holdings';
 import { mockKey } from './mock-query';
 import { findLive } from './test/live';
+import { must } from './test/must';
 import { renderWithQuery, testQueryClient } from './test/query';
 
 const samsung = {
@@ -82,7 +83,9 @@ test('shows the total, profit and return of the account and each holding as the 
   expect(term(section, 'Account gain/loss')).toHaveTextContent('+₩82,976');
   expect(term(section, 'Return')).toHaveTextContent('+0.83%');
 
-  const [first, second] = within(list).getAllByRole('listitem');
+  const items = within(list).getAllByRole('listitem');
+  const first = must(items[0]);
+  const second = must(items[1]);
   // An inactive security keeps its last close and is marked.
   expect(first).toHaveTextContent('Samsung Electronics005930Trading halted');
   expect(first).toHaveTextContent('10 shares · Nov 9 close ₩80,000');

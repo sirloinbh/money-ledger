@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { CardImport } from './card-import';
+import { must } from './test/must';
 
 // #57 Card usage file import: choose the file, check it, then import. The server reads the file; here it is faked.
 let calls: { method: string; url: string }[];
@@ -61,13 +62,13 @@ test('checks the file, flags a likely duplicate, and imports without it by defau
   expect(await screen.findByText('1 payment to add, 0 to change')).toBeTruthy();
   expect(screen.getByText(/maybe a duplicate/)).toBeTruthy();
   expect(screen.getByText(/1 card-check authorization with no amount left out/)).toBeTruthy();
-  expect(calls[0].url).toBe(
+  expect(must(calls[0]).url).toBe(
     '/api/ledger/entries/card-import/preview?kind=domestic&paymentMethod=credit_card&skipCandidates=true',
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'Import' }));
   await waitFor(() => expect(onImported).toHaveBeenCalled());
-  expect(calls[1].url).toBe(
+  expect(must(calls[1]).url).toBe(
     '/api/ledger/entries/card-import/import?kind=domestic&paymentMethod=credit_card&skipCandidates=true',
   );
   expect(screen.getByText('Imported: added 1 entry, left out 1')).toBeTruthy();

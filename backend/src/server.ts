@@ -41,8 +41,8 @@ import { schedulePurge } from './standard/idempotency.js';
 import { jobBossOptions, jobsModeFromEnv, startJobs } from './standard/jobs.js';
 import { storageFromEnv } from './storage-s3.js';
 
-const port = Number(process.env.PORT ?? 3105);
-const databaseUrl = process.env.DATABASE_URL;
+const port = Number(process.env['PORT'] ?? 3105);
+const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) throw new Error('DATABASE_URL is required');
 // createPool adds the 'error' listeners, so a lost idle connection is logged and does not end the process (#178).
 const pool = createPool(new Pool({ connectionString: databaseUrl }));
@@ -55,7 +55,7 @@ const supportPrograms = supportProgramsFromEnv();
 const kis = liveSourceFromEnv();
 const claude = claudeFromEnv();
 // PRICE_JOBS=off still works (the old switch); JOBS_MODE=off|send is the shared one (docs: price-source.md).
-const mode = process.env.PRICE_JOBS === 'off' ? 'off' : jobsModeFromEnv();
+const mode = process.env['PRICE_JOBS'] === 'off' ? 'off' : jobsModeFromEnv();
 const jobs = backgroundJobs(mode);
 // Without the sign-in (local development) the API listens on 127.0.0.1 only; with it, on every interface (#866, #898).
 const auth = sharedAuth();
@@ -88,7 +88,7 @@ const server = createApp(pool, {
   pick,
   auth,
   jobsStatus: jobs.status,
-  toolsPublicKey: process.env.AI_TOOLS_PUBLIC_KEY,
+  toolsPublicKey: process.env['AI_TOOLS_PUBLIC_KEY'],
   kakao,
   kakaoSkill: { config: skillConfigFromEnv() },
 }).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));

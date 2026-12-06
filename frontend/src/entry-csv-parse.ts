@@ -125,7 +125,7 @@ const kindWords: Record<string, FixedKind> = {
 /** A kind word in English or Korean, or the text as it is. Own keys only: "constructor" is not a kind (#200). */
 const kindWord = (text: string) => {
   const word = text.toLowerCase();
-  return Object.hasOwn(kindWords, word) ? kindWords[word] : text;
+  return Object.hasOwn(kindWords, word) ? (kindWords[word] ?? text) : text;
 };
 
 export type ImportRow = {

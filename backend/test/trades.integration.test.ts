@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { resetDatabase, runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -47,15 +48,15 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
 
   type Call = Parameters<Parameters<typeof withApi>[1]>[0];
   const create = async (call: Call, body: object) =>
-    ((await call(assets, { method: 'POST', body })).data.asset as Asset).id;
+    ((await call(assets, { method: 'POST', body })).data['asset'] as Asset).id;
   const trade = (call: Call, id: number, body: object) =>
     call(`${assets}/${id}/trades`, { method: 'POST', body });
   const ledger = async (call: Call, id: number) => {
     const { data } = await call(`${assets}/${id}/trades`);
-    return { trades: data.trades as Trade[], position: data.position as Position };
+    return { trades: data['trades'] as Trade[], position: data['position'] as Position };
   };
   const assetOf = async (call: Call, id: number) =>
-    ((await call(assets)).data.assets as Asset[]).find((asset) => asset.id === id)!;
+    ((await call(assets)).data['assets'] as Asset[]).find((asset) => asset.id === id)!;
 
   await t.test('split buys and a partial sell use the moving average, fees and taxes', async () => {
     await reset();
@@ -71,7 +72,7 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
       });
       assert.equal(buy1.status, 201);
       assert.deepEqual(
-        { ...(buy1.data.trade as Trade), id: 0 },
+        { ...(buy1.data['trade'] as Trade), id: 0 },
         {
           id: 0,
           side: 'buy',
@@ -114,8 +115,8 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
       assert.equal(sell.status, 201);
       // Average cost of 5: round(23,230 × 5 ÷ 20) = round(5,807.5) = 5,808 (half away from zero).
       // Realized: 7,500 − 5,808 − 75 − 15 = 1,602.
-      assert.equal((sell.data.trade as Trade).realizedKrw, 1602);
-      assert.equal((sell.data.trade as Trade).quantityAfter, '15.00000000');
+      assert.equal((sell.data['trade'] as Trade).realizedKrw, 1602);
+      assert.equal((sell.data['trade'] as Trade).quantityAfter, '15.00000000');
       const { trades, position } = await ledger(call, id);
       assert.deepEqual(position, {
         quantity: '15.00000000',
@@ -151,8 +152,8 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
           fxRate: '1300',
           feeKrw: 1000,
         });
-        assert.equal((first.data.trade as Trade).amountKrw, 261_300);
-        assert.equal((first.data.trade as Trade).fxRate, '1300.0000');
+        assert.equal((first.data['trade'] as Trade).amountKrw, 261_300);
+        assert.equal((first.data['trade'] as Trade).fxRate, '1300.0000');
         await trade(call, id, {
           side: 'buy',
           tradedOn: '2026-02-03',
@@ -174,7 +175,7 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
           price: '120',
           fxRate: '1350',
         });
-        assert.equal((sell.data.trade as Trade).realizedKrw, 34_850);
+        assert.equal((sell.data['trade'] as Trade).realizedKrw, 34_850);
         assert.deepEqual((await ledger(call, id)).position, {
           quantity: '1.50000000',
           averagePrice: '103.6667',
@@ -197,14 +198,14 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
           quantity: '10',
           price: '1000',
         });
-        const buyId = (buy.data.trade as Trade).id;
+        const buyId = (buy.data['trade'] as Trade).id;
         const sell = await trade(call, id, {
           side: 'sell',
           tradedOn: '2026-03-05',
           quantity: '6',
           price: '1000',
         });
-        const sellId = (sell.data.trade as Trade).id;
+        const sellId = (sell.data['trade'] as Trade).id;
 
         const over = await trade(call, id, {
           side: 'sell',
@@ -299,16 +300,16 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
       assert.equal(renamed.status, 200);
 
       // An edited trade is saved and the position follows.
-      const edited = await call(`${assets}/${id}/trades/${(buy.data.trade as Trade).id}`, {
+      const edited = await call(`${assets}/${id}/trades/${(buy.data['trade'] as Trade).id}`, {
         method: 'PUT',
         body: { side: 'buy', tradedOn: '2026-05-01', quantity: '3', price: '900', feeKrw: 10 },
       });
       assert.equal(edited.status, 200);
-      assert.equal((edited.data.trade as Trade).amountKrw, 2700);
+      assert.equal((edited.data['trade'] as Trade).amountKrw, 2700);
       assert.equal((await assetOf(call, id)).quantity, '1.00000000');
 
       for (const item of [sell, buy]) {
-        const gone = await call(`${assets}/${id}/trades/${(item.data.trade as Trade).id}`, {
+        const gone = await call(`${assets}/${id}/trades/${(item.data['trade'] as Trade).id}`, {
           method: 'DELETE',
         });
         assert.equal(gone.status, 204);
@@ -322,8 +323,8 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
       assert.equal(manual.status, 200);
       assert.deepEqual(
         {
-          quantity: (manual.data.asset as Asset).quantity,
-          hasTrades: (manual.data.asset as Asset).hasTrades,
+          quantity: (manual.data['asset'] as Asset).quantity,
+          hasTrades: (manual.data['asset'] as Asset).hasTrades,
         },
         { quantity: '7.00000000', hasTrades: false },
       );
@@ -396,7 +397,7 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
         assert.equal((await trade(call, 999999, base)).status, 404);
         // A trade id of another asset is not found.
         const mine = await trade(call, won, base);
-        const other = await call(`${assets}/${dollar}/trades/${(mine.data.trade as Trade).id}`, {
+        const other = await call(`${assets}/${dollar}/trades/${(mine.data['trade'] as Trade).id}`, {
           method: 'DELETE',
         });
         assert.equal(other.status, 404);
@@ -448,7 +449,7 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
       const left = await pool.query<{ n: number }>(
         'SELECT count(*)::int AS n FROM portfolio_trades',
       );
-      assert.equal(left.rows[0].n, 0);
+      assert.equal(must(left.rows[0]).n, 0);
     });
   });
 
@@ -564,7 +565,7 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
        WHERE conrelid = 'portfolio_assets'::regclass
          AND conname = 'portfolio_assets_quantity_or_value_check'`,
       );
-      assert.match(rows[0].def, /quantity_from_trades/);
+      assert.match(must(rows[0]).def, /quantity_from_trades/);
     },
   );
 
@@ -607,7 +608,7 @@ test('asset trades against the real database', { skip: !url }, async (t) => {
       assert.equal(second.status, 400);
       assert.deepEqual(second.data, { error: 'The quantity held or the amount is too large' });
       const { data } = await call(`${assets}/${id}/trades`);
-      assert.equal((data.trades as unknown[]).length, 1, 'the refused buy was rolled back');
+      assert.equal((data['trades'] as unknown[]).length, 1, 'the refused buy was rolled back');
     });
   });
 });

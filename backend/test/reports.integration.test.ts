@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { serviceDate } from '../src/app.js';
 import { resetDatabase, withApi } from './helpers.js';
+import { absent, must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -119,7 +120,7 @@ test('spending reports against the real database', { skip: !url }, async (t) => 
         ],
       );
 
-      const week = await report(created[0].id);
+      const week = await report(must(created[0]).id);
       assert.deepEqual(
         [week.total, week.previousTotal, week.change, week.seen, week.overspending],
         [56500, 10000, 46500, false, null],
@@ -132,9 +133,9 @@ test('spending reports against the real database', { skip: !url }, async (t) => 
           ['Uncategorized', 5000, '8.8'],
         ],
       );
-      assert.equal(week.topCategories[2].categoryId, null);
+      assert.equal(must(week.topCategories[2]).categoryId, null);
 
-      const month = await report(created[1].id);
+      const month = await report(must(created[1]).id);
       assert.deepEqual([month.total, month.previousTotal, month.change], [110000, 0, 110000]);
       assert.deepEqual(
         month.overspending?.map((item) => [
@@ -201,8 +202,10 @@ test('spending reports against the real database', { skip: !url }, async (t) => 
       // The logged entry changes not yet rebuilt into a report.
       const pending = async () =>
         Number(
-          (await pool.query<{ n: string }>('SELECT count(*) AS n FROM spending_report_changes'))
-            .rows[0].n,
+          must(
+            (await pool.query<{ n: string }>('SELECT count(*) AS n FROM spending_report_changes'))
+              .rows[0],
+          ).n,
         );
 
       // Added: the week's report and the list follow, and say when they were updated.
@@ -226,7 +229,7 @@ test('spending reports against the real database', { skip: !url }, async (t) => 
       assert.equal(await pending(), 0);
 
       // Changed, then deleted.
-      const entryId = added.rows[0].id;
+      const entryId = must(added.rows[0]).id;
       await pool.query('UPDATE ledger_entries SET amount = 5000 WHERE id = $1', [entryId]);
       assert.equal((await list()).find((item) => item.id === weekId)!.total, 35000);
       await pool.query('DELETE FROM ledger_entries WHERE id = $1', [entryId]);
@@ -358,7 +361,7 @@ test('spending reports against the real database', { skip: !url }, async (t) => 
 
   await t.test('opening a report marks it seen; reading it does not', async () => {
     await reset();
-    const [week] = await generate('2026-11-16');
+    const [week = absent('week')] = await generate('2026-11-16');
     await report(week.id);
     assert.deepEqual(
       (await list()).map((item) => [item.period, item.seen]),

@@ -42,13 +42,14 @@ export async function withApi(
   try {
     const address = { port };
     await run(async (path, init = {}) => {
+      const headers =
+        init.body === undefined
+          ? init.headers
+          : { 'content-type': 'application/json', ...init.headers };
       const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
         method: init.method ?? 'GET',
-        headers:
-          init.body === undefined
-            ? init.headers
-            : { 'content-type': 'application/json', ...init.headers },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        ...(headers === undefined ? {} : { headers }),
+        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       });
       // 204 No Content has no body.
       const text = await response.text();

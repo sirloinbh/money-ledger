@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { parseCardSheet } from '../src/ledger/card-import-parse.js';
+import { must } from './must.js';
 
 // Fake data only. The layout follows the Woori Card export described on #56 (2026-11-18).
 const header = ['이용일', '승인번호', '이용카드', '이용가맹점(은행)명'];
@@ -65,8 +66,8 @@ test('an installment is one payment at the full amount with the months in the me
     domestic(row('01.05 10:20:30', '1', '가전', '600,000', '', '할부', '6')),
   );
   assert.ok(!('error' in parsed));
-  assert.equal(parsed.payments[0].amount, 600000);
-  assert.equal(parsed.payments[0].memo, 'Installment 6 months');
+  assert.equal(must(parsed.payments[0]).amount, 600000);
+  assert.equal(must(parsed.payments[0]).memo, 'Installment 6 months');
 });
 
 test('foreign payments take two rows: the amount to pay is used and all-zero rows are authorizations', () => {

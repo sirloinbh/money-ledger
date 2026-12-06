@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { resetDatabase, runMigration, withApi } from './helpers.js';
+import { absent, must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -53,7 +54,7 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
       });
       assert.equal(stock.status, 201);
       assert.deepEqual(
-        { ...(stock.data.asset as Asset), id: 0 },
+        { ...(stock.data['asset'] as Asset), id: 0 },
         {
           id: 0,
           name: '애플',
@@ -83,7 +84,7 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
         method: 'POST',
         body: { name: '달러 예금', type: 'cash', currency: 'USD', valueForeign: '1234.5' },
       });
-      assert.equal((dollars.data.asset as Asset).valueForeign, '1234.5000');
+      assert.equal((dollars.data['asset'] as Asset).valueForeign, '1234.5000');
 
       const big = await call('/api/portfolio/assets', {
         method: 'POST',
@@ -95,7 +96,7 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
         },
       });
       // The one won cap (#186) round-trips exactly.
-      assert.equal((big.data.asset as Asset).valueKrw, 1_000_000_000_000);
+      assert.equal((big.data['asset'] as Asset).valueKrw, 1_000_000_000_000);
     });
   });
 
@@ -110,13 +111,13 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
       await add({ name: '삼성전자', type: 'stock', currency: 'KRW', quantity: '10' });
 
       const { data } = await call('/api/portfolio/assets');
-      assert.deepEqual(data.totals as Totals, {
+      assert.deepEqual(data['totals'] as Totals, {
         assetsKrw: 205000000,
         debtsKrw: 120000000,
         netKrw: 85000000,
         uncounted: 2,
       });
-      assert.equal((data.assets as Asset[]).length, 5);
+      assert.equal((data['assets'] as Asset[]).length, 5);
     });
   });
 
@@ -127,7 +128,7 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
         method: 'POST',
         body: { name: '예금', type: 'cash', currency: 'KRW', valueKrw: 1000 },
       });
-      const id = (data.asset as Asset).id;
+      const id = (data['asset'] as Asset).id;
       const changed = await call(`/api/portfolio/assets/${id}`, {
         method: 'PUT',
         body: { name: '달러 예금', type: 'cash', currency: 'USD', valueForeign: '7.25' },
@@ -135,9 +136,9 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
       assert.equal(changed.status, 200);
       assert.deepEqual(
         {
-          currency: (changed.data.asset as Asset).currency,
-          valueKrw: (changed.data.asset as Asset).valueKrw,
-          valueForeign: (changed.data.asset as Asset).valueForeign,
+          currency: (changed.data['asset'] as Asset).currency,
+          valueKrw: (changed.data['asset'] as Asset).valueKrw,
+          valueForeign: (changed.data['asset'] as Asset).valueForeign,
         },
         { currency: 'USD', valueKrw: null, valueForeign: '7.2500' },
       );
@@ -186,13 +187,13 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
       await withApi(pool, async (call) => {
         const response = await call('/api/portfolio/assets');
         assert.equal(response.status, 200);
-        assert.deepEqual(response.data.totals as Totals, {
+        assert.deepEqual(response.data['totals'] as Totals, {
           assetsKrw: null,
           debtsKrw: 1,
           netKrw: null,
           uncounted: 0,
         });
-        assert.equal((response.data.assets as Asset[]).length, 10001);
+        assert.equal((response.data['assets'] as Asset[]).length, 10001);
       });
       await assert.rejects(
         pool.query(
@@ -218,19 +219,19 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
       await withApi(pool, async (call) => {
         const created = await call('/api/portfolio/assets', { method: 'POST', body: computer });
         assert.equal(created.status, 201);
-        assert.deepEqual((created.data.asset as Asset).depreciation, {
+        assert.deepEqual((created.data['asset'] as Asset).depreciation, {
           purchasePriceKrw: 1_200_000,
           purchasedOn: '2026-01-15',
           usefulLifeMonths: 60,
           salvageValueKrw: 0, // decision: 0 won unless entered
         });
-        assert.equal((created.data.asset as Asset).valueKrw, null);
+        assert.equal((created.data['asset'] as Asset).valueKrw, null);
 
         const valueOn = async (asOf: string) => {
           const { status, data } = await call(`/api/portfolio/assets?asOf=${asOf}`);
           assert.equal(status, 200);
-          assert.equal(data.asOf, asOf);
-          return (data.assets as Asset[])[0].currentValueKrw;
+          assert.equal(data['asOf'], asOf);
+          return must((data['assets'] as Asset[])[0]).currentValueKrw;
         };
         assert.equal(await valueOn('2025-12-01'), 1_200_000); // before the purchase
         assert.equal(await valueOn('2026-01-15'), 1_200_000); // the purchase date
@@ -263,7 +264,7 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
         await add('컵', { purchasePriceKrw: 5, purchasedOn: '2026-01-01', usefulLifeMonths: 2 });
 
         const values = async (asOf: string) =>
-          ((await call(`/api/portfolio/assets?asOf=${asOf}`)).data.assets as Asset[]).map(
+          ((await call(`/api/portfolio/assets?asOf=${asOf}`)).data['assets'] as Asset[]).map(
             (asset) => asset.currentValueKrw,
           );
         // 900,000 × 3 / 7 = 385,714.28… taken off.
@@ -287,7 +288,7 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
           },
         });
         const valueOn = async (asOf: string) =>
-          ((await call(`/api/portfolio/assets?asOf=${asOf}`)).data.assets as Asset[])[0]
+          must(((await call(`/api/portfolio/assets?asOf=${asOf}`)).data['assets'] as Asset[])[0])
             .currentValueKrw;
         assert.equal(await valueOn('2026-02-28'), 1_200_000);
         assert.equal(await valueOn('2026-03-01'), 1_180_000);
@@ -306,7 +307,7 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
       const { rows } = await client.query<{ value: number }>(
         "SELECT portfolio_depreciated_value(1200000, 0, '2018-11-04', 60, '2018-12-04') AS value",
       );
-      assert.equal(rows[0].value, 1180000);
+      assert.equal(must(rows[0]).value, 1180000);
     } finally {
       await client.query('RESET TimeZone');
       client.release();
@@ -326,12 +327,12 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
       await runMigration(pool, '016_asset_valuation.sql');
       await withApi(pool, async (call) => {
         const { data } = await call('/api/portfolio/assets');
-        const [old] = data.assets as Asset[];
+        const [old = absent('old')] = data['assets'] as Asset[];
         assert.deepEqual(
           { depreciation: old.depreciation, currentValueKrw: old.currentValueKrw },
           { depreciation: null, currentValueKrw: 700_000 },
         );
-        assert.equal((data.totals as Totals).assetsKrw, 700_000);
+        assert.equal((data['totals'] as Totals).assetsKrw, 700_000);
       });
     },
   );
@@ -347,12 +348,12 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
           body: { name: '통장', type: 'cash', currency: 'KRW', valueKrw: 1000 },
         });
         const { data } = await call('/api/portfolio/assets');
-        assert.equal(data.asOf, '2026-11-15');
+        assert.equal(data['asOf'], '2026-11-15');
         assert.deepEqual(
-          (data.assets as Asset[]).map((asset) => asset.currentValueKrw),
+          (data['assets'] as Asset[]).map((asset) => asset.currentValueKrw),
           [1000, 1_000_000], // cash sorts before depreciable; 10 months have passed
         );
-        assert.deepEqual(data.totals as Totals, {
+        assert.deepEqual(data['totals'] as Totals, {
           assetsKrw: 1_001_000,
           debtsKrw: 0,
           netKrw: 1_001_000,
@@ -369,19 +370,19 @@ test('portfolio assets against the real database', { skip: !url }, async (t) => 
       await reset();
       await withApi(pool, async (call) => {
         const { data } = await call('/api/portfolio/assets', { method: 'POST', body: computer });
-        const id = (data.asset as Asset).id;
+        const id = (data['asset'] as Asset).id;
         const changed = await call(`/api/portfolio/assets/${id}`, {
           method: 'PUT',
           body: { name: '노트북', type: 'other', currency: 'KRW', valueKrw: 300_000 },
         });
         assert.equal(changed.status, 200);
-        assert.equal((changed.data.asset as Asset).depreciation, null);
-        assert.equal((changed.data.asset as Asset).currentValueKrw, 300_000);
+        assert.equal((changed.data['asset'] as Asset).depreciation, null);
+        assert.equal((changed.data['asset'] as Asset).currentValueKrw, 300_000);
 
         const back = await call(`/api/portfolio/assets/${id}`, { method: 'PUT', body: computer });
         assert.equal(back.status, 200);
-        assert.equal((back.data.asset as Asset).valueKrw, null);
-        assert.equal((back.data.asset as Asset).depreciation?.purchasePriceKrw, 1_200_000);
+        assert.equal((back.data['asset'] as Asset).valueKrw, null);
+        assert.equal((back.data['asset'] as Asset).depreciation?.purchasePriceKrw, 1_200_000);
 
         const bad = await call('/api/portfolio/assets?asOf=2026-02-30');
         assert.equal(bad.status, 400);

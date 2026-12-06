@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import express, { type NextFunction, Router } from 'express';
 import type { Pool } from 'pg';
 
+import { onlyRow, requireRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { HttpError, parseId } from '../standard/http.js';
 import type { ObjectStorage } from '../storage.js';
@@ -72,7 +73,7 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
     return storage;
   };
   const entryOf = async (params: Record<string, string | string[] | undefined>) => {
-    const entryId = parseId(params.entryId, 'entry');
+    const entryId = parseId(params['entryId'], 'entry');
     const { rowCount } = await pool.query('SELECT 1 FROM ledger_entries WHERE id = $1', [entryId]);
     if (!rowCount) throw new HttpError(404, 'Entry not found');
     return entryId;
@@ -111,7 +112,7 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
         'SELECT count(*)::int AS n FROM ledger_entry_photos WHERE entry_id = $1',
         [entryId],
       );
-      if (counted[0].n >= maxPhotosPerEntry) {
+      if (onlyRow(counted).n >= maxPhotosPerEntry) {
         throw new HttpError(409, `An entry holds up to ${maxPhotosPerEntry} photos`);
       }
       const key = `receipts/${entryId}/${randomUUID()}${clean.contentType === 'image/png' ? '.png' : '.jpg'}`;
@@ -128,7 +129,7 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
             'SELECT count(*)::int AS n FROM ledger_entry_photos WHERE entry_id = $1',
             [entryId],
           );
-          if (held[0].n >= maxPhotosPerEntry) {
+          if (onlyRow(held).n >= maxPhotosPerEntry) {
             throw new HttpError(409, `An entry holds up to ${maxPhotosPerEntry} photos`);
           }
           const { rows } = await client.query<PhotoRow>(
@@ -138,7 +139,7 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
           );
           return rows[0];
         });
-        res.status(201).json({ photo: present(photo) });
+        res.status(201).json({ photo: present(requireRow(photo)) });
       } catch (error) {
         await store.delete(key).catch(() => undefined); // refused, or the entry was deleted meanwhile
         throw error;
@@ -148,7 +149,7 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
 
   router.get('/:photoId', async (req, res) => {
     const store = need();
-    const entryId = parseId((req.params as Record<string, string>).entryId, 'entry');
+    const entryId = parseId((req.params as Record<string, string>)['entryId'], 'entry');
     const photoId = parseId(req.params.photoId, 'photo');
     const { rows } = await pool.query<PhotoRow>(
       'SELECT * FROM ledger_entry_photos WHERE id = $1 AND entry_id = $2',
@@ -164,7 +165,7 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
 
   router.delete('/:photoId', async (req, res) => {
     const store = need();
-    const entryId = parseId((req.params as Record<string, string>).entryId, 'entry');
+    const entryId = parseId((req.params as Record<string, string>)['entryId'], 'entry');
     const photoId = parseId(req.params.photoId, 'photo');
     const { rows } = await pool.query<PhotoRow>(
       'DELETE FROM ledger_entry_photos WHERE id = $1 AND entry_id = $2 RETURNING *',
@@ -186,7 +187,7 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
 export function deleteEntryPhotos(pool: Pool, storage: ObjectStorage | undefined) {
   return async (req: express.Request, res: express.Response, next: NextFunction) => {
     if (!storage || req.method !== 'DELETE' || req.path !== '/') return next();
-    const id = Number(req.params.id);
+    const id = Number(req.params['id']);
     if (!Number.isSafeInteger(id)) return next();
     const keys = await photoKeysOf(pool, [id]);
     if (keys.length > 0) {

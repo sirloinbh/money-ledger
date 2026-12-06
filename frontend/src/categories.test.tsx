@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { CategoryManager } from './categories';
 import { ledgerKeys } from './ledger-query';
 import { findLive, queryLive } from './test/live';
+import { must } from './test/must';
 import { renderWithQuery, testQueryClient } from './test/query';
 
 type Category = { id: number; kind: 'income' | 'expense'; name: string; hidden: boolean };
@@ -86,7 +87,7 @@ test('adding a category sends the trimmed name and shows it in its list', async 
   renderWithQuery(<CategoryManager />);
   await list('Expense category');
   fireEvent.change(screen.getByLabelText('New expense category'), { target: { value: '  Pets ' } });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]);
+  fireEvent.click(must(screen.getAllByRole('button', { name: 'Add' })[0]));
   expect(await findLive('status')).toHaveTextContent('Pets category added');
   expect(requests).toContainEqual({
     method: 'POST',
@@ -103,7 +104,7 @@ test('a duplicate name shows the server message and keeps the input', async () =
   renderWithQuery(<CategoryManager />);
   await list('Expense category');
   fireEvent.change(screen.getByLabelText('New expense category'), { target: { value: 'Food' } });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]);
+  fireEvent.click(must(screen.getAllByRole('button', { name: 'Add' })[0]));
   expect(await findLive('alert')).toHaveTextContent(
     'A category with this name already exists for this kind',
   );
@@ -248,7 +249,7 @@ test('a change that saved but could not reload says both as a note and still cle
       : saveThenFail(url, init),
   );
   fireEvent.change(screen.getByLabelText('New expense category'), { target: { value: 'Pets' } });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]);
+  fireEvent.click(must(screen.getAllByRole('button', { name: 'Add' })[0]));
   expect(await findLive('status')).toHaveTextContent(
     'Pets category added. The list could not be reloaded; reload the page to see it',
   );
@@ -275,7 +276,7 @@ test('a name the server would refuse is refused here with its message, before se
   // The same limit as the server's schema (shared/contract.ts).
   expect(field).toHaveAttribute('maxLength', '30');
   fireEvent.change(field, { target: { value: ' Un categorized ' } });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]);
+  fireEvent.click(must(screen.getAllByRole('button', { name: 'Add' })[0]));
   expect(await findLive('alert')).toHaveTextContent(
     '"Uncategorized" is reserved for entries with no category; choose another name',
   );

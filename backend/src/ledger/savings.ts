@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT, RATE_PATTERN } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -146,7 +147,7 @@ export const addDueSavings = (pool: Pool, today: string) =>
         'SELECT count(*)::int AS deposits FROM ledger_savings_runs WHERE savings_id = $1',
         [account.id],
       );
-      let done = runs.rows[0].deposits;
+      let done = onlyRow(runs.rows).deposits;
       while (done < account.term_months) {
         const month = addMonths(account.start_month, done);
         const date = dateIn(month, account.deposit_day);
@@ -158,7 +159,7 @@ export const addDueSavings = (pool: Pool, today: string) =>
         );
         await client.query(
           `INSERT INTO ledger_savings_runs (savings_id, month, amount, entry_id) VALUES ($1, $2::date, $3, $4)`,
-          [account.id, month, account.monthly_amount, entry.rows[0].id],
+          [account.id, month, account.monthly_amount, onlyRow(entry.rows).id],
         );
         await client.query(
           `UPDATE portfolio_assets SET value_krw = value_krw + $2::bigint, updated_at = now() WHERE id = $1`,
@@ -177,7 +178,7 @@ export const addDueSavings = (pool: Pool, today: string) =>
           'SELECT savings_interest($1::numeric, $2::numeric, $3::int, $4)::text AS interest',
           [account.monthly_amount, account.annual_rate, account.term_months, account.interest_type],
         );
-        const interest = rows[0].interest;
+        const interest = onlyRow(rows).interest;
         if (interest !== '0') {
           await client.query(
             `UPDATE portfolio_assets SET value_krw = value_krw + $2::bigint, updated_at = now() WHERE id = $1`,
@@ -209,8 +210,8 @@ async function checkAsset(client: PoolClient, assetId: number) {
     assetId,
   ]);
   if (rows.length === 0) throw new HttpError(422, 'Choose a cash asset');
-  if (rows[0].asset_type !== 'cash') throw new HttpError(422, 'Choose an asset of type cash');
-  if (rows[0].currency !== 'KRW' || rows[0].value_krw === null) {
+  if (onlyRow(rows).asset_type !== 'cash') throw new HttpError(422, 'Choose an asset of type cash');
+  if (onlyRow(rows).currency !== 'KRW' || onlyRow(rows).value_krw === null) {
     throw new HttpError(422, 'The cash asset must be in won and hold a balance');
   }
 }
@@ -251,7 +252,7 @@ async function describe(client: Pool | PoolClient, row: Row) {
 const selectOne = async (client: Pool | PoolClient, savingsId: number) => {
   const { rows } = await client.query<Row>(`${savingsSql} WHERE s.id = $1`, [savingsId]);
   if (rows.length === 0) throw new HttpError(404, 'Savings account not found');
-  return describe(client, rows[0]);
+  return describe(client, onlyRow(rows));
 };
 
 export function savingsRouter(pool: Pool, { today }: { today: () => string }) {
@@ -296,7 +297,7 @@ export function savingsRouter(pool: Pool, { today }: { today: () => string }) {
           body.assetId,
         ],
       );
-      return selectOne(client, created.rows[0].id);
+      return selectOne(client, onlyRow(created.rows).id);
     });
     res.status(201).json({ savings });
   });

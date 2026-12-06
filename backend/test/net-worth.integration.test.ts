@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { resetDatabase, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -90,13 +91,16 @@ test('net worth snapshots against the real database', { skip: !url }, async (t) 
       assert.equal(status, 200);
       assert.deepEqual(data.snapshot, {
         date: '2026-11-10',
-        assetsKrw: totals.assetsKrw,
+        assetsKrw: totals['assetsKrw'],
         debtsKrw: 2_000_000,
-        netKrw: totals.assetsKrw - 2_000_000,
+        netKrw: must(totals['assetsKrw']) - 2_000_000,
         uncounted: 1,
       });
       // The depreciating and prepaid assets count at their current value, below what was paid.
-      assert.ok(totals.assetsKrw > 5_000_000 && totals.assetsKrw < 5_000_000 + 1_200_000 + 300_000);
+      assert.ok(
+        must(totals['assetsKrw']) > 5_000_000 &&
+          must(totals['assetsKrw']) < 5_000_000 + 1_200_000 + 300_000,
+      );
     });
   });
 

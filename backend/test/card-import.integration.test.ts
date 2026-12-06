@@ -5,6 +5,7 @@ import express from 'express';
 import { Pool } from 'pg';
 
 import { cardImportRouter } from '../src/ledger/card-import.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 const url = await testDatabase();
@@ -69,7 +70,7 @@ test(
     const preview = await send('preview', first);
     assert.equal(preview.status, 200);
     assert.deepEqual(
-      (preview.data.rows as { action: string }[]).map((r) => r.action),
+      (preview.data['rows'] as { action: string }[]).map((r) => r.action),
       ['new', 'new', 'skipped'],
     );
     assert.deepEqual(await entries(), [], 'a preview saves nothing');
@@ -126,9 +127,12 @@ test(
     const send = await start(pool, t);
     const file = JSON.stringify(sheet(row('01.05 10:00:00', '111', '스타벅스', '4,500')));
     const preview = await send('preview', file);
-    assert.equal((preview.data.rows as { candidate: boolean }[])[0].candidate, true);
-    assert.equal((await send('import', file)).data.skipped, 1);
-    assert.equal((await send('import', file, 'kind=domestic&skipCandidates=false')).data.added, 1);
+    assert.equal(must((preview.data['rows'] as { candidate: boolean }[])[0]).candidate, true);
+    assert.equal((await send('import', file)).data['skipped'], 1);
+    assert.equal(
+      (await send('import', file, 'kind=domestic&skipCandidates=false')).data['added'],
+      1,
+    );
     assert.equal((await pool.query('SELECT 1 FROM ledger_entries')).rowCount, 2);
   },
 );
@@ -148,7 +152,7 @@ test(
         row('01.07 10:00:00', '333', '카페', '3,000'),
       ),
     );
-    assert.equal((await send('import', first)).data.added, 3);
+    assert.equal((await send('import', first)).data['added'], 3);
     const { rows: categories } = await pool.query<{ id: number }>(
       "SELECT id FROM ledger_categories WHERE kind = 'expense' ORDER BY id LIMIT 2",
     );
@@ -157,7 +161,7 @@ test(
     );
     await pool.query(
       'INSERT INTO ledger_entry_splits (entry_id, position, category_id, amount) VALUES ($1, 1, $2, 6000), ($1, 2, $3, 4000)',
-      [split[0].id, categories[0].id, categories[1].id],
+      [must(split[0]).id, must(categories[0]).id, must(categories[1]).id],
     );
     // 111 is partly cancelled (split entry: left alone), 222 fully cancelled (removed), 333 changes (updated).
     const second = JSON.stringify(
@@ -169,7 +173,7 @@ test(
     );
     const preview = await send('preview', second);
     assert.deepEqual(
-      (preview.data.rows as { action: string }[]).map((r) => r.action),
+      (preview.data['rows'] as { action: string }[]).map((r) => r.action),
       ['split', 'remove', 'update'],
     );
     const result = await send('import', second);
@@ -207,7 +211,7 @@ test(
     );
     const preview = await send('preview', file);
     assert.equal(preview.status, 200);
-    assert.equal((preview.data.problems as { line: number }[])[0].line, 4);
+    assert.equal(must((preview.data['problems'] as { line: number }[])[0]).line, 4);
     const result = await send('import', file);
     assert.equal(result.status, 422);
     assert.equal((await pool.query('SELECT 1 FROM ledger_entries')).rowCount, 0);
@@ -223,10 +227,10 @@ test(
     await pool.query('TRUNCATE ledger_entries RESTART IDENTITY CASCADE');
     const send = await start(pool, t);
     const first = JSON.stringify(sheet(row('01.05 10:00:00', '111', '마트', '10,000')));
-    assert.equal((await send('import', first)).data.added, 1);
+    assert.equal((await send('import', first)).data['added'], 1);
     const second = JSON.stringify(sheet(row('01.06 10:00:00', '222', '식당', '20,000')));
     assert.equal(
-      (await send('import', second, 'kind=domestic&paymentMethod=debit_card')).data.added,
+      (await send('import', second, 'kind=domestic&paymentMethod=debit_card')).data['added'],
       1,
     );
     const methods = () =>
@@ -242,8 +246,8 @@ test(
     // The person changes 111 to cash; a newer file that changes its amount keeps that.
     await pool.query("UPDATE ledger_entries SET payment_method = 'cash' WHERE source_ref = '111'");
     const newer = JSON.stringify(sheet(row('01.05 10:00:00', '111', '마트', '10,000', '1,000')));
-    assert.equal((await send('import', newer)).data.updated, 1);
-    assert.equal((await methods())[0].payment_method, 'cash');
+    assert.equal((await send('import', newer)).data['updated'], 1);
+    assert.equal(must((await methods())[0]).payment_method, 'cash');
     assert.equal((await send('import', first, 'kind=domestic&paymentMethod=cash')).status, 422);
   },
 );

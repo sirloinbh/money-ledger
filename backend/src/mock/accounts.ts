@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { onlyRow, requireRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -77,7 +78,7 @@ export function mockAccountsRouter(pool: Pool) {
          RETURNING ${columns}`,
         [body.initialCashKrw],
       );
-      res.status(201).json({ account: toAccount(rows[0]) });
+      res.status(201).json({ account: toAccount(onlyRow(rows)) });
     } catch (error) {
       if (isUniqueViolation(error))
         throw new HttpError(409, 'A mock trading account already exists');
@@ -108,7 +109,7 @@ export function mockAccountsRouter(pool: Pool) {
       );
       return rows[0];
     });
-    res.json({ account: toAccount(account) });
+    res.json({ account: toAccount(requireRow(account)) });
   });
 
   return router;

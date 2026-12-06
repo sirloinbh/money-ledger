@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { supportCategoryName } from '../src/ledger/support.js';
 import { reminderState } from '../src/ledger/support-reminders.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 const url = await testDatabase();
@@ -31,20 +32,24 @@ test(
     const pool = new Pool({ connectionString: url });
     t.after(() => pool.end());
     await pool.query('TRUNCATE ledger_entries, ledger_support_reminders RESTART IDENTITY CASCADE');
-    const category = (
-      await pool.query<{ id: number }>(
-        'SELECT id FROM ledger_categories WHERE kind = $1 AND name = $2',
-        ['income', supportCategoryName],
-      )
-    ).rows[0].id;
-    const deposit = async (date: string, amount: number) =>
+    const category = must(
       (
         await pool.query<{ id: number }>(
-          `INSERT INTO ledger_entries (entry_date, kind, amount, category_id) VALUES ($1, 'income', $2, $3)
-         RETURNING id`,
-          [date, amount, category],
+          'SELECT id FROM ledger_categories WHERE kind = $1 AND name = $2',
+          ['income', supportCategoryName],
         )
-      ).rows[0].id;
+      ).rows[0],
+    ).id;
+    const deposit = async (date: string, amount: number) =>
+      must(
+        (
+          await pool.query<{ id: number }>(
+            `INSERT INTO ledger_entries (entry_date, kind, amount, category_id) VALUES ($1, 'income', $2, $3)
+         RETURNING id`,
+            [date, amount, category],
+          )
+        ).rows[0],
+      ).id;
 
     await withApi(
       pool,

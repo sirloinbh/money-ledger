@@ -14,8 +14,9 @@ import {
   serviceDate,
   WON_DIGITS_PATTERN,
 } from '../../shared/contract.js';
+import { must } from './must.js';
 
-const message = (value: unknown) => categoryName.safeParse(value).error?.issues[0].message;
+const message = (value: unknown) => must(categoryName.safeParse(value).error?.issues[0]).message;
 
 test('a category name is trimmed and NFC, 1 to 30 characters', () => {
   assert.equal(categoryName.parse('  Pets '), 'Pets');
@@ -42,7 +43,7 @@ test('"Uncategorized" and "미분류" are reserved, whatever the case and spaces
 test('a category kind is income or expense', () => {
   assert.equal(categoryKind.parse('income'), 'income');
   assert.equal(
-    categoryKind.safeParse('saving').error?.issues[0].message,
+    must(categoryKind.safeParse('saving').error?.issues[0]).message,
     'Choose income or expense as the kind',
   );
 });
@@ -55,7 +56,7 @@ test('the one won cap is ₩1 trillion and reads that way in messages (#109, #18
 });
 
 test('a service date is a real YYYY-MM-DD date between 1900 and 2100 (#186)', () => {
-  const issue = (value: unknown) => serviceDate.safeParse(value).error?.issues[0].message;
+  const issue = (value: unknown) => must(serviceDate.safeParse(value).error?.issues[0]).message;
   assert.equal(serviceDate.parse('2026-11-22'), '2026-11-22');
   assert.equal(serviceDate.parse('2024-02-29'), '2024-02-29');
   assert.equal(issue('2026-02-30'), 'That date does not exist');

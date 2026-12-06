@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT } from '../contract.js';
+import { onlyRow, requireRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -185,7 +186,7 @@ async function addDueEntries(client: PoolClient, today: string) {
     );
     await client.query(
       'UPDATE ledger_fixed_cost_runs SET entry_id = $3 WHERE fixed_cost_id = $1 AND month = $2',
-      [due.id, due.month, entry.rows[0].id],
+      [due.id, due.month, onlyRow(entry.rows).id],
     );
     added += 1;
   }
@@ -248,7 +249,7 @@ export function fixedCostsRouter(pool: Pool, { today }: { today: () => string })
       month,
       fixedCosts: items.rows.map(toItem),
       // Expense entries dated this month: those added by fixed costs, and all other spending.
-      totals: { fixed: won(totals.rows[0].fixed), other: won(totals.rows[0].other) },
+      totals: { fixed: won(onlyRow(totals.rows).fixed), other: won(onlyRow(totals.rows).other) },
     });
   });
 
@@ -275,9 +276,9 @@ export function fixedCostsRouter(pool: Pool, { today }: { today: () => string })
         )
         .catch(refuseCategory);
       // The same shape as the list: this month's entry is null until /generate adds it.
-      return (await selectItem(client, created.rows[0].id, thisMonth(today()))).rows[0];
+      return (await selectItem(client, onlyRow(created.rows).id, thisMonth(today()))).rows[0];
     });
-    res.status(201).json({ fixedCost: toItem(row) });
+    res.status(201).json({ fixedCost: toItem(requireRow(row)) });
   });
 
   router.patch('/:id', async (req, res) => {
@@ -292,7 +293,7 @@ export function fixedCostsRouter(pool: Pool, { today }: { today: () => string })
       // The item may keep a category that was hidden after it was chosen; only a new choice is checked.
       if (
         body.categoryId !== undefined &&
-        String(body.categoryId) !== current.rows[0].category_id
+        String(body.categoryId) !== onlyRow(current.rows).category_id
       ) {
         await checkCategory(client, body.categoryId);
       }
@@ -323,7 +324,7 @@ export function fixedCostsRouter(pool: Pool, { today }: { today: () => string })
         .catch(refuseCategory);
       return (await selectItem(client, id, thisMonth(today()))).rows[0];
     });
-    res.json({ fixedCost: toItem(row) });
+    res.json({ fixedCost: toItem(requireRow(row)) });
   });
 
   router.post('/generate', async (_req, res) => {

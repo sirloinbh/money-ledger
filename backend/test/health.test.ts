@@ -57,7 +57,7 @@ test('unknown API paths return an English 404 JSON body', async () => {
     async (call) => {
       const { status, data } = await call('/api/does-not-exist');
       assert.equal(status, 404);
-      assert.equal(data.error, 'API not found');
+      assert.equal(data['error'], 'API not found');
     },
   );
 });

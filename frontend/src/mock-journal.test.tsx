@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { MockJournal } from './mock-journal';
+import { must } from './test/must';
 import { renderWithQuery } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
 
@@ -72,7 +73,7 @@ test('saves the notes of one order and sends only that order', async () => {
   renderWithQuery(<MockJournal accountId={7} />);
   const list = await screen.findByRole('list', { name: 'Trade journal' });
   const buttons = within(list).getAllByRole('button', { name: /Edit notes/ });
-  fireEvent.click(buttons[2]);
+  fireEvent.click(must(buttons[2]));
 
   fireEvent.change(screen.getByLabelText('Why I placed this order'), {
     target: { value: 'Dip buy' },
@@ -94,7 +95,7 @@ test('saves the notes of one order and sends only that order', async () => {
 test('does not send a note over the limit', async () => {
   renderWithQuery(<MockJournal accountId={7} />);
   const list = await screen.findByRole('list', { name: 'Trade journal' });
-  fireEvent.click(within(list).getAllByRole('button', { name: /Edit notes/ })[2]);
+  fireEvent.click(must(within(list).getAllByRole('button', { name: /Edit notes/ })[2]));
   fireEvent.change(screen.getByLabelText('Why I placed this order'), {
     target: { value: 'x'.repeat(1001) },
   });

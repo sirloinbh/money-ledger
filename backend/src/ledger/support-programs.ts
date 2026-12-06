@@ -128,7 +128,7 @@ export function gov24Source(
 export function supportProgramsFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): SupportProgramSource | undefined {
-  const key = env.DATA_GO_KR_SERVICE_KEY?.trim();
+  const key = env['DATA_GO_KR_SERVICE_KEY']?.trim();
   return key ? gov24Source(key) : undefined;
 }
 

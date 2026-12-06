@@ -37,7 +37,14 @@ export type FxSource = {
   usd(date: string): Promise<string | null>;
 };
 
-export type PriceSources = { krx?: KrxSource; tiingo?: TiingoSource; fx?: FxSource };
+export type PriceSources = {
+  krx?: KrxSource | undefined;
+  tiingo?: TiingoSource | undefined;
+  fx?: FxSource | undefined;
+};
+
+/** Every source present, for the fake sources that tests use. */
+export type FullPriceSources = { krx: KrxSource; tiingo: TiingoSource; fx: FxSource };
 
 /**
  * A failed request worth retrying: HTTP error, timeout or unreadable response. The message is plain text and

@@ -5,6 +5,7 @@ import { utils, write } from 'xlsx';
 
 import { parseCardSheet } from '../src/ledger/card-import-parse.js';
 import { readCardSheet } from '../src/ledger/card-import-xls.js';
+import { must } from './must.js';
 
 const rows = [
   ['우리카드 이용내역'],
@@ -22,7 +23,7 @@ const book = (bookType: 'biff8' | 'xlsx') => {
 
 test('reads the rows of an .xls file as text, and the parser takes them', () => {
   const sheet = readCardSheet(book('biff8'));
-  assert.equal(sheet[1][0], '(2026.01.01 ~ 2026.01.31)');
+  assert.equal(must(sheet[1])[0], '(2026.01.01 ~ 2026.01.31)');
   const parsed = parseCardSheet('domestic', sheet);
   assert.ok(!('error' in parsed));
   assert.deepEqual(
@@ -32,7 +33,7 @@ test('reads the rows of an .xls file as text, and the parser takes them', () => 
 });
 
 test('an .xlsx file reads the same way', () => {
-  assert.deepEqual(readCardSheet(book('xlsx'))[3][7], '4,500');
+  assert.deepEqual(must(readCardSheet(book('xlsx'))[3])[7], '4,500');
 });
 
 test('bytes that are not a sheet never parse as a card file', () => {

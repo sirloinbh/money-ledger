@@ -262,7 +262,7 @@ function NetWorthCard() {
     <SummaryCard
       id="dashboard-net-worth"
       title="Net worth"
-      description={latest ? `Saved on ${dayLabel(latest.date)}` : undefined}
+      {...(latest ? { description: `Saved on ${dayLabel(latest.date)}` } : {})}
       to="/portfolio"
       linkText="Open the portfolio"
       failed={failed}

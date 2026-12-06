@@ -23,5 +23,5 @@ const defaultLabels: Record<string, string> = {
 
 /** The label to show for a category's stored name. */
 export function categoryLabel(name: string) {
-  return Object.hasOwn(defaultLabels, name) ? defaultLabels[name] : name;
+  return Object.hasOwn(defaultLabels, name) ? (defaultLabels[name] ?? name) : name;
 }

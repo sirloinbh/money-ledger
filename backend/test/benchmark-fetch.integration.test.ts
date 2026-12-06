@@ -9,6 +9,7 @@ import { Pool } from 'pg';
 import { benchmarkQueue, runBaseRateFetch } from '../src/benchmark-fetch.js';
 import type { BaseRateSource } from '../src/prices/benchmark-sources.js';
 import { SourceError } from '../src/prices/sources.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #294 The daily base rate fetch. #184: this file's own copy of the test DB (skipped without one).
@@ -99,7 +100,7 @@ test('base rate fetch against the real database', { skip: !url }, async (t) => {
       assert.deepEqual(await runBaseRateFetch(pool, failing, now, (event) => events.push(event)), {
         complete: false,
       });
-      assert.equal(events[0].event, 'benchmark_fetch_failed');
+      assert.equal(must(events[0])['event'], 'benchmark_fetch_failed');
       const state = await pool.query(
         "SELECT checked_through, last_error FROM price_fetch_state WHERE source = 'ECOS'",
       );
@@ -115,7 +116,7 @@ test('base rate fetch against the real database', { skip: !url }, async (t) => {
     assert.deepEqual(await runBaseRateFetch(pool, undefined, now, (event) => events.push(event)), {
       complete: true,
     });
-    assert.equal(events[0].event, 'benchmark_source_missing');
+    assert.equal(must(events[0])['event'], 'benchmark_source_missing');
   });
 
   await t.test('the queue is a singleton with the hourly schedule after the price fetch', () => {

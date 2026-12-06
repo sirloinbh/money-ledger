@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { supportCategoryName } from '../src/ledger/support.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 const url = await testDatabase();
@@ -53,9 +54,9 @@ test(
       assert.equal(data.categoryFound, true);
       assert.equal(data.total, 750_000);
       assert.equal(data.months.length, 12);
-      assert.equal(data.months[2].total, 700_000);
-      assert.equal(data.months[11].total, 50_000);
-      assert.equal(data.months[0].total, 0);
+      assert.equal(must(data.months[2]).total, 700_000);
+      assert.equal(must(data.months[11]).total, 50_000);
+      assert.equal(must(data.months[0]).total, 0);
 
       const none = await api('/api/ledger/support/summary?year=2024');
       assert.equal((none.data as { total: number }).total, 0);

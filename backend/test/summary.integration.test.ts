@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -56,14 +57,14 @@ test('monthly summary against the real database', { skip: !url }, async (t) => {
   await t.test('the totals equal the sums of the same month entries, ends included', async () => {
     await reset();
     const ids = await categoryIds();
-    await add('2026-10-31', 'expense', 99999, ids['expense/식비']); // the month before
-    await add('2026-11-01', 'expense', 30000, ids['expense/식비']);
-    await add('2026-11-15', 'expense', 12000, ids['expense/식비']);
-    await add('2026-11-20', 'expense', 50000, ids['expense/교통']);
+    await add('2026-10-31', 'expense', 99999, must(ids['expense/식비'])); // the month before
+    await add('2026-11-01', 'expense', 30000, must(ids['expense/식비']));
+    await add('2026-11-15', 'expense', 12000, must(ids['expense/식비']));
+    await add('2026-11-20', 'expense', 50000, must(ids['expense/교통']));
     await add('2026-11-30', 'expense', 8000, null); // Uncategorized, last day
-    await add('2026-11-10', 'income', 3000000, ids['income/급여']);
+    await add('2026-11-10', 'income', 3000000, must(ids['income/급여']));
     await add('2026-11-25', 'income', 50000, null);
-    await add('2026-12-01', 'income', 77777, ids['income/급여']); // the month after
+    await add('2026-12-01', 'income', 77777, must(ids['income/급여'])); // the month after
     // A hidden category still counts its spending.
     await pool.query('UPDATE ledger_categories SET hidden = true WHERE id = $1', [
       ids['expense/교통'],
@@ -79,9 +80,9 @@ test('monthly summary against the real database', { skip: !url }, async (t) => {
     assert.deepEqual(
       { income: result.income, expense: result.expense, balance: result.balance },
       {
-        income: direct.income,
-        expense: direct.expense,
-        balance: direct.income - direct.expense,
+        income: direct['income'],
+        expense: direct['expense'],
+        balance: must(direct['income']) - must(direct['expense']),
       },
     );
     assert.deepEqual(
@@ -110,8 +111,8 @@ test('monthly summary against the real database', { skip: !url }, async (t) => {
     await reset();
     const ids = await categoryIds();
     // 1 / 3 and 2 / 3 of the expense: 33.3 and 66.7.
-    await add('2026-02-01', 'expense', 1, ids['expense/식비']);
-    await add('2026-02-28', 'expense', 2, ids['expense/교통']);
+    await add('2026-02-01', 'expense', 1, must(ids['expense/식비']));
+    await add('2026-02-28', 'expense', 2, must(ids['expense/교통']));
     const february = await summary('2026-02');
     assert.deepEqual(
       february.categories.map((category) => category.share),
@@ -119,7 +120,7 @@ test('monthly summary against the real database', { skip: !url }, async (t) => {
     );
 
     // Only zero-won expenses: no division by zero, every share 0.0.
-    await add('2026-03-05', 'expense', 0, ids['expense/식비']);
+    await add('2026-03-05', 'expense', 0, must(ids['expense/식비']));
     const march = await summary('2026-03');
     assert.equal(march.expense, 0);
     assert.deepEqual(
@@ -140,8 +141,8 @@ test('monthly summary against the real database', { skip: !url }, async (t) => {
   await t.test('a month with more spending than income has a negative balance', async () => {
     await reset();
     const ids = await categoryIds();
-    await add('2026-05-10', 'income', 1000, ids['income/급여']);
-    await add('2026-05-11', 'expense', 2500, ids['expense/식비']);
+    await add('2026-05-10', 'income', 1000, must(ids['income/급여']));
+    await add('2026-05-11', 'expense', 2500, must(ids['expense/식비']));
     const may = await summary('2026-05');
     assert.equal(may.balance, -1500);
   });

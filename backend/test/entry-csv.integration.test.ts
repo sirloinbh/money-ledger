@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { listen, runMigration, withApi } from './helpers.js';
+import { absent, must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -80,8 +81,15 @@ test('entry CSV export and import against the real database', { skip: !url }, as
 
   await t.test('export: BOM, header, oldest first, quoting, formula guard, filters', async () => {
     await reset();
-    await add('2026-11-02', 'expense', 12500, ids['expense/식비'], '스타벅스', 'latte, large');
-    await add('2026-11-01', 'income', 3000000, ids['income/급여'], 'Company', 'say "hi"');
+    await add(
+      '2026-11-02',
+      'expense',
+      12500,
+      must(ids['expense/식비']),
+      '스타벅스',
+      'latte, large',
+    );
+    await add('2026-11-01', 'income', 3000000, must(ids['income/급여']), 'Company', 'say "hi"');
     await add('2026-11-03', 'expense', 900, null, '=SUM(A1)', 'line\nbreak');
     const { text, headers } = await exported();
     assert.equal(text.charCodeAt(0), 0xfeff);
@@ -100,7 +108,7 @@ test('entry CSV export and import against the real database', { skip: !url }, as
 
   await t.test('preview: every bad row with its line, and likely duplicates', async () => {
     await reset();
-    await add('2026-11-02', 'expense', 12500, ids['expense/식비'], '스타벅스');
+    await add('2026-11-02', 'expense', 12500, must(ids['expense/식비']), '스타벅스');
     await pool.query('UPDATE ledger_categories SET hidden = true WHERE id = $1', [
       ids['expense/기타'],
     ]);
@@ -127,19 +135,19 @@ test('entry CSV export and import against the real database', { skip: !url }, as
     const preview = await call('/preview', { rows });
     assert.equal(preview.status, 200, JSON.stringify(preview.data));
     assert.deepEqual(
-      (preview.data.problems as { line: number }[]).map((problem) => problem.line),
+      (preview.data['problems'] as { line: number }[]).map((problem) => problem.line),
       [3, 4, 5, 6, 7, 8, 9, 11],
     );
     assert.match(
-      (preview.data.problems as { message: string }[])[0].message,
+      must((preview.data['problems'] as { message: string }[])[0]).message,
       /Date "2026-02-30": That date does not exist/,
     );
-    assert.deepEqual(preview.data.duplicates, [2]);
+    assert.deepEqual(preview.data['duplicates'], [2]);
     assert.match(
-      (preview.data.problems as { message: string }[]).at(-1)!.message,
+      (preview.data['problems'] as { message: string }[]).at(-1)!.message,
       /Amount "1,000,000,000,001" is not a whole number of won from 0 to ₩1 trillion/,
     );
-    assert.deepEqual([preview.data.rows, preview.data.valid], [10, 2]);
+    assert.deepEqual([preview.data['rows'], preview.data['valid']], [10, 2]);
   });
 
   await t.test('import: one bad row saves nothing', async () => {
@@ -151,9 +159,9 @@ test('entry CSV export and import against the real database', { skip: !url }, as
       ],
     });
     assert.equal(response.status, 422);
-    assert.equal(response.data.error, '1 row(s) cannot be imported. Nothing was saved');
+    assert.equal(response.data['error'], '1 row(s) cannot be imported. Nothing was saved');
     assert.deepEqual(
-      (response.data.problems as { line: number }[]).map((p) => p.line),
+      (response.data['problems'] as { line: number }[]).map((p) => p.line),
       [3],
     );
     assert.deepEqual(await entries(), []);
@@ -167,7 +175,7 @@ test('entry CSV export and import against the real database', { skip: !url }, as
         `INSERT INTO ledger_category_rules (keyword, kind, category_id) VALUES ('스타벅스', 'expense', $1)`,
         [ids['expense/식비']],
       );
-      await add('2026-11-02', 'expense', 12500, ids['expense/식비'], '스타벅스');
+      await add('2026-11-02', 'expense', 12500, must(ids['expense/식비']), '스타벅스');
       const rows: Row[] = [
         { line: 2, date: '2026-11-02', kind: 'expense', amount: '12500', merchant: '스타벅스' },
         { line: 3, date: '2026-11-03', kind: 'expense', amount: '4500', merchant: '스타벅스 강남' },
@@ -197,8 +205,15 @@ test('entry CSV export and import against the real database', { skip: !url }, as
 
   await t.test('an exported file imports back as the same entries', async () => {
     await reset();
-    await add('2026-11-02', 'expense', 12500, ids['expense/식비'], '스타벅스', 'latte, large');
-    await add('2026-11-01', 'income', 3000000, ids['income/급여'], 'Company', 'say "hi"');
+    await add(
+      '2026-11-02',
+      'expense',
+      12500,
+      must(ids['expense/식비']),
+      '스타벅스',
+      'latte, large',
+    );
+    await add('2026-11-01', 'income', 3000000, must(ids['income/급여']), 'Company', 'say "hi"');
     // Exported with a leading ' so Excel does not run them, and imported back without it.
     await add('2026-11-03', 'expense', 1, null, '+Cafe', '@home');
     const before = await entries();
@@ -207,7 +222,7 @@ test('entry CSV export and import against the real database', { skip: !url }, as
     const parse = (line: string) =>
       [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)]
         .slice(0, 6)
-        .map(([, field]) =>
+        .map(([, field = absent('field')]) =>
           field.startsWith('"') ? field.slice(1, -1).replaceAll('""', '"') : field,
         );
     const rows = text
@@ -229,7 +244,7 @@ test('entry CSV export and import against the real database', { skip: !url }, as
     async () => {
       await reset();
       // Line 2 matches an existing entry; the other row with line 2 does not and must not be dropped.
-      await add('2026-11-02', 'expense', 12500, ids['expense/식비'], '스타벅스');
+      await add('2026-11-02', 'expense', 12500, must(ids['expense/식비']), '스타벅스');
       const repeated = [
         { line: 2, date: '2026-11-02', kind: 'expense', amount: '12500', merchant: '스타벅스' },
         { line: 2, date: '2026-11-05', kind: 'expense', amount: '700', merchant: '편의점' },
@@ -237,13 +252,13 @@ test('entry CSV export and import against the real database', { skip: !url }, as
       for (const path of ['/preview', '/import']) {
         const response = await call(path, { rows: repeated });
         assert.equal(response.status, 400, path);
-        assert.equal(response.data.error, 'Each row must have its own line number');
+        assert.equal(response.data['error'], 'Each row must have its own line number');
       }
       const huge = await call('/preview', {
         rows: [{ line: 2 ** 31, date: '2026-11-05', kind: 'expense', amount: '1' }],
       });
       assert.equal(huge.status, 400);
-      assert.equal(huge.data.error, 'A line number must be 2147483647 or less');
+      assert.equal(huge.data['error'], 'A line number must be 2147483647 or less');
       assert.equal((await entries()).length, 1);
     },
   );
@@ -252,7 +267,7 @@ test('entry CSV export and import against the real database', { skip: !url }, as
     'export with uncategorized=true has only entries without a category (#200)',
     async () => {
       await reset();
-      await add('2026-11-02', 'expense', 12500, ids['expense/식비'], 'Cafe');
+      await add('2026-11-02', 'expense', 12500, must(ids['expense/식비']), 'Cafe');
       await add('2026-11-03', 'expense', 700, null, 'Shop');
       const lines = (await exported('?uncategorized=true')).text.slice(1).split('\r\n');
       assert.deepEqual(lines, [

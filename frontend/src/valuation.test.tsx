@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { AssetManager } from './assets';
 import { serviceToday } from './lib/format';
 import { findLive, getLive } from './test/live';
+import { must } from './test/must';
 import { renderWithQuery } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
 
@@ -149,7 +150,7 @@ beforeEach(() => {
       const method = init.method ?? 'GET';
       const body = init.body ? (JSON.parse(init.body as string) as object) : undefined;
       requests.push({ method, url, body });
-      const path = url.split('?')[0];
+      const path = url.split('?')[0] ?? url;
       if (method === 'GET' && path === '/api/prices/securities') {
         return json({
           securities: [
@@ -201,7 +202,7 @@ const row = (name: string) => {
     .getAllByRole('listitem')
     .filter((item) => within(item).queryByRole('button', { name: `Edit ${name}` }));
   expect(rows).toHaveLength(1);
-  return rows[0];
+  return must(rows[0]);
 };
 
 test('a value shows its price basis, delays, rate, gain and why it is left out', async () => {

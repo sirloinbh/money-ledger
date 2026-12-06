@@ -7,6 +7,7 @@ import type { ClaudeClient } from '../src/picks/claude.js';
 import { pickQueue } from '../src/picks/jobs.js';
 import { type PickDeps, runDailyPick } from '../src/picks/run.js';
 import { resetDatabase, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 const url = await testDatabase();
@@ -59,7 +60,7 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
     const client: ClaudeClient = {
       complete: ({ user }) => {
         prompts.push(user);
-        const text = texts[Math.min(prompts.length, texts.length) - 1];
+        const text = must(texts[Math.min(prompts.length, texts.length) - 1]);
         return Promise.resolve({
           text,
           model: 'claude-opus-5-5',
@@ -72,21 +73,23 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
   // #320 order_id is a real foreign key now, so the fake buy stores a real order and returns its id.
   const orders: number[] = [];
   const placeOrder = async (securityId: number) => {
-    const account =
+    const account = must(
       (await pool.query<{ id: string }>('SELECT id FROM mock_accounts LIMIT 1')).rows[0] ??
-      (
-        await pool.query<{ id: string }>(
-          'INSERT INTO mock_accounts (initial_cash_krw, cash_krw) VALUES (10000000, 10000000) RETURNING id',
-        )
-      ).rows[0];
+        (
+          await pool.query<{ id: string }>(
+            'INSERT INTO mock_accounts (initial_cash_krw, cash_krw) VALUES (10000000, 10000000) RETURNING id',
+          )
+        ).rows[0],
+    );
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO mock_orders (account_id, security_id, request_key, side, quantity, price, currency, price_date,
          amount_krw, fee_krw, cash_after_krw)
        VALUES ($1, $2, gen_random_uuid(), 'buy', 1, 70000, 'KRW', '2026-11-24', 70000, 0, 9930000) RETURNING id`,
       [account.id, securityId],
     );
-    orders.push(Number(rows[0].id));
-    return orders[orders.length - 1];
+    const placed = Number(must(rows[0]).id);
+    orders.push(placed);
+    return placed;
   };
   const deps = (client: ClaudeClient, extra: Partial<PickDeps> = {}) => {
     const buys: { pickId: number; securityId: number; day: string }[] = [];
@@ -125,7 +128,9 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
         ),
         '23503',
       );
-      const [{ id }] = (await pool.query<{ id: number }>('SELECT id FROM securities LIMIT 1')).rows;
+      const { id } = must(
+        (await pool.query<{ id: number }>('SELECT id FROM securities LIMIT 1')).rows[0],
+      );
       assert.equal(
         await violation(
           `INSERT INTO daily_picks (pick_date, news_item_ids, story_title, story_summary, economic_effect, reasoning,
@@ -148,7 +153,7 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
       const result = await runDailyPick(pool, value, now);
       assert.equal(result.status, 'picked');
       assert.equal(prompts.length, 1);
-      assert.ok(!prompts[0].includes('어제 뉴스')); // only the day's headlines
+      assert.ok(!must(prompts[0]).includes('어제 뉴스')); // only the day's headlines
       assert.equal(buys.length, 1);
       const { rows } = await pool.query(
         'SELECT p.*, s.symbol FROM daily_picks p JOIN securities s ON s.id = p.security_id',
@@ -159,7 +164,7 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
       assert.equal(rows[0].pick_date, day);
       assert.equal(rows[0].model, 'claude-opus-5-5');
       assert.equal(Number(rows[0].order_id), orders[0]);
-      assert.equal(buys[0].pickId, Number(rows[0].id));
+      assert.equal(must(buys[0]).pickId, Number(rows[0].id));
     },
   );
 
@@ -172,7 +177,7 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
       const { value } = deps(client);
       assert.equal((await runDailyPick(pool, value, now)).status, 'picked');
       assert.equal(prompts.length, 2);
-      assert.match(prompts[1], /999999 is not an active Korean stock code/);
+      assert.match(must(prompts[1]), /999999 is not an active Korean stock code/);
     },
   );
 
@@ -186,7 +191,7 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
       const result = await runDailyPick(pool, value, now);
       assert.equal(result.status, 'no_valid_pick');
       assert.equal(prompts.length, 2); // retries once, not more
-      assert.match(prompts[1], /000660 is not an active Korean stock code/);
+      assert.match(must(prompts[1]), /000660 is not an active Korean stock code/);
       assert.equal(buys.length, 0);
       assert.equal((await pool.query('SELECT 1 FROM daily_picks')).rowCount, 0);
       const us = scripted([answerFor(ids, 'AAPL')]);
@@ -199,7 +204,7 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
     const ids = await newsIds();
     const { client, prompts } = scripted(['sorry', answerFor(ids, '005930')]);
     assert.equal((await runDailyPick(pool, deps(client).value, now)).status, 'picked');
-    assert.match(prompts[1], /not valid JSON/);
+    assert.match(must(prompts[1]), /not valid JSON/);
   });
 
   await t.test('skips while a v2 position is open, and with no news says so', async () => {
@@ -265,19 +270,19 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
     async () => {
       await reset();
       const ids = await newsIds();
-      const { client } = scripted([answerFor([ids[0]], '005930')]);
+      const { client } = scripted([answerFor([must(ids[0])], '005930')]);
       const { value } = deps(client);
       await withApi(
         pool,
         async (call) => {
           const none = await call(`/api/picks?date=${day}`);
           assert.equal(none.status, 200);
-          assert.equal(none.data.pick, null);
+          assert.equal(none.data['pick'], null);
           const run = await call('/api/picks/run', { method: 'POST' });
           assert.equal(run.status, 200);
-          assert.equal(run.data.status, 'picked');
+          assert.equal(run.data['status'], 'picked');
           const got = await call(`/api/picks?date=${day}`);
-          const pick = got.data.pick as {
+          const pick = got.data['pick'] as {
             storyTitle: string;
             orderId: number;
             security: { symbol: string };

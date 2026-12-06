@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { onlyRow } from '../data/rows.js';
 import { HttpError, parseId } from '../standard/http.js';
 
 // #60 Keyword rules: a merchant that contains the keyword (ignoring letter case) gets the rule's category.
@@ -99,7 +100,7 @@ export function rulesRouter(pool: Pool) {
       );
     }
     const { rows } = await pool.query<Row>(`${select} WHERE r.id = $1`, [inserted.rows[0].id]);
-    res.status(201).json({ rule: toRule(rows[0]) });
+    res.status(201).json({ rule: toRule(onlyRow(rows)) });
   });
 
   router.delete('/:id', async (req, res) => {

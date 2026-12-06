@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { HttpError } from '../standard/http.js';
 
@@ -75,7 +76,7 @@ function checkParts(parts: SplitPart[], total: number) {
       `The parts add up to ₩${sum.toLocaleString('en-US')} but the payment is ₩${total.toLocaleString('en-US')}`,
     );
   }
-  let main = parts[0];
+  let main = onlyRow(parts);
   for (const part of parts) if (part.amount > main.amount) main = part;
   return main.categoryId;
 }
@@ -85,7 +86,7 @@ type Written = {
   amount: number;
   merchant: string;
   memo: string;
-  paymentMethod?: string | null;
+  paymentMethod?: string | null | undefined;
 };
 
 /**
@@ -132,7 +133,7 @@ export async function writeSplitEntry(
          VALUES ($1::date, 'expense', $2::bigint, $3::bigint, $4::text, $5::text, $6::text) RETURNING id`,
         [body.date, body.amount, main, body.merchant, body.memo, body.paymentMethod ?? null],
       );
-      entryId = inserted.rows[0].id;
+      entryId = onlyRow(inserted.rows).id;
     } else {
       await client.query(
         `UPDATE ledger_entries

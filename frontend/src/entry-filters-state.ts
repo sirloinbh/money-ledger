@@ -20,14 +20,14 @@ export const kindLabel: Record<Kind, string> = { expense: 'Expense', income: 'In
 
 /** "2026-11" → the first and last day of that month. */
 export function monthRange(month: string) {
-  const [year, number] = month.split('-').map(Number);
+  const [year = NaN, number = NaN] = month.split('-').map(Number);
   const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
 }
 
 /** "2026-01", -1 → "2025-12" */
 export function shiftMonth(month: string, delta: number) {
-  const [year, number] = month.split('-').map(Number);
+  const [year = NaN, number = NaN] = month.split('-').map(Number);
   const shifted = new Date(Date.UTC(year, number - 1 + delta, 1));
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
 }

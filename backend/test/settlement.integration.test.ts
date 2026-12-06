@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { resultOf } from '../src/ledger/settlement.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 const url = await testDatabase();
@@ -45,7 +46,7 @@ test('saving a settlement posts one entry in the payment month', { skip: !url },
   await withApi(pool, async (api) => {
     // Nothing saved yet.
     const empty = await api('/api/ledger/settlements?year=2026');
-    assert.equal(empty.data.settlement, null);
+    assert.equal(empty.data['settlement'], null);
 
     // Payslips of the year to compare with: tax 1,100,000 withheld, total pay 39,000,000.
     for (let month = 1; month <= 12; month += 1) {
@@ -70,7 +71,7 @@ test('saving a settlement posts one entry in the payment month', { skip: !url },
       body: record({ note: 'Medical' }),
     });
     assert.equal(saved.status, 200);
-    const settlement = saved.data.settlement as { result: number; kind: string; note: string };
+    const settlement = saved.data['settlement'] as { result: number; kind: string; note: string };
     assert.equal(settlement.result, 300_000);
     assert.equal(settlement.kind, 'refund');
     assert.equal(settlement.note, 'Medical');
@@ -82,7 +83,7 @@ test('saving a settlement posts one entry in the payment month', { skip: !url },
     );
 
     // The record is compared with the payslips: salary 40,000,000 vs 39,000,000; tax 1,200,000 vs 1,099,992.
-    assert.deepEqual(saved.data.comparison, {
+    assert.deepEqual(saved.data['comparison'], {
       payslips: { count: 12, totalPay: 39_000_000, withheldTax: 1_099_992 },
       salaryDifference: 1_000_000,
       withheldTaxDifference: 100_008,
@@ -96,18 +97,18 @@ test('saving a settlement posts one entry in the payment month', { skip: !url },
     });
     const second = await entries(pool);
     assert.equal(second.length, 1);
-    assert.equal(second[0].id, first[0].id);
-    assert.equal(second[0].amount, '100000');
-    assert.equal(second[0].date, '2027-03-10');
+    assert.equal(must(second[0]).id, must(first[0]).id);
+    assert.equal(must(second[0]).amount, '100000');
+    assert.equal(must(second[0]).date, '2027-03-10');
 
     // Extra tax: the same entry becomes an expense in the Tax paid category.
     await api('/api/ledger/settlements', { method: 'PUT', body: record({ withheldTax: 800_000 }) });
     const third = await entries(pool);
     assert.equal(third.length, 1);
-    assert.equal(third[0].id, first[0].id);
-    assert.equal(third[0].kind, 'expense');
-    assert.equal(third[0].amount, '100000');
-    assert.equal(third[0].category, '납부 세금');
+    assert.equal(must(third[0]).id, must(first[0]).id);
+    assert.equal(must(third[0]).kind, 'expense');
+    assert.equal(must(third[0]).amount, '100000');
+    assert.equal(must(third[0]).category, '납부 세금');
 
     // Nothing to refund or pay: no entry.
     await api('/api/ledger/settlements', { method: 'PUT', body: record({ withheldTax: 900_000 }) });

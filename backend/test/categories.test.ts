@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 // Validation runs before the DB: a pool that fails the test if any query reaches it.
 const noDb = {
@@ -152,6 +153,6 @@ test('a decomposed Hangul name is stored composed, so it meets the duplicate che
       body: { kind: 'expense', name: decomposed },
     });
     assert.equal(response.status, 201);
-    assert.equal(params[0][1], '식비');
+    assert.equal(must(params[0])[1], '식비');
   });
 });

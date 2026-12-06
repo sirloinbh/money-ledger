@@ -23,7 +23,7 @@ test(
     await withApi(pool, async (call) => {
       const { status, data } = await call('/api/health');
       assert.equal(status, 200);
-      assert.equal(data.ok, true);
+      assert.equal(data['ok'], true);
     });
   },
 );

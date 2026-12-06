@@ -116,6 +116,7 @@ function pick(entry: { kind: Kind; merchant: string }, history: Keyed[]) {
           : 0) ||
       a.latest.categoryId - b.latest.categoryId,
   );
+  if (!winner) return null;
   const { categoryId, categoryName, merchant } = winner.latest;
   return { categoryId, categoryName, from: merchant } satisfies Suggestion;
 }

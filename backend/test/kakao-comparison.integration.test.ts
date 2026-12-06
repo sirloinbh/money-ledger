@@ -7,6 +7,7 @@ import { comparisonFor } from '../src/kakao/comparison.js';
 import { sendDailySummary } from '../src/kakao/daily-summary.js';
 import { fakeMessenger } from '../src/kakao/fake.js';
 import { createNotifier } from '../src/kakao/notifier.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 const url = await testDatabase();
@@ -29,10 +30,10 @@ test('the daily summary comparison against the real database', { skip: !url }, a
       await pool.query(
         `INSERT INTO mock_snapshots (account_id, snapshot_date, cash_krw, value_krw, total_krw, profit_krw, return_pct)
          VALUES ($1, $2, $3, 0, $3, 0, 0)`,
-        [rows[0].id, date, total],
+        [must(rows[0]).id, date, total],
       );
     }
-    return rows[0].id;
+    return must(rows[0]).id;
   };
   const rate = (date: string, pct: string) =>
     pool.query(
@@ -91,7 +92,7 @@ test('the daily summary comparison against the real database', { skip: !url }, a
         log: () => undefined,
       });
       assert.match(
-        String(messenger.sent[0].text),
+        String(must(messenger.sent[0])['text']),
         /\nDeposit n\/a · Buffett \+0\.70% · Renaissance \+1\.96%$/,
       );
     },
@@ -117,8 +118,8 @@ test('the daily summary comparison against the real database', { skip: !url }, a
         log: (line) => void lines.push(line),
       });
       assert.equal(messenger.sent.length, 1);
-      assert.ok(!String(messenger.sent[0].text).includes('Buffett'));
-      assert.equal(lines[0].event, 'kakao_daily_summary_comparison_failed');
+      assert.ok(!String(must(messenger.sent[0])['text']).includes('Buffett'));
+      assert.equal(must(lines[0])['event'], 'kakao_daily_summary_comparison_failed');
     },
   );
 });

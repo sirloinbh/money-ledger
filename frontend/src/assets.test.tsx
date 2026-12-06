@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { AssetManager } from './assets';
 import { type AssetFake, assetsAnswer, fakeAssetApi } from './test/asset-api';
 import { findLive, getLive } from './test/live';
+import { must } from './test/must';
 import { renderWithQuery } from './test/query';
 
 // The shared fake asset server (test/asset-api.ts): totals the way the server adds them, and any request it does
@@ -160,7 +161,7 @@ test.each([
     quantity: 'Quantity (optional)',
   };
   for (const [key, value] of Object.entries(fill)) {
-    fireEvent.change(screen.getByLabelText(labels[key]), { target: { value } });
+    fireEvent.change(screen.getByLabelText(must(labels[key])), { target: { value } });
   }
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   expect(getLive('alert')).toHaveTextContent(message);
@@ -229,7 +230,7 @@ test('a server refusal shows its message', async () => {
 });
 
 test('cancelling an edit keeps focus in the form and a USD value round-trips', async () => {
-  api.stored[2] = { ...api.stored[2], valueForeign: '1234.5000' };
+  api.stored[2] = { ...must(api.stored[2]), valueForeign: '1234.5000' };
   await ready();
   fireEvent.click(screen.getByRole('button', { name: 'Edit Apple' }));
   expect(screen.getByLabelText('Valuation (USD)')).toHaveValue('1234.5');
@@ -336,7 +337,7 @@ test.each([
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Bed' } });
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'depreciable' } });
     for (const [key, value] of Object.entries(fill)) {
-      fireEvent.change(screen.getByLabelText(labels[key]), { target: { value } });
+      fireEvent.change(screen.getByLabelText(must(labels[key])), { target: { value } });
     }
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(getLive('alert')).toHaveTextContent(message);

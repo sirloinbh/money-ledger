@@ -63,36 +63,36 @@ export { serviceDate };
 
 type AppOptions = {
   // #300 Where receipt photos are kept. Without it the photo routes answer 503 and nothing is stored.
-  photoStorage?: ObjectStorage;
-  today?: () => string;
-  now?: () => Date;
-  requestsPerMinute?: number;
+  photoStorage?: ObjectStorage | undefined;
+  today?: (() => string) | undefined;
+  now?: (() => Date) | undefined;
+  requestsPerMinute?: number | undefined;
   // Price sources for immediate fetches (#51). None by default: tests and a server without keys fetch nothing.
-  prices?: PriceSources;
-  priceLog?: PriceLog;
+  prices?: PriceSources | undefined;
+  priceLog?: PriceLog | undefined;
   // #305 Live prices and the order book (KIS). None by default: /api/mock/quotes then answers 503.
-  kis?: KisSource;
+  kis?: KisSource | undefined;
   // #187 Receives work that runs after an answer was sent (the fetch on linking an asset). By default it just
   // runs; tests collect and await it so none outlives its test.
-  background?: (task: Promise<void>) => void;
+  background?: ((task: Promise<void>) => void) | undefined;
   // #306 Economy news source. None by default: the manual fetch then answers 503.
-  news?: NewsSource;
+  news?: NewsSource | undefined;
   // #308 The daily pick's Claude client and buy. None by default: the manual run then answers 503.
-  pick?: PickDeps;
-  newsLog?: NewsLog;
+  pick?: PickDeps | undefined;
+  newsLog?: NewsLog | undefined;
   // The shared sign-in session check (#149). None by default: tests and local development run open.
-  auth?: express.RequestHandler;
+  auth?: express.RequestHandler | undefined;
   // Read-only background job status (ADR-0018). Mounted after `auth`, so it needs the shared sign-in.
-  jobsStatus?: express.RequestHandler;
+  jobsStatus?: express.RequestHandler | undefined;
   // shared-ai's public key (project-standards#711). None by default: /internal/tools is then a JSON 404.
-  toolsPublicKey?: string;
+  toolsPublicKey?: string | undefined;
   // #311 The KakaoTalk connection and the URL of the web app (for the login return and message links). None: no /api/kakao.
-  kakao?: { service: KakaoService; appUrl?: string };
+  kakao?: { service: KakaoService; appUrl?: string | undefined };
   // #312 The public chatbot webhook at /kakao/skill (not under /api, so not behind the sign-in). With no config every
   // request is refused.
-  kakaoSkill?: SkillOptions;
+  kakaoSkill?: SkillOptions | undefined;
   // #433 The government support program lookup (Gov24 on data.go.kr). None by default: the lookup answers 503.
-  supportPrograms?: SupportProgramSource;
+  supportPrograms?: SupportProgramSource | undefined;
 };
 
 export function createApp(pool: Pool, options: AppOptions = {}) {
@@ -104,7 +104,10 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   app.use(requestLog);
   // Same level as the /api/ limit in frontend/nginx.conf (10 r/s), for requests that skip nginx.
   // Per client IP. CodeQL js/missing-rate-limiting recognizes this middleware (#70).
-  apiRateLimit(app, { limitPerMinute: options.requestsPerMinute });
+  apiRateLimit(
+    app,
+    options.requestsPerMinute === undefined ? {} : { limitPerMinute: options.requestsPerMinute },
+  );
   // Public on purpose and registered before the sign-in, so the health check never depends on it (#178).
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');

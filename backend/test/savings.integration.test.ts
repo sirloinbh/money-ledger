@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { listen, runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #390 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -37,16 +38,18 @@ test('installment savings against the real database', { skip: !url }, async (t) 
        VALUES ('Savings account', 'cash', 'KRW', $1) RETURNING id`,
       [balance],
     );
-    assetId = asset.rows[0].id;
+    assetId = must(asset.rows[0]).id;
   };
   const balance = async () =>
     Number(
-      (
-        await pool.query<{ v: string }>(
-          'SELECT value_krw::text AS v FROM portfolio_assets WHERE id = $1',
-          [assetId],
-        )
-      ).rows[0].v,
+      must(
+        (
+          await pool.query<{ v: string }>(
+            'SELECT value_krw::text AS v FROM portfolio_assets WHERE id = $1',
+            [assetId],
+          )
+        ).rows[0],
+      ).v,
     );
   const call = async (
     path: string,
@@ -79,17 +82,17 @@ test('installment savings against the real database', { skip: !url }, async (t) 
       },
     });
     assert.equal(response.status, 201, JSON.stringify(response.data));
-    return response.data.savings as Account;
+    return response.data['savings'] as Account;
   };
   const generate = async (today: string) => {
     const response = await call('/api/ledger/savings/generate', { method: 'POST' }, today);
     assert.equal(response.status, 200, JSON.stringify(response.data));
-    return response.data.added as number;
+    return response.data['added'] as number;
   };
   const get = async (today = '2026-11-15') => {
     const response = await call('/api/ledger/savings', {}, today);
     assert.equal(response.status, 200);
-    return (response.data.savings as Account[])[0];
+    return must((response.data['savings'] as Account[])[0]);
   };
   const entries = async () =>
     (
@@ -119,7 +122,7 @@ test('installment savings against the real database', { skip: !url }, async (t) 
       '2027-01-10 transfer Date savings 100000',
     ]);
     assert.equal(await balance(), 800_000);
-    const shown = await get('2027-01-31');
+    const shown = must(await get('2027-01-31'));
     assert.equal(shown.depositsMade, 3);
     assert.equal(shown.deposited, 300_000);
     assert.equal(shown.nextDeposit, '2027-02-10');
@@ -136,7 +139,7 @@ test('installment savings against the real database', { skip: !url }, async (t) 
     assert.match(totals, /"income":0/);
     // It still shows in the entry list, as a transfer.
     const list = await call('/api/ledger/entries', {}, '2026-11-30');
-    const kinds = (list.data.entries as { kind: string }[]).map((entry) => entry.kind);
+    const kinds = (list.data['entries'] as { kind: string }[]).map((entry) => entry.kind);
     assert.deepEqual(kinds, ['transfer']);
   });
 
@@ -144,9 +147,9 @@ test('installment savings against the real database', { skip: !url }, async (t) 
     await reset();
     await create();
     await generate('2026-11-30');
-    const id = (await pool.query<{ id: number }>('SELECT id FROM ledger_entries')).rows[0].id;
+    const id = must((await pool.query<{ id: number }>('SELECT id FROM ledger_entries')).rows[0]).id;
     const uncategorized = await call('/api/ledger/entries?uncategorized=true', {}, '2026-11-30');
-    assert.deepEqual(uncategorized.data.entries, []);
+    assert.deepEqual(uncategorized.data['entries'], []);
     const edit = await call(`/api/ledger/entries/${id}`, {
       method: 'PUT',
       body: {
@@ -163,7 +166,7 @@ test('installment savings against the real database', { skip: !url }, async (t) 
       'SELECT kind FROM ledger_entries WHERE id = $1',
       [id],
     );
-    assert.equal(kind.rows[0].kind, 'transfer');
+    assert.equal(must(kind.rows[0]).kind, 'transfer');
     // The CSV export (read raw, it is not JSON) has the header and no deposit row.
     const { server, port } = await listen(createApp(pool, { today: () => '2026-11-30' }));
     try {
@@ -213,7 +216,7 @@ test('installment savings against the real database', { skip: !url }, async (t) 
     assert.equal(await generate('2027-03-01'), 0);
     assert.deepEqual(await income(), ['interest 2027-02-10 6000']);
     assert.equal(await balance(), 306_000);
-    const done = await get('2027-03-01');
+    const done = must(await get('2027-03-01'));
     assert.equal(done.finished, true);
     assert.equal(done.interestPaid, 6000);
     assert.equal(done.nextDeposit, null);
@@ -237,14 +240,16 @@ test('installment savings against the real database', { skip: !url }, async (t) 
     await reset();
     await create();
     await generate('2026-11-30');
-    const id = (await pool.query<{ id: number }>('SELECT id FROM ledger_entries')).rows[0].id;
+    const id = must((await pool.query<{ id: number }>('SELECT id FROM ledger_entries')).rows[0]).id;
     const refused = await call(`/api/ledger/entries/${id}`, { method: 'DELETE' }, '2026-11-30');
     assert.equal(refused.status, 409);
-    assert.match(String(refused.data.error), /Date savings/);
+    assert.match(String(refused.data['error']), /Date savings/);
     assert.equal(await balance(), 600_000);
     assert.equal((await entries()).length, 1);
     // Once the account is removed the deposit is an ordinary entry again.
-    const account = (await pool.query<{ id: number }>('SELECT id FROM ledger_savings')).rows[0].id;
+    const account = must(
+      (await pool.query<{ id: number }>('SELECT id FROM ledger_savings')).rows[0],
+    ).id;
     await call(`/api/ledger/savings/${account}`, { method: 'DELETE' }, '2026-11-30');
     const removed = await call(`/api/ledger/entries/${id}`, { method: 'DELETE' }, '2026-11-30');
     assert.equal(removed.status, 204);
@@ -261,7 +266,7 @@ test('installment savings against the real database', { skip: !url }, async (t) 
     await generate('2026-11-30');
     await pool.query('DELETE FROM ledger_entries');
     assert.equal(await generate('2026-11-30'), 0);
-    const shown = await get('2026-11-30');
+    const shown = must(await get('2026-11-30'));
     assert.equal(shown.depositsMade, 1);
     assert.deepEqual(
       shown.goals.map((goal) => goal.name),
@@ -289,7 +294,7 @@ test('installment savings against the real database', { skip: !url }, async (t) 
     );
     const wrongType = await call('/api/ledger/savings', {
       method: 'POST',
-      body: { ...base, startMonth: '2026-11', assetId: debt.rows[0].id },
+      body: { ...base, startMonth: '2026-11', assetId: must(debt.rows[0]).id },
     });
     assert.equal(wrongType.status, 422);
     const missing = await call('/api/ledger/savings', {
@@ -312,7 +317,7 @@ test('installment savings against the real database', { skip: !url }, async (t) 
       { method: 'POST' },
       '2026-11-30',
     );
-    assert.equal(response.data.added, 1);
+    assert.equal(response.data['added'], 1);
     assert.deepEqual(await entries(), ['2026-11-10 transfer Date savings 100000']);
   });
 });

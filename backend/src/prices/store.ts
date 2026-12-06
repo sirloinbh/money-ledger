@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import {
   type KrxMarket,
@@ -322,7 +323,7 @@ export async function trackingRoom(db: Db, id: number, now: Date): Promise<Track
     `SELECT count(*)::int AS count FROM securities s WHERE ${trackedUs}`,
     [now, trackedDays],
   );
-  return count.rows[0].count >= trackedUsLimit ? 'full' : 'room';
+  return onlyRow(count.rows).count >= trackedUsLimit ? 'full' : 'room';
 }
 
 /**

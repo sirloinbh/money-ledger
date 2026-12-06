@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { purgeExpiredKeys } from '../src/standard/idempotency.js';
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #446 One Idempotency-Key, one record: a create sent twice after a lost answer adds one row.
@@ -25,7 +26,8 @@ test(
     const entry = { date: '2026-11-03', kind: 'expense', amount: 4500, memo: 'idempotency test' };
     const count = async () =>
       Number(
-        (await pool.query<{ n: string }>('SELECT count(*) AS n FROM ledger_entries')).rows[0].n,
+        must((await pool.query<{ n: string }>('SELECT count(*) AS n FROM ledger_entries')).rows[0])
+          .n,
       );
 
     await withApi(pool, async (call) => {

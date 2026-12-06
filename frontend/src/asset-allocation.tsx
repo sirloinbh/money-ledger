@@ -74,8 +74,10 @@ export function AssetAllocation({
               : undefined;
     if (next === undefined) return;
     event.preventDefault();
-    setTab(tabs[next].id);
-    tabRefs.current[tabs[next].id]?.focus();
+    const target = tabs[next];
+    if (!target) return;
+    setTab(target.id);
+    tabRefs.current[target.id]?.focus();
   };
 
   const bars =

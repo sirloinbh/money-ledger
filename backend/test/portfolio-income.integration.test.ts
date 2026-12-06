@@ -52,7 +52,7 @@ test(
             method: 'POST',
             body: { name, type: 'stock', currency, quantity: '1' },
           })
-        ).data.asset as { id: number }
+        ).data['asset'] as { id: number }
       ).id;
     const trade = async (call: Call, id: number, body: object) => {
       const response = await call(`${assets}/${id}/trades`, { method: 'POST', body });
@@ -202,7 +202,11 @@ test(
           });
           assert.equal(dollar.status, 201, JSON.stringify(dollar.data));
           // 12.3456 x 1385.25 = 17,101.7424, rounded once to 17,102
-          const saved = dollar.data.income as { amountKrw: number; memo: string; fxRate: string };
+          const saved = dollar.data['income'] as {
+            amountKrw: number;
+            memo: string;
+            fxRate: string;
+          };
           assert.equal(saved.amountKrw, 17_102);
           assert.equal(saved.memo, 'Q1');
           assert.equal(saved.fxRate, '1385.2500');
@@ -257,7 +261,7 @@ test(
         assert.equal((await post({ ...base, assetId: 9999, amountKrw: 100 })).status, 404);
         assert.equal((await summary(call)).income.length, 0);
         const ok = await post({ ...base, assetId: bank, amountKrw: 100 });
-        const id = (ok.data.income as { id: number }).id;
+        const id = (ok.data['income'] as { id: number }).id;
         assert.equal((await call(`/api/portfolio/income/${id}`, { method: 'DELETE' })).status, 204);
         assert.equal((await call(`/api/portfolio/income/${id}`, { method: 'DELETE' })).status, 404);
       });

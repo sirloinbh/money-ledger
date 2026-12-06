@@ -6,7 +6,7 @@ import { ReceiptPhotos } from './receipt-photos';
 // #300 Attach, view and delete a receipt photo. The server (which strips the metadata) is faked.
 let photos: { id: number; contentType: string; byteSize: number }[];
 let enabled: boolean;
-let calls: { method: string; url: string; type?: string }[];
+let calls: { method: string; url: string; type?: string | undefined }[];
 
 beforeEach(() => {
   photos = [];

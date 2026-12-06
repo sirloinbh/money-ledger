@@ -9,6 +9,7 @@ import {
   MAX_WON_TEXT,
   serviceDate as date,
 } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
 
@@ -170,7 +171,7 @@ export function incomeRouter(pool: Pool, today: () => string) {
        FROM t`,
       [from, to, overseasDeductionKrw, overseasTaxPercent],
     );
-    const sum = sums.rows[0];
+    const sum = onlyRow(sums.rows);
     const years = await pool.query<{ year: number }>(
       `SELECT DISTINCT y::int AS year FROM (
          SELECT extract(year FROM received_on) AS y FROM portfolio_income
@@ -241,8 +242,8 @@ export function incomeRouter(pool: Pool, today: () => string) {
          FROM (SELECT round($1::numeric * $2::numeric) AS a) x`,
         [body.amountForeign, body.fxRate, MAX_WON],
       );
-      if (rows[0].too_big) throw new HttpError(400, `The amount exceeds ${MAX_WON_TEXT}`);
-      amount = rows[0].amount;
+      if (onlyRow(rows).too_big) throw new HttpError(400, `The amount exceeds ${MAX_WON_TEXT}`);
+      amount = onlyRow(rows).amount;
     }
     if (body.taxWithheldKrw > Number(amount)) {
       throw new HttpError(400, 'The tax withheld cannot be more than the amount');
@@ -265,9 +266,9 @@ export function incomeRouter(pool: Pool, today: () => string) {
     );
     const { rows } = await pool.query<IncomeRow>(
       `SELECT ${incomeColumns} FROM portfolio_income i JOIN portfolio_assets a ON a.id = i.asset_id WHERE i.id = $1`,
-      [inserted.rows[0].id],
+      [onlyRow(inserted.rows).id],
     );
-    res.status(201).json({ income: toIncome(rows[0]) });
+    res.status(201).json({ income: toIncome(onlyRow(rows)) });
   });
 
   router.delete('/:id', async (req, res) => {

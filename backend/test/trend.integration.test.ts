@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -100,8 +101,8 @@ test('monthly trend against the real database', { skip: !url }, async (t) => {
     assert.equal((await trend(pool, '2024-12', '2026-11')).months.length, 24);
     await add('1900-01-01', 'income', 5);
     await add('2100-12-31', 'expense', 7);
-    assert.deepEqual((await trend(pool, '1900-01', '1900-01')).months[0].income, 5);
-    assert.deepEqual((await trend(pool, '2100-12', '2100-12')).months[0].expense, 7);
+    assert.deepEqual(must((await trend(pool, '1900-01', '1900-01')).months[0]).income, 5);
+    assert.deepEqual(must((await trend(pool, '2100-12', '2100-12')).months[0]).expense, 7);
   });
 
   // Month ends are Seoul dates: entry_date holds the date in Asia/Seoul, so a session in another time zone must

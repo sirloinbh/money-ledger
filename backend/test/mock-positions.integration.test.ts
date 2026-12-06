@@ -8,6 +8,7 @@ import { allInQuantity, sellPosition } from '../src/mock/positions.js';
 import type { KisSource } from '../src/prices/kis.js';
 import { fakeKis } from '../src/prices/kis-fake.js';
 import { resetDatabase, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #307 All-in buy at the best ask, fees and tax on a sale, and the day trade or long hold strategy.
@@ -49,15 +50,17 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
       'INSERT INTO mock_accounts (initial_cash_krw, cash_krw, fee_rate) VALUES ($1, $1, $2) RETURNING id',
       [cash, feeRate],
     );
-    accountId = Number(account.rows[0].id);
+    accountId = Number(must(account.rows[0]).id);
   };
   const cashOf = async () =>
     Number(
-      (
-        await pool.query<{ c: string }>('SELECT cash_krw AS c FROM mock_accounts WHERE id = $1', [
-          accountId,
-        ])
-      ).rows[0].c,
+      must(
+        (
+          await pool.query<{ c: string }>('SELECT cash_krw AS c FROM mock_accounts WHERE id = $1', [
+            accountId,
+          ])
+        ).rows[0],
+      ).c,
     );
   const base = () => `/api/mock/accounts/${accountId}/positions`;
   const buy = (symbol = '005930', ask = '70100', requestKey = randomUUID()) => ({
@@ -88,16 +91,21 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
         const preview = await call(`${base()}/preview?securityId=${ids['005930']}`);
         assert.equal(preview.status, 200);
         assert.deepEqual(
-          [preview.data.ask, preview.data.quantity, preview.data.amountKrw, preview.data.feeKrw],
+          [
+            preview.data['ask'],
+            preview.data['quantity'],
+            preview.data['amountKrw'],
+            preview.data['feeKrw'],
+          ],
           ['70100', '14', 981_400, 147],
         );
-        assert.equal(preview.data.cashAfterKrw, 18_453);
+        assert.equal(preview.data['cashAfterKrw'], 18_453);
         assert.equal(await cashOf(), 1_000_000, 'a preview saves nothing');
 
         const key = randomUUID();
         const placed = await call(base(), { method: 'POST', body: buy('005930', '70100', key) });
         assert.equal(placed.status, 201);
-        const position = placed.data.position as Position;
+        const position = placed.data['position'] as Position;
         assert.equal(position.quantity, '14.00000000');
         assert.equal(position.strategy, 'undecided');
         assert.equal(position.strategyChosenAt, null);
@@ -118,14 +126,14 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
         // The same key answers with the first position and fills nothing more.
         const again = await call(base(), { method: 'POST', body: buy('005930', '70100', key) });
         assert.equal(again.status, 200);
-        assert.equal((again.data.position as Position).id, position.id);
+        assert.equal((again.data['position'] as Position).id, position.id);
         assert.equal(await cashOf(), 18_453);
         // The same key for another security is refused.
         const other = await call(base(), { method: 'POST', body: buy('999999', '70100', key) });
         assert.equal(other.status, 409);
 
         const list = await call(base());
-        assert.equal((list.data.positions as Position[]).length, 1);
+        assert.equal((list.data['positions'] as Position[]).length, 1);
       },
       { today, kis },
     );
@@ -140,21 +148,21 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
         async (call) => {
           const closed = await call(base(), { method: 'POST', body: buy('999999') });
           assert.equal(closed.status, 409);
-          assert.match(String(closed.data.error), /market is closed/);
+          assert.match(String(closed.data['error']), /market is closed/);
 
           const poor = await call(base(), { method: 'POST', body: buy('005930') });
           assert.equal(poor.status, 409);
-          assert.match(String(poor.data.error), /Not enough cash/);
+          assert.match(String(poor.data['error']), /Not enough cash/);
           const poorPreview = await call(`${base()}/preview?securityId=${ids['005930']}`);
-          assert.equal(poorPreview.data.quantity, null);
-          assert.match(String(poorPreview.data.problem), /Not enough cash/);
+          assert.equal(poorPreview.data['quantity'], null);
+          assert.match(String(poorPreview.data['problem']), /Not enough cash/);
 
           await pool.query('UPDATE mock_accounts SET cash_krw = 1000000 WHERE id = $1', [
             accountId,
           ]);
           const moved = await call(base(), { method: 'POST', body: buy('005930', '70000') });
           assert.equal(moved.status, 409);
-          assert.match(String(moved.data.error), /ask changed/);
+          assert.match(String(moved.data['error']), /ask changed/);
           const halted = await call(base(), { method: 'POST', body: buy('000660') });
           assert.equal(halted.status, 409);
           const usd = await call(base(), { method: 'POST', body: buy('AAPL') });
@@ -187,7 +195,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
       pool,
       async (call) => {
         const placed = await call(base(), { method: 'POST', body: buy() });
-        const id = (placed.data.position as Position).id;
+        const id = (placed.data['position'] as Position).id;
         const path = `/api/mock/positions/${id}/strategy`;
 
         const bad = await call(path, { method: 'POST', body: { strategy: 'undecided' } });
@@ -204,7 +212,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
 
         const chosen = await call(path, { method: 'POST', body: { strategy: 'long_hold' } });
         assert.equal(chosen.status, 200);
-        const position = chosen.data.position as Position;
+        const position = chosen.data['position'] as Position;
         assert.equal(position.strategy, 'long_hold');
         assert.equal(position.strategySource, 'web');
         assert.ok(position.strategyChosenAt);
@@ -215,7 +223,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
           body: { strategy: 'long_hold', source: 'kakao' },
         });
         assert.equal(same.status, 200);
-        assert.equal((same.data.position as Position).strategySource, 'web');
+        assert.equal((same.data['position'] as Position).strategySource, 'web');
         assert.equal(
           (await call(path, { method: 'POST', body: { strategy: 'day_trade' } })).status,
           409,
@@ -224,7 +232,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
         // A sold position cannot get a strategy.
         await pool.query('UPDATE mock_accounts SET cash_krw = 1000000 WHERE id = $1', [accountId]);
         const second = await call(base(), { method: 'POST', body: buy('005930', '70100') });
-        const secondId = (second.data.position as Position).id;
+        const secondId = (second.data['position'] as Position).id;
         await sellPosition(pool, kis, today, secondId);
         const afterSale = await call(`/api/mock/positions/${secondId}/strategy`, {
           method: 'POST',
@@ -242,7 +250,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
       pool,
       async (call) => {
         const placed = await call(base(), { method: 'POST', body: buy() });
-        const id = (placed.data.position as Position).id;
+        const id = (placed.data['position'] as Position).id;
         const sold = await sellPosition(pool, kis, today, id);
         // 14 × 70,000 = 980,000; commission round(147) = 147; tax round(980,000 × 0.002) = 1,960.
         assert.deepEqual(sold.sell, {
@@ -264,7 +272,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
 
         // The order history shows the tax.
         const history = await call(`/api/mock/accounts/${accountId}/orders`);
-        const orders = history.data.orders as { side: string; taxKrw: number }[];
+        const orders = history.data['orders'] as { side: string; taxKrw: number }[];
         assert.deepEqual(
           orders.map((order) => [order.side, order.taxKrw]),
           [
@@ -274,7 +282,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
         );
         // The closed position stays in the list.
         const list = await call(base());
-        assert.equal((list.data.positions as Position[])[0].sell?.taxKrw, 1_960);
+        assert.equal(must((list.data['positions'] as Position[])[0]).sell?.taxKrw, 1_960);
       },
       { today, kis },
     );
@@ -286,7 +294,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
       pool,
       async (call) => {
         const placed = await call(base(), { method: 'POST', body: buy() });
-        const id = (placed.data.position as Position).id;
+        const id = (placed.data['position'] as Position).id;
         const closedKis: KisSource = {
           name: 'CLOSED',
           quote: (symbol) => kis.quote(symbol === '005930' ? '999999' : symbol),
@@ -327,7 +335,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
         const source = await pool.query<{ fill_source: string }>(
           'SELECT fill_source FROM mock_orders',
         );
-        assert.equal(source.rows[0].fill_source, 'close');
+        assert.equal(must(source.rows[0]).fill_source, 'close');
       },
       { today, kis },
     );
@@ -342,7 +350,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
         const created = await call('/api/mock/accounts', { method: 'POST', body: {} });
         assert.equal(created.status, 201);
         const rate = await pool.query<{ fee_rate: string }>('SELECT fee_rate FROM mock_accounts');
-        assert.equal(rate.rows[0].fee_rate, '0.000150');
+        assert.equal(must(rate.rows[0]).fee_rate, '0.000150');
       },
       { today, kis },
     );

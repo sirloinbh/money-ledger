@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 
+import { onlyRow } from '../data/rows.js';
 import { accountValue } from '../mock/holdings.js';
 import { won } from '../money.js';
 import { isBusinessDay } from '../prices/krx-calendar.js';
@@ -105,7 +106,7 @@ export async function valueForSummary(
       cashKrw,
       totalValueKrw: totalKrw,
       profitKrw: totalKrw - initialCashKrw,
-      returnPct: rows[0].pct,
+      returnPct: onlyRow(rows).pct,
     },
     prices,
   };
@@ -117,8 +118,8 @@ export async function sendDailySummary(
   day: string,
   options: {
     connected: () => Promise<boolean>;
-    livePrice?: LivePrice;
-    comparison?: (accountId: number, day: string) => Promise<Comparison | undefined>;
+    livePrice?: LivePrice | undefined;
+    comparison?: ((accountId: number, day: string) => Promise<Comparison | undefined>) | undefined;
     log?: JobLog;
   },
 ) {
@@ -171,8 +172,8 @@ export function kakaoDailySummaryQueue(
   kakao: Pick<KakaoService, 'status'>,
   today: () => string = () => serviceDate(),
   options: {
-    livePrice?: LivePrice;
-    comparison?: (accountId: number, day: string) => Promise<Comparison | undefined>;
+    livePrice?: LivePrice | undefined;
+    comparison?: ((accountId: number, day: string) => Promise<Comparison | undefined>) | undefined;
   } = {},
 ): JobQueue {
   return {

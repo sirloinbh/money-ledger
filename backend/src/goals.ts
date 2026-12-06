@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT } from './contract.js';
+import { onlyRow } from './data/rows.js';
 import { inTransaction } from './db.js';
 import { monthField } from './ledger/month.js';
 import { won } from './money.js';
@@ -195,7 +196,8 @@ async function checkAsset(client: PoolClient, id: number) {
     [id],
   );
   if (rows.length === 0) throw new HttpError(422, 'Choose an asset account that exists');
-  if (rows[0].asset_type === 'debt') throw new HttpError(422, 'A debt cannot be a savings account');
+  if (onlyRow(rows).asset_type === 'debt')
+    throw new HttpError(422, 'A debt cannot be a savings account');
 }
 
 export function goalsRouter(pool: Pool, { today }: { today: () => string }) {
@@ -227,7 +229,7 @@ export function goalsRouter(pool: Pool, { today }: { today: () => string }) {
           body.startMonth ? `${body.startMonth}-01` : thisMonth(today()),
         ],
       );
-      return (await readGoals(client, today(), 'g.id = $2', [created.rows[0].id]))[0];
+      return (await readGoals(client, today(), 'g.id = $2', [onlyRow(created.rows).id]))[0];
     });
     res.status(201).json({ goal });
   });
@@ -242,13 +244,13 @@ export function goalsRouter(pool: Pool, { today }: { today: () => string }) {
       );
       if (current.rowCount === 0) throw new HttpError(404, 'Goal not found');
       // The source and account after this change.
-      const nextSource = body.source ?? current.rows[0].source;
+      const nextSource = body.source ?? onlyRow(current.rows).source;
       const nextAsset =
         nextSource === 'surplus'
           ? null
           : body.assetId !== undefined
             ? body.assetId
-            : current.rows[0].asset_id;
+            : onlyRow(current.rows).asset_id;
       // A goal whose account was deleted can still be renamed or finished; only a change of source or account
       // has to name an account.
       const touchesSource = body.source !== undefined || body.assetId !== undefined;
@@ -258,11 +260,15 @@ export function goalsRouter(pool: Pool, { today }: { today: () => string }) {
       if (nextSource === 'surplus' && body.assetId) {
         throw new HttpError(422, 'A goal that follows the surplus has no asset account');
       }
-      if (nextSource === 'asset' && nextAsset !== null && nextAsset !== current.rows[0].asset_id) {
+      if (
+        nextSource === 'asset' &&
+        nextAsset !== null &&
+        nextAsset !== onlyRow(current.rows).asset_id
+      ) {
         await checkAsset(client, nextAsset);
       }
       // Switching to the surplus counts it from this month, not from a month the goal never followed it.
-      const restart = nextSource === 'surplus' && current.rows[0].source !== 'surplus';
+      const restart = nextSource === 'surplus' && onlyRow(current.rows).source !== 'surplus';
       await client.query(
         `UPDATE savings_goals SET
            name = coalesce($2, name),

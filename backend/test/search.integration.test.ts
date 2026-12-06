@@ -33,7 +33,7 @@ test(
       "INSERT INTO savings_goals (name, target_amount, source, start_month) VALUES ('Zebra trip', 3000000, 'surplus', '2026-11-01')",
     );
     await withApi(pool, async (call) => {
-      const found = (await call('/api/search?q=ZEBRA')).data.results as Result[];
+      const found = (await call('/api/search?q=ZEBRA')).data['results'] as Result[];
       assert.deepEqual(found.map((r) => r.href).sort(), [
         '/goals',
         '/ledger?from=2026-11-10&to=2026-11-10',
@@ -42,12 +42,12 @@ test(
       const entry = found.find((r) => r.href.startsWith('/ledger'))!;
       assert.equal(entry.title, 'Zebra Cafe');
       assert.equal(entry.snippet, '2026-11-10 · Expense · ₩4,500');
-      const both = (await call('/api/search?q=zebra%20coffee')).data.results as Result[];
+      const both = (await call('/api/search?q=zebra%20coffee')).data['results'] as Result[];
       assert.deepEqual(
         both.map((r) => r.title),
         ['Zebra Cafe'],
       );
-      assert.deepEqual((await call('/api/search?q=%25')).data.results, []);
+      assert.deepEqual((await call('/api/search?q=%25')).data['results'], []);
     });
   },
 );
