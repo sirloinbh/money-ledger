@@ -1,5 +1,5 @@
 import { addDays, isWeekend } from './dates.js';
-import type { KrxMarket, KrxRow, PriceSources, UsTicker } from './sources.js';
+import type { FullPriceSources, KrxMarket, KrxRow, UsTicker } from './sources.js';
 
 // A deterministic stand-in for KRX, Tiingo and Korea Eximbank, for tests and for running the app without API
 // keys (PRICE_SOURCE=fake). Weekends have no data, like real market holidays. Prices move with the day of
@@ -24,7 +24,7 @@ const us: (UsTicker & { name: string; base: number })[] = [
   { symbol: 'SPY', market: 'NYSE_ARCA', kind: 'etf', name: 'SPDR S&P 500 ETF Trust', base: 580 },
 ];
 
-export function fakeSources(): Required<PriceSources> {
+export function fakeSources(): FullPriceSources {
   return {
     krx: {
       name: 'FAKE',

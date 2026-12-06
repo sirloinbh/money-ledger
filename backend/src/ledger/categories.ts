@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { categoryKind, categoryName } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { HttpError, parseId } from '../standard/http.js';
 
 // #37 Income and expense categories. Categories are hidden instead of deleted, so entries keep them.
@@ -73,7 +74,7 @@ export function categoriesRouter(pool: Pool) {
         [body.kind, body.name],
       ),
     );
-    res.status(201).json({ category: toCategory(rows[0]) });
+    res.status(201).json({ category: toCategory(onlyRow(rows)) });
   });
 
   router.patch('/:id', async (req, res) => {

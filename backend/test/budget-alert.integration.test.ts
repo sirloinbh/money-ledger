@@ -11,6 +11,7 @@ import {
   sendBudgetAlerts,
 } from '../src/ledger/budget-alert.js';
 import { resetDatabase } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 const url = await testDatabase();
@@ -27,7 +28,7 @@ test('budget overrun alerts against the real database', { skip: !url }, async (t
     );
     const messenger = fakeMessenger();
     const notifier = createNotifier(messenger, { link: 'https://app', log, retryDelayMs: 0 });
-    return { food: rows[0], other: rows[1], messenger, notifier };
+    return { food: must(rows[0]), other: must(rows[1]), messenger, notifier };
   };
   const budget = (id: number, month: string, amount: number) =>
     pool.query('INSERT INTO ledger_budgets (category_id, month, amount) VALUES ($1, $2, $3)', [
@@ -58,8 +59,11 @@ test('budget overrun alerts against the real database', { skip: !url }, async (t
       await budget(food.id, '2026-11-01', 100000);
       await spend(food.id, '2026-11-03', 100000);
       assert.equal(await run(notifier, '2026-11-20'), 1);
-      assert.match(String(messenger.sent[0].text), /^Budget reached: /);
-      assert.match(String(messenger.sent[0].text), /spent ₩100,000 of ₩100,000 \(100\.0%\)/);
+      assert.match(String(must(messenger.sent[0])['text']), /^Budget reached: /);
+      assert.match(
+        String(must(messenger.sent[0])['text']),
+        /spent ₩100,000 of ₩100,000 \(100\.0%\)/,
+      );
 
       await spend(food.id, '2026-11-21', 20000);
       assert.equal(await run(notifier, '2026-11-22'), 0);
@@ -75,7 +79,7 @@ test('budget overrun alerts against the real database', { skip: !url }, async (t
     await spend(food.id, '2026-11-03', 112500);
     await spend(other.id, '2026-11-04', 1000);
     assert.equal(await run(notifier, '2026-11-20'), 1);
-    const text = String(messenger.sent[0].text);
+    const text = String(must(messenger.sent[0])['text']);
     assert.ok(text.startsWith(`Budget exceeded: ${food.name}`));
     assert.match(text, /\(112\.5%\)\nOver by ₩12,500$/);
   });

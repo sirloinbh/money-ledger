@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -60,12 +61,12 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       body: { categoryId: ids['expense/주거'], variable: false, ...body },
     });
     assert.equal(response.status, 201, JSON.stringify(response.data));
-    return (response.data.fixedCost as { id: number }).id;
+    return (response.data['fixedCost'] as { id: number }).id;
   };
   const generate = async (today: string) => {
     const response = await call('/api/ledger/fixed-costs/generate', { method: 'POST' }, today);
     assert.equal(response.status, 200, JSON.stringify(response.data));
-    return response.data.added as number;
+    return response.data['added'] as number;
   };
   const list = async (month: string) => {
     const response = await call(`/api/ledger/fixed-costs?month=${month}`);
@@ -131,7 +132,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       startMonth: '2026-09',
     });
     await generate('2026-09-10');
-    let september = (await list('2026-09')).fixedCosts[0];
+    let september = must((await list('2026-09')).fixedCosts[0]);
     assert.deepEqual(september.entry && [september.entry.amount, september.entry.estimated], [
       40_000,
       true,
@@ -142,13 +143,13 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       body: { amount: 52_340 },
     });
     assert.equal(confirm.status, 200, JSON.stringify(confirm.data));
-    september = (await list('2026-09')).fixedCosts[0];
+    september = must((await list('2026-09')).fixedCosts[0]);
     assert.deepEqual([september.entry!.amount, september.entry!.estimated], [52_340, false]);
 
     // October and November (both skipped) start from September's confirmed amount.
     await generate('2026-11-15');
     for (const month of ['2026-10', '2026-11']) {
-      const item = (await list(month)).fixedCosts[0];
+      const item = must((await list(month)).fixedCosts[0]);
       assert.deepEqual([item.entry!.amount, item.entry!.estimated], [52_340, true], month);
     }
     // A month with no entry cannot be confirmed.
@@ -163,10 +164,10 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
     await reset();
     await create({ name: 'Gas', amount: 30_000, dayOfMonth: 5, startMonth: '2026-11' });
     await generate('2026-11-15');
-    const id = (await list('2026-11')).fixedCosts[0].entry!.id;
+    const id = must((await list('2026-11')).fixedCosts[0]).entry!.id;
     assert.equal((await call(`/api/ledger/entries/${id}`, { method: 'DELETE' })).status, 204);
     assert.equal(await generate('2026-11-16'), 0);
-    assert.equal((await list('2026-11')).fixedCosts[0].entry, null);
+    assert.equal(must((await list('2026-11')).fixedCosts[0]).entry, null);
   });
 
   await t.test('an entry changed to income is not confirmed as the fixed cost', async () => {
@@ -179,7 +180,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       startMonth: '2026-11',
     });
     await generate('2026-11-15');
-    const entry = (await list('2026-11')).fixedCosts[0].entry!;
+    const entry = must((await list('2026-11')).fixedCosts[0]).entry!;
     await pool.query(`UPDATE ledger_entries SET kind = 'income', category_id = $2 WHERE id = $1`, [
       entry.id,
       ids['income/급여'],
@@ -216,7 +217,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       { method: 'PATCH', body: { active: true, amount: 520_000 } },
       '2026-11-15',
     );
-    assert.equal((start.data.fixedCost as Item).startMonth, '2026-11');
+    assert.equal((start.data['fixedCost'] as Item).startMonth, '2026-11');
     assert.equal(await generate('2026-11-15'), 1);
     assert.deepEqual(await entries(), ['2026-08-01 Rent 500000', '2026-11-01 Rent 520000']);
   });
@@ -233,7 +234,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
     );
     const { totals, fixedCosts } = await list('2026-11');
     assert.deepEqual(totals, { fixed: 500_000, other: 15_000 });
-    assert.equal(fixedCosts[0].entry!.date, '2026-11-01');
+    assert.equal(must(fixedCosts[0]).entry!.date, '2026-11-01');
     assert.deepEqual((await list('2026-10')).totals, { fixed: 0, other: 0 });
   });
 
@@ -251,7 +252,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       },
     });
     assert.equal(response.status, 201, JSON.stringify(response.data));
-    const created = response.data.fixedCost as Item;
+    const created = response.data['fixedCost'] as Item;
     assert.deepEqual(created, (await list('2026-11')).fixedCosts[0]);
     assert.equal(created.categoryName, '주거');
     assert.equal(created.categoryHidden, false);
@@ -278,7 +279,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       },
     });
     assert.deepEqual(
-      [refused.status, refused.data.error],
+      [refused.status, refused.data['error']],
       [422, 'Choose a category that is not hidden'],
     );
 
@@ -293,7 +294,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       body: { categoryId: ids['expense/통신'] },
     });
     assert.deepEqual(
-      [moved.status, moved.data.error],
+      [moved.status, moved.data['error']],
       [422, 'Choose a category that is not hidden'],
     );
 
@@ -305,10 +306,10 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       body: { name: 'Monthly rent', categoryId: ids['expense/주거'] },
     });
     assert.equal(renamed.status, 200, JSON.stringify(renamed.data));
-    assert.equal((renamed.data.fixedCost as Item).categoryHidden, true);
+    assert.equal((renamed.data['fixedCost'] as Item).categoryHidden, true);
     assert.equal(await generate('2026-11-15'), 0);
     assert.deepEqual(await entries(), []);
-    assert.equal((await list('2026-11')).fixedCosts[0].categoryHidden, true);
+    assert.equal(must((await list('2026-11')).fixedCosts[0]).categoryHidden, true);
 
     // Shown again: the months it missed are added.
     await hide('주거', false);
@@ -340,13 +341,13 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
       assert.equal(confirm.status, 200, JSON.stringify(confirm.data));
     }
     // October's entry is turned into income: November starts from September's amount.
-    const october = (await list('2026-10')).fixedCosts[0].entry!;
+    const october = must((await list('2026-10')).fixedCosts[0]).entry!;
     await pool.query(`UPDATE ledger_entries SET kind = 'income', category_id = $2 WHERE id = $1`, [
       october.id,
       ids['income/급여'],
     ]);
     await generate('2026-11-15');
-    assert.equal((await list('2026-11')).fixedCosts[0].entry!.amount, 41_000);
+    assert.equal(must((await list('2026-11')).fixedCosts[0]).entry!.amount, 41_000);
   });
 
   await t.test('input is checked: category kind, day, name, and an empty change', async () => {
@@ -362,7 +363,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
     const post = (body: Record<string, unknown>) =>
       call('/api/ledger/fixed-costs', { method: 'POST', body: { ...base, ...body } });
     const income = await post({ categoryId: ids['income/급여'] });
-    assert.deepEqual([income.status, income.data.error], [422, 'Choose an expense category']);
+    assert.deepEqual([income.status, income.data['error']], [422, 'Choose an expense category']);
     assert.equal((await post({ dayOfMonth: 32 })).status, 400);
     assert.equal((await post({ name: '   ' })).status, 400);
     assert.equal((await post({ amount: 1.5 })).status, 400);
@@ -370,7 +371,7 @@ test('fixed costs against the real database', { skip: !url }, async (t) => {
     // Today is 2026-11-15: 24 months back is the limit, so a typo like 2006 adds nothing.
     const old = await post({ startMonth: '2024-10' });
     assert.deepEqual(
-      [old.status, old.data.error],
+      [old.status, old.data['error']],
       [422, 'The start month can be at most 24 months ago'],
     );
     assert.equal((await post({ startMonth: '2024-11' })).status, 201);

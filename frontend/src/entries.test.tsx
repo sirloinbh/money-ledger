@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { EntryManager } from './entries';
 import { ledgerKey } from './ledger-query';
 import { findLive, getLive, queryLive } from './test/live';
+import { must } from './test/must';
 import { renderWithQuery, testQueryClient } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
 
@@ -334,12 +335,12 @@ const ledgerChangedElsewhere = () =>
 test('a category change elsewhere reloads the category choices', async () => {
   renderWithQuery(<EntryManager />, { wrapper: Router });
   await screen.findByRole('option', { name: 'Food' });
-  categories[0] = { ...categories[0], hidden: true };
+  categories[0] = { ...must(categories[0]), hidden: true };
   try {
     await ledgerChangedElsewhere();
     await vi.waitFor(() => expect(optionLabels()).toEqual(['Uncategorized']));
   } finally {
-    categories[0] = { ...categories[0], hidden: false };
+    categories[0] = { ...must(categories[0]), hidden: false };
   }
 });
 
@@ -400,7 +401,7 @@ test('a category change reloads the list, and a chosen category hidden meanwhile
     ).length;
   const before = listLoads();
 
-  categories[0] = { ...categories[0], hidden: true };
+  categories[0] = { ...must(categories[0]), hidden: true };
   try {
     await ledgerChangedElsewhere();
     // The lost choice shows as "Choose again" instead of silently turning into Uncategorized.
@@ -429,7 +430,7 @@ test('a category change reloads the list, and a chosen category hidden meanwhile
       categoryId: null,
     });
   } finally {
-    categories[0] = { ...categories[0], hidden: false };
+    categories[0] = { ...must(categories[0]), hidden: false };
   }
 });
 
@@ -546,7 +547,7 @@ test('an entry classified elsewhere while being edited keeps that category when 
   fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Breakfast' } });
 
   // The bulk classification below the form puts it in Food.
-  stored = [{ ...stored[0], categoryId: 1, categoryName: 'Food' }];
+  stored = [{ ...must(stored[0]), categoryId: 1, categoryName: 'Food' }];
   await ledgerChangedElsewhere();
   await vi.waitFor(() =>
     expect(screen.getByLabelText('Category', { selector: '#entry-category' })).toHaveValue('1'),

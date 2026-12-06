@@ -22,7 +22,7 @@ type CategoryKind = z.infer<typeof categoryKind>;
 const nameMax = categoryName.maxLength ?? undefined;
 const checkedName = (value: string) => {
   const parsed = categoryName.safeParse(value);
-  if (!parsed.success) throw new Error(parsed.error.issues[0].message);
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Enter a valid name');
   return parsed.data;
 };
 type Category = { id: number; kind: CategoryKind; name: string; hidden: boolean };

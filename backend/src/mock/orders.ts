@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, serviceDate as date } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId, serviceTimeZone } from '../standard/http.js';
@@ -195,7 +196,7 @@ function problemOf(account: Account, row: QuoteRow, side: Side, quantity: string
   }
   if (side === 'sell') {
     // Whole shares on both sides, so comparing as integers is exact.
-    const held = row.held === null ? 0n : BigInt(row.held.split('.')[0]);
+    const held = row.held === null ? 0n : BigInt(row.held.split('.')[0] ?? '0');
     if (BigInt(quantity) > held) return 'Not enough shares held';
     if (cash + amount - fee > maxWon) return 'The account cash limit would be exceeded';
   }
@@ -210,8 +211,9 @@ function canonicalDecimal(text: string) {
   if (!match) return null;
   // Plain loops, not regular expressions: a long run of zeros in a user-sent value costs only a linear scan.
   let start = 0;
-  while (start < match[1].length - 1 && match[1][start] === '0') start += 1;
-  const whole = match[1].slice(start);
+  const digits = match[1] ?? '';
+  while (start < digits.length - 1 && digits[start] === '0') start += 1;
+  const whole = digits.slice(start);
   const rest = match[2] ?? '';
   let end = rest.length;
   while (end > 0 && rest[end - 1] === '0') end -= 1;
@@ -415,7 +417,7 @@ export function mockOrdersRouter(pool: Pool, today: () => string) {
       `SELECT ${orderColumns} FROM mock_orders o JOIN securities s ON s.id = o.security_id WHERE o.id = $1`,
       [id],
     );
-    res.json({ order: toOrder(rows[0]) });
+    res.json({ order: toOrder(onlyRow(rows)) });
   });
 
   // What the order would do now, for the confirmation step. Nothing is saved.
@@ -463,7 +465,7 @@ export function mockOrdersRouter(pool: Pool, today: () => string) {
           first.account_id === accountId &&
           first.security_id === body.securityId &&
           first.side === body.side &&
-          BigInt(first.quantity.split('.')[0]) === BigInt(body.quantity);
+          BigInt(first.quantity.split('.')[0] ?? '0') === BigInt(body.quantity);
         if (!same) throw new HttpError(409, 'A different order was sent with the same order key');
         // A replay answers with what the first fill left, not the cash after later orders (#196).
         return { order: first, cashKrw: first.cash_after_krw, created: false };
@@ -525,7 +527,7 @@ export function mockOrdersRouter(pool: Pool, today: () => string) {
           row.rate_date,
           row.amount_krw,
           row.fee_krw,
-          cash.rows[0].cash_krw,
+          onlyRow(cash.rows).cash_krw,
           body.note ?? null,
         ],
       );
@@ -533,9 +535,9 @@ export function mockOrdersRouter(pool: Pool, today: () => string) {
       await saveSnapshot(client, accountId, day, day);
       const order = await client.query<OrderRow>(
         `SELECT ${orderColumns} FROM mock_orders o JOIN securities s ON s.id = o.security_id WHERE o.id = $1`,
-        [inserted.rows[0].id],
+        [onlyRow(inserted.rows).id],
       );
-      return { order: order.rows[0], cashKrw: cash.rows[0].cash_krw, created: true };
+      return { order: onlyRow(order.rows), cashKrw: onlyRow(cash.rows).cash_krw, created: true };
     }).catch((error: unknown) => {
       // The same key sent at once for two accounts passes both account locks; the unique key stops one.
       const pg = error as { code?: unknown; constraint?: unknown } | null;

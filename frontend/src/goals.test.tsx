@@ -58,7 +58,7 @@ beforeEach(() => {
           id: 2,
           ...body,
           saved: 0,
-          remaining: body!.targetAmount,
+          remaining: body!['targetAmount'],
           percent: 0,
         }) as Goal;
         goals = [...goals, created];

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { EntryManager } from './entries';
 import { partsFromDraft } from './entry-model';
 import { findLive } from './test/live';
+import { must } from './test/must';
 import { renderWithQuery } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
 
@@ -149,13 +150,13 @@ test('partsFromDraft names what is wrong with a part', () => {
       { categoryId: 2, amount: 400 },
     ],
   });
-  expect(partsFromDraft([{ categoryId: '', amount: '600' }, ok[1]], 1000)).toEqual({
+  expect(partsFromDraft([{ categoryId: '', amount: '600' }, must(ok[1])], 1000)).toEqual({
     error: 'Choose a category for part 1',
   });
-  expect(partsFromDraft([ok[0], { categoryId: '2', amount: '0' }], 600)).toEqual({
+  expect(partsFromDraft([must(ok[0]), { categoryId: '2', amount: '0' }], 600)).toEqual({
     error: 'Enter an amount of ₩1 or more for part 2',
   });
-  expect(partsFromDraft([ok[0], { categoryId: '1', amount: '400' }], 1000)).toEqual({
+  expect(partsFromDraft([must(ok[0]), { categoryId: '1', amount: '400' }], 1000)).toEqual({
     error: 'Use each category once. Add the amounts of the same category together',
   });
   expect(partsFromDraft(ok, 999)).toEqual({

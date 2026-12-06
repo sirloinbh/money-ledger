@@ -123,9 +123,9 @@ test('guarded routes document the sign-in, 401 and 429; the public route does no
     string,
     Record<string, { security?: unknown[]; responses: Record<string, unknown> }>
   >;
-  assert.deepEqual(paths['/api/health']!.get!.security, []);
-  assert.ok(!('401' in paths['/api/health']!.get!.responses));
-  assert.ok('429' in paths['/api/me']!.get!.responses);
+  assert.deepEqual(paths['/api/health']!['get']!.security, []);
+  assert.ok(!('401' in paths['/api/health']!['get']!.responses));
+  assert.ok('429' in paths['/api/me']!['get']!.responses);
 });
 
 test('a type JSON Schema cannot express fails instead of being skipped', () => {
@@ -147,20 +147,20 @@ test('every guarded route documents 401, 429 and 503; the health check documents
         assert.ok(codes.includes(code), `${method} ${path} lists ${code}`);
     }
   }
-  assert.ok(!('503' in paths['/api/health']!.get!.responses));
+  assert.ok(!('503' in paths['/api/health']!['get']!.responses));
 });
 
 test('the drifted routes list what their handlers answer (#181)', () => {
   const paths = document.paths as Responses;
-  assert.ok('422' in paths['/api/ledger/fixed-costs/{id}']!.patch!.responses);
-  assert.ok('409' in paths['/api/mock/accounts/{accountId}/orders/preview']!.get!.responses);
-  assert.deepEqual(Object.keys(paths['/api/jobs/status']!.get!.responses), [
+  assert.ok('422' in paths['/api/ledger/fixed-costs/{id}']!['patch']!.responses);
+  assert.ok('409' in paths['/api/mock/accounts/{accountId}/orders/preview']!['get']!.responses);
+  assert.deepEqual(Object.keys(paths['/api/jobs/status']!['get']!.responses), [
     '200',
     '401',
     '429',
     '503',
   ]);
-  assert.deepEqual(paths['/api/ledger/entries/csv']!.get!.responses['200']!.content, {
+  assert.deepEqual(paths['/api/ledger/entries/csv']!['get']!.responses['200']!['content'], {
     'text/csv': { schema: { type: 'string' } },
   });
 });
@@ -170,7 +170,7 @@ test('a month path parameter accepts YYYY-MM only', () => {
     string,
     Record<string, { parameters: { name: string; schema: { pattern: string } }[] }>
   >;
-  const month = paths['/api/ledger/fixed-costs/{id}/months/{month}']!.put!.parameters.find(
+  const month = paths['/api/ledger/fixed-costs/{id}/months/{month}']!['put']!.parameters.find(
     (p) => p.name === 'month',
   )!;
   const pattern = new RegExp(month.schema.pattern);

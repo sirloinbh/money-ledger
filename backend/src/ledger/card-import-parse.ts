@@ -133,6 +133,7 @@ function foreignRows(rows: string[][], period: Period): CardParse {
   const out: CardParse = { payments: [], authorizations: 0, problems: [] };
   for (let index = 0; index < rows.length; index += 1) {
     const first = rows[index];
+    if (!first) continue;
     const when = monthDay.exec(clean(first[0]));
     if (!when) continue;
     const line = index + 1;

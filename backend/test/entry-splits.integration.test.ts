@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { listen, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 const url = await testDatabase();
@@ -26,12 +27,14 @@ test(
     t.after(() => pool.end());
     await pool.query('TRUNCATE ledger_categories RESTART IDENTITY CASCADE');
     const category = async (name: string, kind = 'expense', hidden = false) =>
-      (
-        await pool.query<{ id: number }>(
-          'INSERT INTO ledger_categories (kind, name, hidden) VALUES ($1, $2, $3) RETURNING id',
-          [kind, name, hidden],
-        )
-      ).rows[0].id;
+      must(
+        (
+          await pool.query<{ id: number }>(
+            'INSERT INTO ledger_categories (kind, name, hidden) VALUES ($1, $2, $3) RETURNING id',
+            [kind, name, hidden],
+          )
+        ).rows[0],
+      ).id;
     const food = await category('Food');
     const home = await category('Household');
     const fun = await category('Fun');
@@ -128,7 +131,7 @@ test(
             }
           ).budgets.map((row) => [row.name, row.spent]),
         );
-      assert.equal((await spent()).Household, 25000);
+      assert.equal((await spent())['Household'], 25000);
 
       // The category filter finds an entry by any of its parts.
       const listed = async (query: string) =>
@@ -213,12 +216,14 @@ test(
     );
 
     // The database refuses parts that do not add up, whatever wrote them.
-    const direct = (
-      await pool.query<{ id: number }>(
-        `INSERT INTO ledger_entries (entry_date, kind, amount, category_id) VALUES ('2026-11-04', 'expense', 100, $1) RETURNING id`,
-        [food],
-      )
-    ).rows[0].id;
+    const direct = must(
+      (
+        await pool.query<{ id: number }>(
+          `INSERT INTO ledger_entries (entry_date, kind, amount, category_id) VALUES ('2026-11-04', 'expense', 100, $1) RETURNING id`,
+          [food],
+        )
+      ).rows[0],
+    ).id;
     await assert.rejects(
       pool.query(
         'INSERT INTO ledger_entry_splits (entry_id, position, category_id, amount) VALUES ($1, 1, $2, 60), ($1, 2, $3, 30)',

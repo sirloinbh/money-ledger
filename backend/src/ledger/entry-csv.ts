@@ -89,7 +89,7 @@ async function check(db: Pool | PoolClient, rows: RowInput[], lock = false) {
     const fail = (message: string) => problems.push({ line: row.line, message });
     const day = date.safeParse(row.date.trim());
     if (!day.success) {
-      fail(`Date "${row.date}": ${day.error.issues[0].message}`);
+      fail(`Date "${row.date}": ${day.error.issues[0]?.message ?? 'Not a valid date'}`);
       continue;
     }
     if (row.kind !== 'income' && row.kind !== 'expense') {
@@ -103,12 +103,12 @@ async function check(db: Pool | PoolClient, rows: RowInput[], lock = false) {
     }
     const shop = merchant.safeParse(unguarded(row.merchant.trim()));
     if (!shop.success) {
-      fail(shop.error.issues[0].message);
+      fail(shop.error.issues[0]?.message ?? 'Not a valid merchant');
       continue;
     }
     const note = memo.safeParse(unguarded(row.memo.trim()));
     if (!note.success) {
-      fail(note.error.issues[0].message);
+      fail(note.error.issues[0]?.message ?? 'Not a valid memo');
       continue;
     }
     const categoryName = unguarded(row.category.trim()).normalize('NFC');

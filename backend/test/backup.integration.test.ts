@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 
 import { backupFormat, excludedTables, exportBackup, unclassifiedTables } from '../src/backup.js';
 import { resetDatabase, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #298 Backup and restore against the real database. Skipped (not passed) without TEST_DATABASE_URL.
@@ -121,7 +122,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     createdAt: '',
   });
   const rowCount = async (table: string) =>
-    Number((await pool.query<{ n: string }>(`SELECT count(*) AS n FROM ${table}`)).rows[0].n);
+    Number(must((await pool.query<{ n: string }>(`SELECT count(*) AS n FROM ${table}`)).rows[0]).n);
 
   await t.test(
     'every table in the schema is classified, so a new table cannot be missed',
@@ -163,11 +164,11 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
       'securities',
       'news_items',
     ]) {
-      assert.ok(first.tables[name].length > 0, name);
+      assert.ok(must(first.tables[name]).length > 0, name);
     }
     // Digits survive: the numeric with eight decimals and the won amount above 2^31 travel as text.
-    assert.equal(first.tables.portfolio_assets[0].quantity, '1.12345678');
-    assert.equal(first.tables.ledger_entries[1].amount, '4500000000');
+    assert.equal(must(must(first.tables['portfolio_assets'])[0])['quantity'], '1.12345678');
+    assert.equal(must(must(first.tables['ledger_entries'])[1])['amount'], '4500000000');
 
     // Secrets never go into the file.
     const text = JSON.stringify(first);
@@ -186,7 +187,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     await withApi(pool, async (api) => {
       const response = await api('/api/backup/restore', { method: 'POST', body: JSON.parse(text) });
       assert.equal(response.status, 200, JSON.stringify(response.data));
-      assert.equal((response.data.restored as Record<string, number>).ledger_entries, 2);
+      assert.equal((response.data['restored'] as Record<string, number>)['ledger_entries'], 2);
     });
     const second = await exportBackup(pool);
     assert.deepEqual(withoutTime(second), withoutTime(first));
@@ -194,12 +195,12 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     // The restored rows were not logged again by the report-change trigger, and counters continue after the ids.
     assert.equal(
       await rowCount('spending_report_changes'),
-      first.tables.spending_report_changes.length,
+      must(first.tables['spending_report_changes']).length,
     );
     const next = await pool.query<{ id: string }>(
       "INSERT INTO ledger_entries (entry_date, kind, amount, category_id) VALUES ('2026-11-03', 'expense', 1, (SELECT category_id FROM ledger_entries WHERE kind = 'expense' LIMIT 1)) RETURNING id",
     );
-    assert.equal(Number(next.rows[0].id), 3);
+    assert.equal(Number(must(next.rows[0]).id), 3);
     // The secret table was not touched by the restore: it stays empty in the new database.
     assert.equal(await rowCount('kakao_connection'), 0);
   });
@@ -212,8 +213,8 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
       async (api) => {
         const response = await api('/api/backup');
         assert.equal(response.status, 200);
-        assert.equal(response.data.app, 'money-ledger');
-        assert.equal(response.data.format, 1);
+        assert.equal(response.data['app'], 'money-ledger');
+        assert.equal(response.data['format'], 1);
       },
       { today: () => '2026-11-26' },
     );
@@ -242,7 +243,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     await withApi(pool, async (api) => {
       const response = await api('/api/backup/restore', { method: 'POST', body: file });
       assert.equal(response.status, 409);
-      assert.match(String(response.data.error), /only into an empty database/);
+      assert.match(String(response.data['error']), /only into an empty database/);
     });
     assert.deepEqual(withoutTime(await exportBackup(pool)), withoutTime(before));
   });

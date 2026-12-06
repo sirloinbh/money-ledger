@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
 import { supportCategoryName } from './support.js';
@@ -126,7 +127,7 @@ export function supportRemindersRouter(pool: Pool, { today }: { today: () => str
        VALUES ($1, $2, $3, $4, $5) RETURNING id`,
       [body.name, body.month, body.amount, body.note, body.active],
     );
-    res.status(201).json({ id: rows[0].id });
+    res.status(201).json({ id: onlyRow(rows).id });
   });
 
   router.put('/:id', async (req, res) => {

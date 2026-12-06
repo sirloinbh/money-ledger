@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -37,20 +38,22 @@ test('category suggestions from past classifications', { skip: !url }, async (t)
        VALUES ($1, $2, 1000, $3, $4) RETURNING id`,
       [more.date ?? '2026-11-05', more.kind ?? 'expense', categoryId, merchant],
     );
-    return Number(rows[0].id);
+    return Number(must(rows[0]).id);
   };
   const categoryOf = async (id: number) =>
-    (
-      await pool.query<{ category_id: string | null }>(
-        'SELECT category_id FROM ledger_entries WHERE id = $1',
-        [id],
-      )
-    ).rows[0].category_id;
+    must(
+      (
+        await pool.query<{ category_id: string | null }>(
+          'SELECT category_id FROM ledger_entries WHERE id = $1',
+          [id],
+        )
+      ).rows[0],
+    ).category_id;
 
   await t.test('the uncategorized list gets suggestions from matching merchants', async () => {
     const ids = await reset();
-    const food = ids['expense/식비'];
-    const living = ids['expense/생활'];
+    const food = must(ids['expense/식비']);
+    const living = must(ids['expense/생활']);
     await addEntry('스타벅스 강남점', food, { date: '2026-10-01' });
     await addEntry('이마트', living);
     await addEntry('이마트', living);
@@ -65,7 +68,7 @@ test('category suggestions from past classifications', { skip: !url }, async (t)
       const response = await call('/api/ledger/entries/suggestions');
       assert.equal(response.status, 200);
       const byEntry = new Map(
-        (response.data.suggestions as Suggestion[]).map((item) => [item.entryId, item]),
+        (response.data['suggestions'] as Suggestion[]).map((item) => [item.entryId, item]),
       );
       assert.deepEqual(byEntry.get(coffee), {
         entryId: coffee,
@@ -82,13 +85,13 @@ test('category suggestions from past classifications', { skip: !url }, async (t)
 
   await t.test('a hidden category is never suggested', async () => {
     const ids = await reset();
-    await addEntry('넷플릭스', ids['expense/여가']);
+    await addEntry('넷플릭스', must(ids['expense/여가']));
     const entry = await addEntry('넷플릭스', null);
     await pool.query('UPDATE ledger_categories SET hidden = true WHERE id = $1', [
       ids['expense/여가'],
     ]);
     await withApi(pool, async (call) => {
-      assert.deepEqual((await call('/api/ledger/entries/suggestions')).data.suggestions, []);
+      assert.deepEqual((await call('/api/ledger/entries/suggestions')).data['suggestions'], []);
       const applied = await call('/api/ledger/entries/apply-suggestions', {
         method: 'POST',
         body: { entryIds: [entry] },
@@ -102,11 +105,11 @@ test('category suggestions from past classifications', { skip: !url }, async (t)
     'applying classifies by the suggestion, skips the rest and saves no rule',
     async () => {
       const ids = await reset();
-      const food = ids['expense/식비'];
+      const food = must(ids['expense/식비']);
       await addEntry('스타벅스 강남점', food);
       const coffee = await addEntry('스타벅스 역삼점', null);
       const unknown = await addEntry('동네 철물점', null);
-      const done = await addEntry('스타벅스 서초점', ids['expense/여가']);
+      const done = await addEntry('스타벅스 서초점', must(ids['expense/여가']));
 
       await withApi(pool, async (call) => {
         const applied = await call('/api/ledger/entries/apply-suggestions', {
@@ -134,7 +137,7 @@ test('category suggestions from past classifications', { skip: !url }, async (t)
           body,
         });
         assert.equal(response.status, 400, JSON.stringify(body));
-        assert.equal(typeof response.data.error, 'string');
+        assert.equal(typeof response.data['error'], 'string');
       }
     });
   });

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { Pool } from 'pg';
 
+import { onlyRow } from '../data/rows.js';
 import { buyAllIn } from '../mock/positions.js';
 import { liveQuote } from '../mock/quotes.js';
 import type { KisSource } from '../prices/kis.js';
@@ -16,8 +17,8 @@ import type { PickDeps } from './run.js';
  */
 export function buyKeyOf(pickId: number) {
   const bytes = createHash('sha256').update(`daily-pick-buy:${pickId}`).digest().subarray(0, 16);
-  bytes[6] = (bytes[6] & 0x0f) | 0x80; // version 8, custom
-  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x80; // version 8, custom
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80; // RFC 4122 variant
   const hex = bytes.toString('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
@@ -65,7 +66,7 @@ export function pickBuyDeps(
         'SELECT buy_order_id FROM mock_positions WHERE id = $1',
         [position.id],
       );
-      return order.rows[0].buy_order_id;
+      return onlyRow(order.rows).buy_order_id;
     },
   };
 }

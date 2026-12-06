@@ -26,7 +26,7 @@ export function formatWon(amount: number) {
 
 /** A decimal string from the API without trailing zeros and with thousands separators: "1234.5000" → "1,234.5". */
 export function formatDecimal(text: string) {
-  const [whole, fraction = ''] = text.split('.');
+  const [whole = '', fraction = ''] = text.split('.');
   const trimmed = fraction.replace(/0+$/, '');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return trimmed ? `${grouped}.${trimmed}` : grouped;

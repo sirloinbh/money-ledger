@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 
 import { MAX_WON } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { won } from '../money.js';
 import type { assetTypes } from './asset-schema.js';
 
@@ -169,7 +170,7 @@ export async function sumTotals(db: Pool | PoolClient, valued: string, params: u
      FROM (${valued}) valued`,
     params,
   );
-  return rows[0];
+  return onlyRow(rows);
 }
 
 /**

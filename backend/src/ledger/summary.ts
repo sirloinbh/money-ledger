@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { onlyRow } from '../data/rows.js';
 import { won } from '../money.js';
 import { monthField } from './month.js';
 
@@ -59,7 +60,7 @@ export function summaryRouter(pool: Pool) {
   router.get('/', async (req, res) => {
     const { month } = monthQuery.parse(req.query);
     const { rows } = await pool.query<Row>(summarySql, [`${month}-01`]);
-    const row = rows[0];
+    const row = onlyRow(rows);
     res.json({
       month,
       income: won(row.income),

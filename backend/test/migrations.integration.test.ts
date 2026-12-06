@@ -10,6 +10,7 @@ import {
   type Migration,
   readMigrations,
 } from '../src/standard/migrations.js';
+import { absent, must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // The runner takes the app's advisory lock key; tests use their own.
@@ -94,7 +95,7 @@ test('migrations apply to an empty database and can run again', { skip: !url }, 
     async () => {
       // Like the existing DB in #71: the first files applied with psql, before the runner existed.
       const old = await emptyDatabase('old');
-      const [initial, categories] = files;
+      const [initial = absent('initial'), categories = absent('categories')] = files;
       assert.deepEqual(
         [initial.name, categories.name],
         ['001_initial.sql', '002_ledger_categories.sql'],
@@ -107,7 +108,7 @@ test('migrations apply to an empty database and can run again', { skip: !url }, 
       // 001 and 002 have no history, so they run once more (written to be rerun); the rest are new.
       assert.deepEqual(await migrate(old, files), names);
       const kept = await old.query('SELECT name FROM ledger_categories WHERE id = $1', [
-        category.rows[0].id,
+        must(category.rows[0]).id,
       ]);
       assert.deepEqual(kept.rows, [{ name: 'Pets' }], 'existing data stays');
       assert.ok((await old.query("SELECT to_regclass('spending_reports') AS t")).rows[0].t);

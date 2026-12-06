@@ -8,9 +8,10 @@ import { dailyTiingoLimit, runDailyFetch, tiingoHourlyLimit } from '../src/price
 import { priceQueue } from '../src/prices/jobs.js';
 import { parseKrxDaily } from '../src/prices/krx.js';
 import { runIfDue } from '../src/prices/scheduler.js';
-import { type PriceSources, SourceError } from '../src/prices/sources.js';
+import { type FullPriceSources, SourceError } from '../src/prices/sources.js';
 import { saveKrxDay, trackedUsLimit, trackedUsSecurities } from '../src/prices/store.js';
 import { resetDatabase, runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -76,7 +77,7 @@ function counted() {
         return fake.tiingo.companyName(symbol);
       },
     },
-  } satisfies Required<PriceSources>;
+  } satisfies FullPriceSources;
   return { sources, calls };
 }
 
@@ -206,7 +207,9 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     // Other markets are not held back.
     assert.equal((await state('KRX', 'KOSPI'))?.checked_through, '2026-11-07');
     assert.ok(
-      logged.some((event) => event.event === 'price_fetch_failed' && event.scope === 'KOSDAQ'),
+      logged.some(
+        (event) => event['event'] === 'price_fetch_failed' && event['scope'] === 'KOSDAQ',
+      ),
     );
 
     const retry = counted();
@@ -252,15 +255,15 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     assert.deepEqual(calls.krx, []);
     assert.deepEqual(
       logged
-        .filter((event) => event.event === 'price_fetch_failed')
-        .map((event) => [event.source, event.scope]),
+        .filter((event) => event['event'] === 'price_fetch_failed')
+        .map((event) => [event['source'], event['scope']]),
       [
         ['KRX', 'KOSPI'],
         ['KRX', 'KOSDAQ'],
         ['KRX', 'KRX_ETF'],
       ],
     );
-    assert.ok(logged.some((event) => event.event === 'price_state_error'));
+    assert.ok(logged.some((event) => event['event'] === 'price_state_error'));
     assert.equal(calls.fx.at(-1), '2026-11-09');
     assert.equal(calls.tickers, 1);
     assert.equal((await state('KOREAEXIM', 'USD'))?.checked_through, '2026-11-09');
@@ -304,7 +307,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       const result = await runDailyFetch(pool, {}, noon, (event) => logged.push(event));
       assert.deepEqual(result, { complete: true });
       assert.deepEqual(
-        logged.map((event) => [event.event, event.source, event.message]),
+        logged.map((event) => [event['event'], event['source'], event['message']]),
         [
           ['price_source_missing', 'KRX', 'No quote source is configured'],
           ['price_source_missing', 'KOREAEXIM', 'No quote source is configured'],
@@ -365,7 +368,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       assert.ok(
         logged.some(
           (event) =>
-            event.event === 'price_after_fetch_error' && event.message === 'snapshot failed',
+            event['event'] === 'price_after_fetch_error' && event['message'] === 'snapshot failed',
         ),
       );
       // The fetch itself still counts as done for today.
@@ -390,7 +393,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
         async (call) => {
           const byName = await call(`/api/prices/securities?q=${encodeURIComponent('삼성')}`);
           assert.equal(byName.status, 200);
-          const found = byName.data.securities as Found[];
+          const found = byName.data['securities'] as Found[];
           assert.deepEqual(
             found.map((item) => [item.symbol, item.name, item.market, item.quote]),
             [
@@ -408,27 +411,29 @@ test('shared price store against the real database', { skip: !url }, async (t) =
               ],
             ],
           );
-          const byCode = (await call('/api/prices/securities?q=0059')).data.securities as Found[];
+          const byCode = (await call('/api/prices/securities?q=0059')).data[
+            'securities'
+          ] as Found[];
           assert.deepEqual(
             byCode.map((item) => item.symbol),
             ['005930'],
           );
 
           // US: ticker only, no close until the detail is opened.
-          const us = (await call('/api/prices/securities?q=aapl')).data.securities as Found[];
+          const us = (await call('/api/prices/securities?q=aapl')).data['securities'] as Found[];
           assert.deepEqual(
             us.map((item) => [item.symbol, item.name, item.quote]),
             [['AAPL', null, null]],
           );
-          assert.deepEqual((await call('/api/prices/securities?q=Apple')).data.securities, []);
+          assert.deepEqual((await call('/api/prices/securities?q=Apple')).data['securities'], []);
           // LIKE wildcards typed by the user match themselves.
-          assert.deepEqual((await call('/api/prices/securities?q=%25')).data.securities, []);
-          assert.deepEqual((await call('/api/prices/securities?q=_')).data.securities, []);
+          assert.deepEqual((await call('/api/prices/securities?q=%25')).data['securities'], []);
+          assert.deepEqual((await call('/api/prices/securities?q=_')).data['securities'], []);
           // An exact ticker comes before longer ones that start with it.
           await pool.query(
             "INSERT INTO securities (market, symbol, kind, currency) VALUES ('NYSE', 'MS', 'stock', 'USD')",
           );
-          const ms = (await call('/api/prices/securities?q=ms')).data.securities as Found[];
+          const ms = (await call('/api/prices/securities?q=ms')).data['securities'] as Found[];
           assert.deepEqual(
             ms.map((item) => item.symbol),
             ['MS', 'MSFT'],
@@ -451,7 +456,9 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     await withApi(
       pool,
       async (call) => {
-        const id = ((await call('/api/prices/securities?q=AAPL')).data.securities as Found[])[0].id;
+        const id = must(
+          ((await call('/api/prices/securities?q=AAPL')).data['securities'] as Found[])[0],
+        ).id;
         const opened = await call(`/api/prices/securities/${id}/view`, { method: 'POST' });
         assert.equal(opened.status, 200);
         const detail = opened.data as Detail;
@@ -475,7 +482,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
         await call(`/api/prices/securities/${id}/view`, { method: 'POST' });
         assert.equal(calls.closes.length, 1);
         assert.equal(calls.names, 1);
-        const byName = (await call('/api/prices/securities?q=apple')).data.securities as Found[];
+        const byName = (await call('/api/prices/securities?q=apple')).data['securities'] as Found[];
         assert.deepEqual(
           byName.map((item) => item.symbol),
           ['AAPL'],
@@ -504,8 +511,9 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     const { sources, calls } = counted();
     await runDailyFetch(pool, sources, noon, quiet);
     const before = { closes: calls.closes.length, names: calls.names };
-    const id = (await pool.query<{ id: string }>("SELECT id FROM securities WHERE symbol = 'AAPL'"))
-      .rows[0].id;
+    const id = must(
+      (await pool.query<{ id: string }>("SELECT id FROM securities WHERE symbol = 'AAPL'")).rows[0],
+    ).id;
     await withApi(
       pool,
       async (call) => {
@@ -546,8 +554,13 @@ test('shared price store against the real database', { skip: !url }, async (t) =
         [now],
       );
       const idOf = async (symbol: string) =>
-        (await pool.query<{ id: string }>('SELECT id FROM securities WHERE symbol = $1', [symbol]))
-          .rows[0].id;
+        must(
+          (
+            await pool.query<{ id: string }>('SELECT id FROM securities WHERE symbol = $1', [
+              symbol,
+            ])
+          ).rows[0],
+        ).id;
       const view = async (symbol: string, when: Date) => {
         let detail: Detail | undefined;
         await withApi(
@@ -649,9 +662,10 @@ test('shared price store against the real database', { skip: !url }, async (t) =
   await t.test('a Korean security shows its stored close, delayed after 5 days', async () => {
     await reset();
     await runDailyFetch(pool, counted().sources, noon, quiet);
-    const id = (
-      await pool.query<{ id: string }>("SELECT id FROM securities WHERE symbol = '005930'")
-    ).rows[0].id;
+    const id = must(
+      (await pool.query<{ id: string }>("SELECT id FROM securities WHERE symbol = '005930'"))
+        .rows[0],
+    ).id;
     const detailOn = async (today: string) => {
       let detail: Detail | undefined;
       await withApi(
@@ -677,7 +691,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       "INSERT INTO securities (market, symbol, name, kind, currency) VALUES ('KOSDAQ', '0009A0', '신규상장', 'stock', 'KRW') RETURNING id",
     );
     await withApi(pool, async (call) => {
-      const none = (await call(`/api/prices/securities/${fresh2.rows[0].id}`)).data as Detail;
+      const none = (await call(`/api/prices/securities/${must(fresh2.rows[0]).id}`)).data as Detail;
       assert.deepEqual([none.quote, none.quoteIssue], [null, null]);
       const missing = await call('/api/prices/securities/999999');
       assert.deepEqual([missing.status, missing.data], [404, { error: 'Security not found' }]);
@@ -701,8 +715,9 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       await withApi(
         pool,
         async (call) => {
-          const detail = (await call(`/api/prices/securities/${ids.MSFT}/view`, { method: 'POST' }))
-            .data as Detail;
+          const detail = (
+            await call(`/api/prices/securities/${ids['MSFT']}/view`, { method: 'POST' })
+          ).data as Detail;
           assert.deepEqual([detail.quote, detail.quoteIssue], [null, 'not_configured']);
         },
         { now: () => now },
@@ -718,8 +733,9 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       await withApi(
         pool,
         async (call) => {
-          const detail = (await call(`/api/prices/securities/${ids.SPY}/view`, { method: 'POST' }))
-            .data as Detail;
+          const detail = (
+            await call(`/api/prices/securities/${ids['SPY']}/view`, { method: 'POST' })
+          ).data as Detail;
           assert.deepEqual([detail.quote, detail.quoteIssue], [null, 'rate_limited']);
           assert.deepEqual(calls.closes, []);
         },
@@ -729,8 +745,9 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       await withApi(
         pool,
         async (call) => {
-          const detail = (await call(`/api/prices/securities/${ids.SPY}/view`, { method: 'POST' }))
-            .data as Detail;
+          const detail = (
+            await call(`/api/prices/securities/${ids['SPY']}/view`, { method: 'POST' })
+          ).data as Detail;
           assert.equal(detail.quote?.tradeDate, '2026-11-06');
         },
         { now: () => at('2026-11-09T05:01:00Z'), prices: sources },
@@ -743,8 +760,9 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       await withApi(
         pool,
         async (call) => {
-          const id = ((await call('/api/prices/securities?q=GONE')).data.securities as Found[])[0]
-            .id;
+          const id = must(
+            ((await call('/api/prices/securities?q=GONE')).data['securities'] as Found[])[0],
+          ).id;
           const names = calls.names;
           const detail = (await call(`/api/prices/securities/${id}/view`, { method: 'POST' }))
             .data as Detail;
@@ -778,7 +796,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       const flag = await pool.query<{ not_found: boolean }>(
         "SELECT not_found FROM price_fetch_state WHERE source = 'TIINGO' AND scope = 'GONE'",
       );
-      assert.equal(flag.rows[0].not_found, true);
+      assert.equal(must(flag.rows[0]).not_found, true);
 
       // The next 6 days skip it, without a failure line each day.
       logged.length = 0;
@@ -786,7 +804,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
         assert.deepEqual(await runDailyFetch(pool, sources, day(days), log), { complete: true });
       }
       assert.equal(gone(), 1);
-      assert.ok(!logged.some((event) => event.scope === 'GONE'));
+      assert.ok(!logged.some((event) => event['scope'] === 'GONE'));
 
       // Opening it in those days, even on the day of the 404, answers from the last result without a call.
       for (const days of [1, 7]) {
@@ -807,7 +825,9 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       // 7 days after the last answer it is asked for once more.
       await runDailyFetch(pool, sources, day(8), log);
       assert.equal(gone(), 2);
-      assert.ok(logged.some((event) => event.scope === 'GONE' && event.result === 'not_found'));
+      assert.ok(
+        logged.some((event) => event['scope'] === 'GONE' && event['result'] === 'not_found'),
+      );
     },
   );
 
@@ -871,9 +891,9 @@ test('shared price store against the real database', { skip: !url }, async (t) =
         await withApi(
           pool,
           async (call) => {
-            const id = (
-              (await call(`/api/prices/securities?q=${symbol}`)).data.securities as Found[]
-            )[0].id;
+            const id = must(
+              ((await call(`/api/prices/securities?q=${symbol}`)).data['securities'] as Found[])[0],
+            ).id;
             detail = (await call(`/api/prices/securities/${id}/view`, { method: 'POST' }))
               .data as Detail;
           },
@@ -917,7 +937,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     const result = await runDailyFetch(pool, sources, next, (event) => logged.push(event));
     assert.deepEqual(result, { complete: false });
     assert.equal(calls.closes.length, 2); // 4 tracked, room for 2
-    assert.ok(logged.some((event) => event.event === 'price_fetch_limited'));
+    assert.ok(logged.some((event) => event['event'] === 'price_fetch_limited'));
   });
 
   await t.test('US securities the open mock account holds stay on the daily fetch', async () => {
@@ -936,7 +956,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       `INSERT INTO mock_holdings (account_id, security_id, quantity, cost_krw)
        SELECT $1::bigint, id, 1, 300000 FROM securities WHERE symbol = 'AAPL'
        UNION ALL SELECT $2::bigint, id, 1, 600000 FROM securities WHERE symbol = 'MSFT'`,
-      [open.rows[0].id, closed.rows[0].id],
+      [must(open.rows[0]).id, must(closed.rows[0]).id],
     );
     const { sources, calls } = counted();
     await runDailyFetch(pool, sources, at('2026-11-10T03:00:00Z'), quiet);
@@ -965,7 +985,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       const aapl = await pool.query("SELECT active FROM securities WHERE symbol = 'AAPL'");
       assert.equal(aapl.rows[0].active, false);
       await withApi(pool, async (call) => {
-        assert.deepEqual((await call('/api/prices/securities?q=AAPL')).data.securities, []);
+        assert.deepEqual((await call('/api/prices/securities?q=AAPL')).data['securities'], []);
       });
     },
   );
@@ -1027,7 +1047,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     const active = await pool.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM securities WHERE currency = 'USD' AND active",
     );
-    assert.equal(active.rows[0].n, 4);
+    assert.equal(must(active.rows[0]).n, 4);
     assert.deepEqual(await state('TIINGO', 'tickers'), {
       checked_through: '2026-11-09',
       last_error: 'The Tiingo security list is much shorter than usual, so it was not saved',
@@ -1091,22 +1111,25 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       const save = (date: string, rows: { symbol: string; name: string; close: string }[]) =>
         saveKrxDay(pool, 'KOSPI', date, rows, 'FAKE', noon);
       const activeOf = async (symbol: string) =>
-        (
-          await pool.query<{ active: boolean }>('SELECT active FROM securities WHERE symbol = $1', [
-            symbol,
-          ])
-        ).rows[0].active;
+        must(
+          (
+            await pool.query<{ active: boolean }>(
+              'SELECT active FROM securities WHERE symbol = $1',
+              [symbol],
+            )
+          ).rows[0],
+        ).active;
 
-      await save(days[0], [samsung, halted]);
+      await save(must(days[0]), [samsung, halted]);
       // Missing from 9 market days: still active. An empty answer (holiday) is not a market day, saving a
       // day again does not count twice, and another market's days do not count.
       for (const date of days.slice(1, 10)) await save(date, [samsung]);
       await save('2026-11-14', []);
-      await save(days[9], [samsung]);
+      await save(must(days[9]), [samsung]);
       await saveKrxDay(
         pool,
         'KOSDAQ',
-        days[10],
+        must(days[10]),
         [{ symbol: '247540', name: '에코프로비엠', close: '150000' }],
         'FAKE',
         noon,
@@ -1114,16 +1137,17 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       assert.equal(await activeOf('000660'), true);
 
       // The 10th market day without it.
-      await save(days[10], [samsung]);
+      await save(must(days[10]), [samsung]);
       assert.equal(await activeOf('000660'), false);
       assert.equal(await activeOf('005930'), true);
       await withApi(
         pool,
         async (call) => {
-          assert.deepEqual((await call('/api/prices/securities?q=000660')).data.securities, []);
-          const id = (
-            await pool.query<{ id: string }>("SELECT id FROM securities WHERE symbol = '000660'")
-          ).rows[0].id;
+          assert.deepEqual((await call('/api/prices/securities?q=000660')).data['securities'], []);
+          const id = must(
+            (await pool.query<{ id: string }>("SELECT id FROM securities WHERE symbol = '000660'"))
+              .rows[0],
+          ).id;
           // The detail still opens (holdings will link to it) with the last close and active false.
           const detail = (await call(`/api/prices/securities/${id}/view`, { method: 'POST' }))
             .data as Detail & {
@@ -1138,11 +1162,11 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       );
 
       // An older day that still had it, saved late (a manual refetch), does not bring it back.
-      await save(days[0], [samsung, halted]);
+      await save(must(days[0]), [samsung, halted]);
       assert.equal(await activeOf('000660'), false);
 
       // Back in the data: active again.
-      await save(days[11], [samsung, halted]);
+      await save(must(days[11]), [samsung, halted]);
       assert.equal(await activeOf('000660'), true);
     },
   );
@@ -1200,13 +1224,13 @@ test('shared price store against the real database', { skip: !url }, async (t) =
           )
         ).rows[0];
 
-      await save(days[0], true);
+      await save(must(days[0]), true);
       for (const date of days.slice(1, 10)) await save(date, false);
       // 9 market days listed without a trade: still active, and no close is stored for those days.
       assert.deepEqual(await state(), { active: true, days: 1, last: '2026-11-02' });
 
       // The 10th: inactive (buys blocked, sells allowed), keeping the last traded close.
-      await save(days[10], false);
+      await save(must(days[10]), false);
       assert.deepEqual(await state(), { active: false, days: 1, last: '2026-11-02' });
       assert.equal(
         (await pool.query("SELECT active FROM securities WHERE symbol = '005930'")).rows[0].active,
@@ -1214,7 +1238,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       );
 
       // Trading again: active again.
-      await save(days[11], true);
+      await save(must(days[11]), true);
       assert.deepEqual(await state(), { active: true, days: 2, last: '2026-11-17' });
     },
   );
@@ -1241,7 +1265,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       await saveKrxDay(
         pool,
         'KOSDAQ',
-        days[0],
+        must(days[0]),
         [moving, { ...other, symbol: '000250' }],
         'FAKE',
         noon,
@@ -1269,7 +1293,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     const marketDays = await pool.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM krx_market_days WHERE market = 'KOSPI'",
     );
-    assert.equal(marketDays.rows[0].n, 6);
+    assert.equal(must(marketDays.rows[0]).n, 6);
     const us = await pool.query("SELECT krx_last_seen FROM securities WHERE symbol = 'AAPL'");
     assert.equal(us.rows[0].krx_last_seen, null);
   });
@@ -1279,7 +1303,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     const { rows } = await pool.query<{ id: string }>(
       "INSERT INTO securities (market, symbol, name, kind, currency) VALUES ('KOSPI', '005930', '삼성전자', 'stock', 'KRW') RETURNING id",
     );
-    const id = rows[0].id;
+    const id = must(rows[0]).id;
     await assert.rejects(
       pool.query(
         "INSERT INTO security_prices (security_id, trade_date, close, currency, source) VALUES ($1, '2026-11-06', 70000.5, 'KRW', 'T')",

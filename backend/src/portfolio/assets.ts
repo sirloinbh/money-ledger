@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import type { z } from 'zod/v4';
 
+import { onlyRow, requireRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { fetchUsCloses, type PriceLog, tiingoHourlyLimit } from '../prices/fetch.js';
@@ -76,8 +77,8 @@ async function lockForUses(client: PoolClient, id: number) {
   );
   return {
     ...found.rows[0],
-    used: Number(sum.rows[0].used),
-    lastUsedOn: sum.rows[0].last_used_on,
+    used: Number(onlyRow(sum.rows).used),
+    lastUsedOn: onlyRow(sum.rows).last_used_on,
   };
 }
 
@@ -234,8 +235,8 @@ export function assetsRouter(pool: Pool, { today, now, prices, log, background }
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
       values(body),
     );
-    const id = rows[0].id;
-    res.status(201).json({ asset: toAsset(await readAsset(pool, id)) });
+    const id = onlyRow(rows).id;
+    res.status(201).json({ asset: toAsset(requireRow(await readAsset(pool, id))) });
     background(fetchIfMissing(security));
   });
 
@@ -279,7 +280,7 @@ export function assetsRouter(pool: Pool, { today, now, prices, log, background }
          FROM portfolio_assets WHERE id = $1`,
         [id, body.quantity],
       );
-      const { currency, trades, same_quantity } = traded.rows[0];
+      const { currency, trades, same_quantity } = onlyRow(traded.rows);
       if (trades > 0) {
         if (!tradeableTypes.includes(body.type) || body.currency !== currency) {
           throw new HttpError(
@@ -309,7 +310,7 @@ export function assetsRouter(pool: Pool, { today, now, prices, log, background }
       );
       return linked;
     });
-    res.json({ asset: toAsset(await readAsset(pool, id)) });
+    res.json({ asset: toAsset(requireRow(await readAsset(pool, id))) });
     background(fetchIfMissing(security));
   });
 
@@ -373,7 +374,7 @@ export function assetsRouter(pool: Pool, { today, now, prices, log, background }
            VALUES ($1, $2, $3, $4) RETURNING id, used_on, amount_krw, memo`,
           [id, body.usedOn, body.amountKrw, body.memo],
         );
-        return rows[0];
+        return onlyRow(rows);
       });
     } catch (error) {
       if (!(error instanceof UsageRefusal)) throw error;

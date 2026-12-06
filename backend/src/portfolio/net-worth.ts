@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { serviceDate as date } from '../contract.js';
+import { requireRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError } from '../standard/http.js';
@@ -90,7 +91,7 @@ export function netWorthRouter(pool: Pool, { today }: { today: () => string }) {
   });
 
   router.post('/', async (_req, res) => {
-    res.json({ snapshot: toSnapshot(await saveNetWorth(pool, today())) });
+    res.json({ snapshot: toSnapshot(requireRow(await saveNetWorth(pool, today()))) });
   });
 
   return router;

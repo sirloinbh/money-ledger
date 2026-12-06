@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT, serviceDate } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -222,7 +223,7 @@ async function postEntry(
   );
   await client.query('UPDATE ledger_payslips SET entry_id = $2 WHERE id = $1', [
     id,
-    created.rows[0].id,
+    onlyRow(created.rows).id,
   ]);
 }
 

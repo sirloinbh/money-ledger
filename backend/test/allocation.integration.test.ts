@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { resetDatabase, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -41,8 +42,8 @@ test('asset allocation against the real database', { skip: !url }, async (t) => 
   const read = async (call: Call) => {
     const { data } = await call(assets);
     return {
-      allocation: data.allocation as Allocation,
-      totals: data.totals as { assetsKrw: number },
+      allocation: data['allocation'] as Allocation,
+      totals: data['totals'] as { assetsKrw: number },
     };
   };
   const cash = (name: string, valueKrw: number) => ({
@@ -190,7 +191,7 @@ test('asset allocation against the real database', { skip: !url }, async (t) => 
         allocation.chart.slice(0, 2).map((row) => row.name),
         ['통장 11', '통장 10'],
       );
-      const rest = allocation.chart[8];
+      const rest = must(allocation.chart[8]);
       // 1,000 + 2,000 + 3,000 of 66,000.
       assert.deepEqual(
         { key: rest.key, name: rest.name, amountKrw: rest.amountKrw, count: rest.count },
@@ -208,7 +209,7 @@ test('asset allocation against the real database', { skip: !url }, async (t) => 
       for (let i = 1; i <= 9; i++) await add(call, cash(`통장 ${i}`, i * 1000));
       const { allocation } = await read(call);
       assert.equal(allocation.chart.length, 9);
-      assert.equal(allocation.chart[8].name, '통장 1');
+      assert.equal(must(allocation.chart[8]).name, '통장 1');
       assert.ok(allocation.chart.every((row) => row.key !== 'rest'));
     });
   });
@@ -231,7 +232,7 @@ test('asset allocation against the real database', { skip: !url }, async (t) => 
       await add(call, cash('통장 9', 500));
       ({ allocation } = await read(call));
       assert.equal(allocation.chart.length, 9);
-      assert.equal(allocation.chart[8].name, '통장 9');
+      assert.equal(must(allocation.chart[8]).name, '통장 9');
       assert.equal(sumOf(allocation.chart), 1000);
     });
   });

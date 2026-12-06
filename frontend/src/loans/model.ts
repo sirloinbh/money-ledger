@@ -65,7 +65,7 @@ export type SaveBody = {
   name: string;
   annualRate: string;
   paymentDay: number;
-  principal?: number;
+  principal?: number | undefined;
   repayment?: Repayment;
   termMonths?: number;
   startMonth?: string;

@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT, serviceDate } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError } from '../standard/http.js';
@@ -24,7 +25,7 @@ const wholeWon = (label: string) =>
     .number({ error: `Enter ${label} as a number` })
     .max(MAX_WON, { error: `Enter ${label} of ${MAX_WON_TEXT} or less`, abort: true })
     .int(`Enter ${label} as a whole number of won`)
-    .min(0, `${label[0].toUpperCase()}${label.slice(1)} must be ₩0 or more`);
+    .min(0, `${label.charAt(0).toUpperCase()}${label.slice(1)} must be ₩0 or more`);
 
 const year = z
   .number({ error: 'Enter the tax year as a number' })
@@ -181,7 +182,7 @@ async function postEntry(
      RETURNING id`,
     [date, kind, amount, category, memo],
   );
-  return created.rows[0].id;
+  return onlyRow(created.rows).id;
 }
 
 export function settlementRouter(pool: Pool, { today }: { today: () => string }) {

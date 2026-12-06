@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT, RATE_PATTERN } from '../contract.js';
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -172,7 +173,7 @@ async function stateOf(client: Pool | PoolClient, loanId: number, principal: str
      FROM ledger_loan_runs WHERE loan_id = $1`,
     [loanId],
   );
-  return { done: rows[0].n, balance: rows[0].balance ?? principal };
+  return { done: onlyRow(rows).n, balance: onlyRow(rows).balance ?? principal };
 }
 
 const addMonths = (first: string, count: number) => {
@@ -202,7 +203,9 @@ export const addDueLoans = (pool: Pool, today: string) =>
       let { done, balance } = await stateOf(client, loan.id, loan.principal);
       while (done < loan.term_months) {
         const first = addMonths(loan.start_month, done);
-        const next = (await plan(client, loan, balance, loan.term_months - done, first, 1)).rows[0];
+        const next = onlyRow(
+          (await plan(client, loan, balance, loan.term_months - done, first, 1)).rows,
+        );
         if (next.entry_date > today) break;
         let entryId: number | null = null;
         if (next.interest !== '0') {
@@ -211,7 +214,7 @@ export const addDueLoans = (pool: Pool, today: string) =>
              VALUES ($1, 'expense', $2, $3, $4) RETURNING id`,
             [next.entry_date, next.interest, loan.category_id, loan.name],
           );
-          entryId = entry.rows[0].id;
+          entryId = onlyRow(entry.rows).id;
         }
         await client.query(
           `INSERT INTO ledger_loan_runs (loan_id, month, interest, principal_paid, balance_after, entry_id)
@@ -239,7 +242,7 @@ async function defaultCategory(client: PoolClient) {
      ORDER BY (name = U&'\\B300\\CD9C\\C774\\C790') DESC, id LIMIT 1`,
   );
   if (rows.length === 0) throw new HttpError(422, 'Create an expense category first');
-  return rows[0].id;
+  return onlyRow(rows).id;
 }
 
 async function checkCategory(client: PoolClient, categoryId: number) {
@@ -261,8 +264,8 @@ async function checkAsset(client: PoolClient, assetId: number) {
     assetId,
   ]);
   if (rows.length === 0) throw new HttpError(422, 'Choose a debt asset');
-  if (rows[0].asset_type !== 'debt') throw new HttpError(422, 'Choose an asset of type debt');
-  if (rows[0].currency !== 'KRW' || rows[0].value_krw === null) {
+  if (onlyRow(rows).asset_type !== 'debt') throw new HttpError(422, 'Choose an asset of type debt');
+  if (onlyRow(rows).currency !== 'KRW' || onlyRow(rows).value_krw === null) {
     throw new HttpError(422, 'The debt asset must be in won and hold the amount owed');
   }
 }
@@ -329,7 +332,7 @@ async function describe(client: Pool | PoolClient, loan: LoanRow) {
 const selectLoan = async (client: Pool | PoolClient, loanId: number) => {
   const { rows } = await client.query<LoanRow>(`${loanSql} WHERE l.id = $1`, [loanId]);
   if (rows.length === 0) throw new HttpError(404, 'Loan not found');
-  return describe(client, rows[0]);
+  return describe(client, onlyRow(rows));
 };
 
 export function loansRouter(pool: Pool, { today }: { today: () => string }) {
@@ -375,7 +378,7 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
           categoryId,
         ],
       );
-      return selectLoan(client, created.rows[0].id);
+      return selectLoan(client, onlyRow(created.rows).id);
     });
     res.status(201).json({ loan });
   });
@@ -391,7 +394,7 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
       if (current.rowCount === 0) throw new HttpError(404, 'Loan not found');
       if (
         body.categoryId !== undefined &&
-        String(body.categoryId) !== current.rows[0].category_id
+        String(body.categoryId) !== onlyRow(current.rows).category_id
       ) {
         await checkCategory(client, body.categoryId);
       }
@@ -468,7 +471,7 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
             : `Only the latest month (${latest.month}) can be corrected`,
         );
       }
-      const before = runs.rows[1]?.balance_after ?? found.rows[0].principal;
+      const before = runs.rows[1]?.balance_after ?? onlyRow(found.rows).principal;
       if (body.principal > Number(before)) {
         throw new HttpError(422, 'The principal part cannot be more than what was owed');
       }
@@ -510,13 +513,13 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
                    'expense', $3, $4, $5) RETURNING id`,
           [
             `${month}-01`,
-            found.rows[0].payment_day,
+            onlyRow(found.rows).payment_day,
             body.interest,
-            found.rows[0].category_id,
-            found.rows[0].name,
+            onlyRow(found.rows).category_id,
+            onlyRow(found.rows).name,
           ],
         );
-        entryId = created.rows[0].id;
+        entryId = onlyRow(created.rows).id;
       }
       await client.query(
         `UPDATE ledger_loan_runs
@@ -528,7 +531,7 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
       await client.query(
         `UPDATE portfolio_assets SET value_krw = greatest(0, value_krw + $2::bigint - $3::bigint), updated_at = now()
          WHERE id = $1 AND asset_type = 'debt' AND value_krw IS NOT NULL`,
-        [found.rows[0].debt_asset_id, latest.principal_paid, body.principal],
+        [onlyRow(found.rows).debt_asset_id, latest.principal_paid, body.principal],
       );
       return selectLoan(client, loanId);
     });

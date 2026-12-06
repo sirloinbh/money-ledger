@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -121,7 +122,7 @@ async function bounds(client: PoolClient, period: Period, start: string) {
             to_char($1::date - interval '${step[period]}', 'YYYY-MM-DD') AS previous_start`,
     [start],
   );
-  return { end: rows[0].end, previousStart: rows[0].previous_start };
+  return { end: onlyRow(rows).end, previousStart: onlyRow(rows).previous_start };
 }
 
 const content = async (client: PoolClient, period: Period, start: string) => {

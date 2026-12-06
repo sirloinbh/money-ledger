@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -68,9 +69,9 @@ test('monthly budgets against the real database', { skip: !url }, async (t) => {
 
   await t.test('spending against the budget: under, exactly, over, and no budget', async () => {
     await reset();
-    const food = ids['expense/식비'];
-    const traffic = ids['expense/교통'];
-    const housing = ids['expense/주거'];
+    const food = must(ids['expense/식비']);
+    const traffic = must(ids['expense/교통']);
+    const housing = must(ids['expense/주거']);
     await save(food, '2026-11', 300000);
     await save(traffic, '2026-11', 50000);
     await save(housing, '2026-11', 80000);
@@ -81,7 +82,7 @@ test('monthly budgets against the real database', { skip: !url }, async (t) => {
     await spend('2026-11-15', traffic, 50000);
     await spend('2026-11-15', housing, 1000);
     await spend('2026-11-20', null, 5000); // uncategorized: not in budgets
-    await spend('2026-11-20', ids['income/급여'], 3000000, 'income'); // income: not in budgets
+    await spend('2026-11-20', must(ids['income/급여']), 3000000, 'income'); // income: not in budgets
 
     assert.deepEqual(
       (await call('/api/ledger/budgets?month=2026-11')).data,
@@ -104,20 +105,20 @@ test('monthly budgets against the real database', { skip: !url }, async (t) => {
     // Exactly the budget: neither rest nor excess, but already overspending (#61).
     assert.deepEqual(
       [
-        budgets['교통'].remaining,
-        budgets['교통'].over,
-        budgets['교통'].percent,
-        budgets['교통'].status,
+        must(budgets['교통']).remaining,
+        must(budgets['교통']).over,
+        must(budgets['교통']).percent,
+        must(budgets['교통']).status,
       ],
       [0, 0, '100.0', 'reached'],
     );
     // Rounding to one decimal: 1000 / 80000 = 1.25 → 1.3 (half away from zero).
     assert.deepEqual(
       [
-        budgets['주거'].remaining,
-        budgets['주거'].over,
-        budgets['주거'].percent,
-        budgets['주거'].status,
+        must(budgets['주거']).remaining,
+        must(budgets['주거']).over,
+        must(budgets['주거']).percent,
+        must(budgets['주거']).status,
       ],
       [79000, 0, '1.3', 'within'],
     );
@@ -152,8 +153,8 @@ test('monthly budgets against the real database', { skip: !url }, async (t) => {
     'overspending starts at the budget, 1 won below is not, and fixed costs count (#61)',
     async () => {
       await reset();
-      const food = ids['expense/식비'];
-      const telecom = ids['expense/통신'];
+      const food = must(ids['expense/식비']);
+      const telecom = must(ids['expense/통신']);
       await save(food, '2026-11', 50000);
       await save(telecom, '2026-11', 50000);
       await spend('2026-11-10', food, 49999);
@@ -180,12 +181,18 @@ test('monthly budgets against the real database', { skip: !url }, async (t) => {
       );
 
       let budgets = await list('2026-11');
-      assert.deepEqual([budgets['식비'].status, budgets['식비'].remaining], ['within', 1]);
-      assert.deepEqual([budgets['통신'].spent, budgets['통신'].status], [50000, 'reached']);
+      assert.deepEqual(
+        [must(budgets['식비']).status, must(budgets['식비']).remaining],
+        ['within', 1],
+      );
+      assert.deepEqual(
+        [must(budgets['통신']).spent, must(budgets['통신']).status],
+        [50000, 'reached'],
+      );
       // 1 won more and food reaches its budget too.
       await spend('2026-11-11', food, 1);
       budgets = await list('2026-11');
-      assert.equal(budgets['식비'].status, 'reached');
+      assert.equal(must(budgets['식비']).status, 'reached');
     },
   );
 
@@ -193,21 +200,30 @@ test('monthly budgets against the real database', { skip: !url }, async (t) => {
     'a month without its own budget carries on from the latest earlier one',
     async () => {
       await reset();
-      const food = ids['expense/식비'];
+      const food = must(ids['expense/식비']);
       await save(food, '2026-08', 300000);
       await save(food, '2026-10', 250000);
 
-      assert.equal((await list('2026-07'))['식비'].budget, null); // before any budget
+      assert.equal(must((await list('2026-07'))['식비']).budget, null); // before any budget
       assert.deepEqual(
-        [(await list('2026-08'))['식비'].budget, (await list('2026-08'))['식비'].budgetMonth],
+        [
+          must((await list('2026-08'))['식비']).budget,
+          must((await list('2026-08'))['식비']).budgetMonth,
+        ],
         [300000, '2026-08'],
       );
       assert.deepEqual(
-        [(await list('2026-09'))['식비'].budget, (await list('2026-09'))['식비'].budgetMonth],
+        [
+          must((await list('2026-09'))['식비']).budget,
+          must((await list('2026-09'))['식비']).budgetMonth,
+        ],
         [300000, '2026-08'],
       );
       assert.deepEqual(
-        [(await list('2027-03'))['식비'].budget, (await list('2027-03'))['식비'].budgetMonth],
+        [
+          must((await list('2027-03'))['식비']).budget,
+          must((await list('2027-03'))['식비']).budgetMonth,
+        ],
         [250000, '2026-10'],
       );
       // Nothing was copied: only the two saved months have rows.
@@ -216,29 +232,29 @@ test('monthly budgets against the real database', { skip: !url }, async (t) => {
 
       // Changing an earlier month moves the months that carry on from it, not the ones with their own row.
       await save(food, '2026-08', 320000);
-      assert.equal((await list('2026-09'))['식비'].budget, 320000);
-      assert.equal((await list('2026-11'))['식비'].budget, 250000);
+      assert.equal(must((await list('2026-09'))['식비']).budget, 320000);
+      assert.equal(must((await list('2026-11'))['식비']).budget, 250000);
 
       // Saving the same month again replaces it.
       await save(food, '2026-10', 260000);
-      assert.equal((await list('2026-10'))['식비'].budget, 260000);
+      assert.equal(must((await list('2026-10'))['식비']).budget, 260000);
     },
   );
 
   await t.test('0 means no budget from that month on', async () => {
     await reset();
-    const food = ids['expense/식비'];
+    const food = must(ids['expense/식비']);
     await save(food, '2026-08', 300000);
     await save(food, '2026-10', 0);
     await spend('2026-11-03', food, 1000);
-    assert.equal((await list('2026-09'))['식비'].budget, 300000);
-    const november = (await list('2026-11'))['식비'];
+    assert.equal(must((await list('2026-09'))['식비']).budget, 300000);
+    const november = must((await list('2026-11'))['식비']);
     assert.deepEqual(
       [november.budget, november.budgetMonth, november.spent, november.percent],
       [null, null, 1000, null],
     );
     await save(food, '2026-12', 100000);
-    assert.equal((await list('2027-01'))['식비'].budget, 100000);
+    assert.equal(must((await list('2027-01'))['식비']).budget, 100000);
   });
 
   await t.test(
@@ -252,12 +268,12 @@ test('monthly budgets against the real database', { skip: !url }, async (t) => {
       await hide('통신');
       await hide('여가');
       await hide('기타');
-      await spend('2026-11-05', ids['expense/여가'], 7000);
-      await save(ids['expense/기타'], '2026-11', 10000);
+      await spend('2026-11-05', must(ids['expense/여가']), 7000);
+      await save(must(ids['expense/기타']), '2026-11', 10000);
       const budgets = await list('2026-11');
       assert.equal(budgets['통신'], undefined);
-      assert.deepEqual([budgets['여가'].hidden, budgets['여가'].spent], [true, 7000]);
-      assert.deepEqual([budgets['기타'].hidden, budgets['기타'].budget], [true, 10000]);
+      assert.deepEqual([must(budgets['여가']).hidden, must(budgets['여가']).spent], [true, 7000]);
+      assert.deepEqual([must(budgets['기타']).hidden, must(budgets['기타']).budget], [true, 10000]);
     },
   );
 
@@ -296,9 +312,9 @@ test('monthly budgets against the real database', { skip: !url }, async (t) => {
 
   await t.test('the 1900 and 2100 ends', async () => {
     await reset();
-    await save(ids['expense/식비'], '1900-01', 5);
-    await spend('2100-12-31', ids['expense/식비'], 10);
-    const last = (await list('2100-12'))['식비'];
+    await save(must(ids['expense/식비']), '1900-01', 5);
+    await spend('2100-12-31', must(ids['expense/식비']), 10);
+    const last = must((await list('2100-12'))['식비']);
     assert.deepEqual(
       [last.budget, last.budgetMonth, last.over, last.percent],
       [5, '1900-01', 5, '200.0'],

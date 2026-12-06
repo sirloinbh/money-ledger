@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #359 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -71,7 +72,7 @@ test('day and week totals against the real database', { skip: !url }, async (t) 
       expense: 0,
       balance: 0,
     });
-    assert.equal(result.periods[6].expense, 5000);
+    assert.equal(must(result.periods[6]).expense, 5000);
   });
 
   await t.test('weeks start on Sunday, whatever day `from` is', async () => {

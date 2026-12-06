@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { absent, must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #291 Recurring payment suggestions against the real database. #184: this file's own copy of the test DB.
@@ -28,7 +29,7 @@ test('recurring payment suggestions against the real database', { skip: !url }, 
     const { rows } = await pool.query<{ id: string }>(
       "INSERT INTO ledger_categories (kind, name) VALUES ('expense', 'Subscriptions') RETURNING id",
     );
-    categoryId = Number(rows[0].id);
+    categoryId = Number(must(rows[0]).id);
   };
   const add = (date: string, amount: number, merchant: string) =>
     pool.query(
@@ -51,7 +52,7 @@ test('recurring payment suggestions against the real database', { skip: !url }, 
     return result!;
   };
   const suggestions = async () =>
-    (await call('/api/ledger/recurring')).data.suggestions as Suggestion[];
+    (await call('/api/ledger/recurring')).data['suggestions'] as Suggestion[];
 
   await t.test(
     'suggests a regular merchant with a body that registers as a fixed cost',
@@ -60,8 +61,8 @@ test('recurring payment suggestions against the real database', { skip: !url }, 
       await monthly('Netflix');
       await add('2026-10-20', 4_500, 'Cafe'); // one charge only: not recurring
       const response = await call('/api/ledger/recurring');
-      assert.deepEqual(response.data.rule, { months: 3, minMonths: 3, tolerancePct: 10 });
-      const found = response.data.suggestions as Suggestion[];
+      assert.deepEqual(response.data['rule'], { months: 3, minMonths: 3, tolerancePct: 10 });
+      const found = response.data['suggestions'] as Suggestion[];
       assert.deepEqual(
         found.map((item) => [item.merchant, item.amount]),
         [['Netflix', 10_900]],
@@ -69,7 +70,7 @@ test('recurring payment suggestions against the real database', { skip: !url }, 
       // One step: the ready body is accepted by the existing create route.
       const created = await call('/api/ledger/fixed-costs', {
         method: 'POST',
-        body: found[0].register,
+        body: must(found[0]).register,
       });
       assert.equal(created.status, 201);
       assert.deepEqual(await suggestions(), []); // now a fixed cost, so it is not suggested again
@@ -97,7 +98,7 @@ test('recurring payment suggestions against the real database', { skip: !url }, 
   await t.test('dismissing hides the merchant for good, under any branch name', async () => {
     await reset();
     await monthly('스타벅스 강남점', 8_000);
-    const [found] = await suggestions();
+    const [found = absent('found')] = await suggestions();
     const dismissed = await call('/api/ledger/recurring/dismiss', {
       method: 'POST',
       body: { merchantKey: found.merchantKey },

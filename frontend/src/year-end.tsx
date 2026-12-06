@@ -92,16 +92,13 @@ export function YearEndSettlement() {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    const amounts = [
-      ['total salary', form.totalSalary],
-      ['determined tax', form.determinedTax],
-      ['withheld tax', form.withheldTax],
-    ].map(([label, text]) => [label, wonFromDigits(digits(text))] as const);
-    const bad = amounts.find(([, amount]) => amount === undefined);
-    if (bad) {
-      showError(`Enter the ${bad[0]} as a whole number of won`);
-      return;
-    }
+    const totalSalary = wonFromDigits(digits(form.totalSalary));
+    const determinedTax = wonFromDigits(digits(form.determinedTax));
+    const withheldTax = wonFromDigits(digits(form.withheldTax));
+    const refuse = (label: string) => showError(`Enter the ${label} as a whole number of won`);
+    if (totalSalary === undefined) return refuse('total salary');
+    if (determinedTax === undefined) return refuse('determined tax');
+    if (withheldTax === undefined) return refuse('withheld tax');
     setBusy(true);
     try {
       await write.mutateAsync({
@@ -109,9 +106,9 @@ export function YearEndSettlement() {
         method: 'PUT',
         body: {
           year,
-          totalSalary: amounts[0][1],
-          determinedTax: amounts[1][1],
-          withheldTax: amounts[2][1],
+          totalSalary,
+          determinedTax,
+          withheldTax,
           payMonth: form.payMonth,
           note: form.note,
         },

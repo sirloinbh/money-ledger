@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { MockAccount } from './mock-account';
 import { mockKey } from './mock-query';
 import { findLive, queryLive } from './test/live';
+import { must } from './test/must';
 import { renderWithQuery, testQueryClient } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
 
@@ -45,7 +46,7 @@ function fakeApi() {
       requests.push({ method, url, body });
       // An account's own pages (holdings, history, returns) and its reset. The tests change `open` to stand for
       // the server moving on, so any account id is accepted here; the method and the path are not.
-      const [, page] = /^\/api\/mock\/accounts\/\d+\/(\w+)$/.exec(url.split('?')[0]) ?? [];
+      const [, page] = /^\/api\/mock\/accounts\/\d+\/(\w+)$/.exec(must(url.split('?')[0])) ?? [];
       // #293 The trade journal reads the same orders.
       if (method === 'GET' && /^\/api\/mock\/accounts\/\d+\/orders\/journal$/.test(url)) {
         return json({ entries: [], hasMore: false });
@@ -181,7 +182,7 @@ test('a custom starting amount is sent as a won integer', async () => {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
   await screen.findByRole('heading', { level: 2, name: 'Mock trading account' });
-  expect(posts()[0].body).toEqual({ initialCashKrw: 50_000_000 });
+  expect(must(posts()[0]).body).toEqual({ initialCashKrw: 50_000_000 });
 });
 
 test.each([

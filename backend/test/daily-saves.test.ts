@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { DAILY_SAVES_QUEUE, dailySavesQueue, runDailySaves } from '../src/daily-saves.js';
+import { must } from './must.js';
 
 // #185 The daily job's order and its failures, with fake steps.
 
@@ -53,7 +54,7 @@ test('a failed fixed-cost step skips the reports, still saves the net worth, and
       ['info', 'daily_save_skipped', 'reports'],
     ],
   );
-  assert.equal(logged[0].message, 'fixedCosts broke');
+  assert.equal(must(logged[0])['message'], 'fixedCosts broke');
 });
 
 test('a failed report or net worth step does not stop the other', async () => {

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { resetDatabase, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #297 Savings goals against the real database. Skipped (not passed) without TEST_DATABASE_URL.
@@ -51,12 +52,14 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
     );
   const asset = async (name: string, type: string, valueKrw: number) =>
     Number(
-      (
-        await pool.query<{ id: string }>(
-          'INSERT INTO portfolio_assets (name, asset_type, value_krw) VALUES ($1, $2, $3) RETURNING id',
-          [name, type, valueKrw],
-        )
-      ).rows[0].id,
+      must(
+        (
+          await pool.query<{ id: string }>(
+            'INSERT INTO portfolio_assets (name, asset_type, value_krw) VALUES ($1, $2, $3) RETURNING id',
+            [name, type, valueKrw],
+          )
+        ).rows[0],
+      ).id,
     );
   const call = async (path: string, init: { method?: string; body?: unknown } = {}) => {
     let result: { status: number; data: Record<string, unknown> } | undefined;
@@ -72,12 +75,12 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
   const create = async (body: Record<string, unknown>) => {
     const response = await call('/api/goals', { method: 'POST', body });
     assert.equal(response.status, 201, JSON.stringify(response.data));
-    return response.data.goal as Goal;
+    return response.data['goal'] as Goal;
   };
   const list = async () => {
     const response = await call('/api/goals');
     assert.equal(response.status, 200, JSON.stringify(response.data));
-    return response.data.goals as Goal[];
+    return response.data['goals'] as Goal[];
   };
 
   await t.test(
@@ -135,7 +138,7 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
       await pool.query('UPDATE portfolio_assets SET value_krw = 5_500_000 WHERE id = $1', [
         savings,
       ]);
-      const again = (await list())[0];
+      const again = must((await list())[0]);
       assert.equal(again.saved, 5_500_000);
       assert.equal(again.reached, true);
       assert.equal(again.remaining, 0);
@@ -176,7 +179,7 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
         assetId: first,
       });
       await pool.query('DELETE FROM portfolio_assets WHERE id = $1', [first]);
-      const orphan = (await list())[0];
+      const orphan = must((await list())[0]);
       assert.equal(orphan.saved, null);
       assert.equal(orphan.issue, 'no_asset');
       // It can still be renamed without choosing an account.
@@ -195,7 +198,7 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
         method: 'PATCH',
         body: { assetId: second },
       });
-      assert.equal((fixed.data.goal as Goal).saved, 3_000_000);
+      assert.equal((fixed.data['goal'] as Goal).saved, 3_000_000);
     },
   );
 
@@ -213,7 +216,7 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
       method: 'PATCH',
       body: { name: 'New laptop', targetAmount: 1_000_000, targetDate: '2027-03-31' },
     });
-    const changed = edited.data.goal as Goal;
+    const changed = edited.data['goal'] as Goal;
     assert.equal(changed.name, 'New laptop');
     assert.equal(changed.targetAmount, 1_000_000);
     assert.equal(changed.overdue, false);
@@ -221,7 +224,7 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
     // Removing the date.
     const noDate = (
       await call(`/api/goals/${goal.id}`, { method: 'PATCH', body: { targetDate: null } })
-    ).data.goal as Goal;
+    ).data['goal'] as Goal;
     assert.equal(noDate.targetDate, null);
     // Finish: it goes after the open ones and needs no monthly amount.
     const open = await create({
@@ -232,7 +235,7 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
     });
     const finished = (
       await call(`/api/goals/${goal.id}`, { method: 'PATCH', body: { finished: true } })
-    ).data.goal as Goal;
+    ).data['goal'] as Goal;
     assert.equal(finished.finished, true);
     assert.deepEqual(
       (await list()).map((item) => item.id),
@@ -240,7 +243,7 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
     );
     const reopened = (
       await call(`/api/goals/${goal.id}`, { method: 'PATCH', body: { finished: false } })
-    ).data.goal as Goal;
+    ).data['goal'] as Goal;
     assert.equal(reopened.finished, false);
     assert.equal((await call(`/api/goals/${goal.id}`, { method: 'DELETE' })).status, 204);
     assert.equal((await call(`/api/goals/${goal.id}`, { method: 'DELETE' })).status, 404);
@@ -273,7 +276,7 @@ test('savings goals against the real database', { skip: !url }, async (t) => {
     });
     const switched = (
       await call(`/api/goals/${goal.id}`, { method: 'PATCH', body: { source: 'surplus' } })
-    ).data.goal as Goal;
+    ).data['goal'] as Goal;
     assert.equal(switched.assetId, null);
     assert.equal(switched.startMonth, '2026-11');
     assert.equal(switched.saved, 700_000);

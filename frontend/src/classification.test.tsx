@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { RuleManager, UncategorizedEntries } from './classification';
 import { ledgerKey } from './ledger-query';
 import { findLive, queryLive } from './test/live';
+import { must } from './test/must';
 import { renderWithQuery, testQueryClient } from './test/query';
 
 type Entry = {
@@ -59,8 +60,8 @@ function fakeApi() {
         return json({ entries: entries.filter((entry) => entry.categoryId === null) });
       }
       if (url === '/api/ledger/entries/classify') {
-        const ids = body!.entryIds as number[];
-        const categoryId = body!.categoryId as number;
+        const ids = body!['entryIds'] as number[];
+        const categoryId = body!['categoryId'] as number;
         const kind = categories.find((category) => category.id === categoryId)!.kind;
         // As the server: entries of the other kind are skipped (#199).
         const hit = entries.filter(
@@ -68,7 +69,7 @@ function fakeApi() {
         );
         hit.forEach((entry) => (entry.categoryId = categoryId));
         const merchants = [...new Set(hit.map((entry) => entry.merchant).filter(Boolean))];
-        if (body!.remember) {
+        if (body!['remember']) {
           merchants.forEach((keyword) =>
             rules.push({ id: rules.length + 1, keyword, kind: 'expense', categoryId }),
           );
@@ -76,7 +77,7 @@ function fakeApi() {
         return json({
           classified: hit.length,
           skipped: ids.length - hit.length,
-          rulesAdded: body!.remember ? merchants.length : 0,
+          rulesAdded: body!['remember'] ? merchants.length : 0,
           rulesUpdated: 0,
         });
       }
@@ -105,7 +106,7 @@ function fakeApi() {
         });
       }
       if (url === '/api/ledger/entries/apply-suggestions') {
-        const ids = body!.entryIds as number[];
+        const ids = body!['entryIds'] as number[];
         const hit = entries.filter(
           (entry) => ids.includes(entry.id) && entry.categoryId === null && suggested.has(entry.id),
         );
@@ -122,10 +123,10 @@ function fakeApi() {
         });
       }
       if (url === '/api/ledger/rules' && method === 'POST') {
-        const categoryId = body!.categoryId as number;
+        const categoryId = body!['categoryId'] as number;
         const rule = {
           id: rules.length + 1,
-          keyword: body!.keyword as string,
+          keyword: body!['keyword'] as string,
           kind: 'expense' as const,
           categoryId,
         };
@@ -208,7 +209,7 @@ test('without remember no rule is asked for', async () => {
   fireEvent.change(screen.getByLabelText('Category to apply'), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: 'Classify 1 selected' }));
   await findLive('status');
-  expect(posts()[0].body).toEqual({ entryIds: [3], categoryId: 2, remember: false });
+  expect(must(posts()[0]).body).toEqual({ entryIds: [3], categoryId: 2, remember: false });
 });
 
 test.each([
@@ -279,7 +280,7 @@ test('a rule is added with its category and listed', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
 
   expect(await findLive('status')).toHaveTextContent("Rule 'Starbucks' added");
-  expect(posts()[0].body).toEqual({ keyword: 'Starbucks', categoryId: 1 });
+  expect(must(posts()[0]).body).toEqual({ keyword: 'Starbucks', categoryId: 1 });
   const list = screen.getByRole('list', { name: 'Classification rules' });
   expect(list).toHaveTextContent('Starbucks');
   expect(list).toHaveTextContent('Food');
@@ -424,12 +425,12 @@ test('every shown suggestion is applied at once and skips are reported', async (
   renderWithQuery(<UncategorizedEntries />);
   await screen.findByRole('heading', { name: 'Uncategorized entries (4)' });
   // Classified elsewhere after the list loaded: the server skips it.
-  entries[1].categoryId = 2;
+  must(entries[1]).categoryId = 2;
   fireEvent.click(screen.getByRole('button', { name: 'Apply 2 suggestions' }));
   expect(await findLive('status')).toHaveTextContent(
     '1 entry classified by suggestion. 1 skipped (changed meanwhile)',
   );
-  expect(posts()[0].body).toEqual({ entryIds: [1, 2] });
+  expect(must(posts()[0]).body).toEqual({ entryIds: [1, 2] });
   expect(screen.queryByRole('button', { name: /^Apply \d+ suggestion/ })).not.toBeInTheDocument();
 });
 
@@ -483,7 +484,7 @@ test('a selection with an entry of the other kind classifies the rest and report
   expect(await findLive('status')).toHaveTextContent(
     '1 entry classified as Food. 1 skipped (a different kind, or already classified or changed)',
   );
-  expect(posts()[0].body).toMatchObject({ entryIds: [1, 4], categoryId: 1 });
+  expect(must(posts()[0]).body).toMatchObject({ entryIds: [1, 4], categoryId: 1 });
   expect(screen.getByRole('heading', { name: 'Uncategorized entries (3)' })).toBeVisible();
 });
 

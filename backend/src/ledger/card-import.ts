@@ -98,7 +98,8 @@ function read(
       problems: { line: number; message: string }[];
     } {
   const parsedQuery = importQuery.safeParse(query);
-  if (!parsedQuery.success) return { error: parsedQuery.error.issues[0].message };
+  if (!parsedQuery.success)
+    return { error: parsedQuery.error.issues[0]?.message ?? 'The query is not valid' };
   if (!Buffer.isBuffer(body) || body.length === 0)
     return { error: 'Choose the usage history file to import' };
   let sheet: string[][];
@@ -130,7 +131,10 @@ function read(
 
 export function cardImportRouter(
   pool: Pool,
-  { readSheet, storage }: { readSheet: (file: Buffer) => string[][]; storage?: ObjectStorage },
+  {
+    readSheet,
+    storage,
+  }: { readSheet: (file: Buffer) => string[][]; storage?: ObjectStorage | undefined },
 ) {
   const router = Router();
   router.use(express.raw({ type: () => true, limit: maxFileBytes }));

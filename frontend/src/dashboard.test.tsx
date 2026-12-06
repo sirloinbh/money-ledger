@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type * as Dashboard from './dashboard';
+import { must } from './test/must';
 import { renderWithQuery } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
 
@@ -131,8 +132,9 @@ test('a card that fails leaves the others shown, and its retry loads it', async 
   expect(await within(card('This month')).findByText('₩3,000,000')).toBeInTheDocument();
   expect(await within(card('Mock trading')).findByText('₩10,500,000')).toBeInTheDocument();
 
-  answers['GET /api/portfolio/net-worth?latest=true'] =
-    normal()['GET /api/portfolio/net-worth?latest=true'];
+  answers['GET /api/portfolio/net-worth?latest=true'] = must(
+    normal()['GET /api/portfolio/net-worth?latest=true'],
+  );
   fireEvent.click(within(netWorth).getByRole('button', { name: 'Retry loading Net worth' }));
   expect(await within(netWorth).findByText('Saved on Nov 16, 2026')).toBeInTheDocument();
 });
@@ -153,8 +155,9 @@ test('areas without data say so', async () => {
 
 test('the month is Seoul time: 15:30 UTC on Nov 30 is already December', async () => {
   vi.setSystemTime(new Date('2026-11-30T15:30:00Z'));
-  answers['GET /api/ledger/summary?month=2026-12'] =
-    answers['GET /api/ledger/summary?month=2026-11'];
+  answers['GET /api/ledger/summary?month=2026-12'] = must(
+    answers['GET /api/ledger/summary?month=2026-11'],
+  );
   show();
   const ledger = card('This month');
   expect(within(ledger).getByText('Income and spending in December 2026')).toBeInTheDocument();

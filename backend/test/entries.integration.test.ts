@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -65,7 +66,7 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
         },
       });
       assert.equal(added.status, 201);
-      const entry = added.data.entry as Entry;
+      const entry = added.data['entry'] as Entry;
       assert.deepEqual(
         { ...entry, id: 0 },
         {
@@ -81,11 +82,11 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
           splits: [],
         },
       );
-      assert.equal((older.data.entry as Entry).memo, '');
+      assert.equal((older.data['entry'] as Entry).memo, '');
 
       const { data } = await call('/api/ledger/entries');
       assert.deepEqual(
-        (data.entries as Entry[]).map((listed) => listed.date),
+        (data['entries'] as Entry[]).map((listed) => listed.date),
         ['2026-11-03', '2026-11-01'],
       );
     });
@@ -100,14 +101,14 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
         method: 'POST',
         body: { ...body, amount: 1_000_000_000_000 },
       });
-      assert.equal((data.entry as Entry).amount, 1_000_000_000_000);
+      assert.equal((data['entry'] as Entry).amount, 1_000_000_000_000);
       for (const amount of [1_000_000_000_001, Number.MAX_SAFE_INTEGER]) {
         const refused = await call('/api/ledger/entries', {
           method: 'POST',
           body: { ...body, amount },
         });
         assert.equal(refused.status, 400);
-        assert.equal(refused.data.error, 'Enter an amount of ₩1 trillion or less');
+        assert.equal(refused.data['error'], 'Enter an amount of ₩1 trillion or less');
       }
       const { rows } = await pool.query('SELECT count(*)::int AS n FROM ledger_entries');
       assert.equal(rows[0].n, 1, 'nothing above the cap was saved');
@@ -126,7 +127,7 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
     await withApi(pool, async (call) => {
       const { status, data } = await call('/api/ledger/summary?month=2026-11');
       assert.equal(status, 200);
-      assert.equal(data.expense, 30_000_000_000_000);
+      assert.equal(data['expense'], 30_000_000_000_000);
     });
   });
 
@@ -165,7 +166,7 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
           categoryId: ids['expense/여가'],
         },
       });
-      const entry = data.entry as Entry;
+      const entry = data['entry'] as Entry;
       await call(`/api/ledger/categories/${ids['expense/여가']}`, {
         method: 'PATCH',
         body: { hidden: true },
@@ -188,9 +189,9 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
       assert.equal(kept.status, 200);
       assert.deepEqual(
         {
-          date: (kept.data.entry as Entry).date,
-          amount: (kept.data.entry as Entry).amount,
-          memo: (kept.data.entry as Entry).memo,
+          date: (kept.data['entry'] as Entry).date,
+          amount: (kept.data['entry'] as Entry).amount,
+          memo: (kept.data['entry'] as Entry).memo,
         },
         { date: '2026-11-03', amount: 7000, memo: '영화' },
       );
@@ -228,7 +229,7 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
           categoryId: ids['expense/교통'],
         },
       });
-      const entry = data.entry as Entry;
+      const entry = data['entry'] as Entry;
       const removed = await call(`/api/ledger/entries/${entry.id}`, { method: 'DELETE' });
       assert.equal(removed.status, 204);
       const again = await call(`/api/ledger/entries/${entry.id}`, { method: 'DELETE' });
@@ -240,7 +241,7 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
       });
       assert.equal(missing.status, 404);
       const { data: list } = await call('/api/ledger/entries');
-      assert.deepEqual(list.entries, []);
+      assert.deepEqual(list['entries'], []);
     });
   });
 
@@ -263,22 +264,27 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
          VALUES ($1, $2, 1000, $3, $4, $5) RETURNING id`,
           [date, kind, categoryId, merchant, memo],
         );
-        return Number(rows[0].id);
+        return Number(must(rows[0]).id);
       };
-      const octLast = await add('2026-10-31', 'expense', ids['expense/식비'], '편의점');
-      const novFirst = await add('2026-11-01', 'expense', ids['expense/식비'], '스타벅스 강남점');
-      const salary = await add('2026-11-15', 'income', ids['income/급여'], '', '11월 급여');
+      const octLast = await add('2026-10-31', 'expense', must(ids['expense/식비']), '편의점');
+      const novFirst = await add(
+        '2026-11-01',
+        'expense',
+        must(ids['expense/식비']),
+        '스타벅스 강남점',
+      );
+      const salary = await add('2026-11-15', 'income', must(ids['income/급여']), '', '11월 급여');
       const loose = await add('2026-11-20', 'expense', null, '', '100% 환불_대기');
-      const novLast = await add('2026-11-30', 'expense', ids['expense/교통'], 'STARBUCKS');
-      await add('2026-12-01', 'expense', ids['expense/식비']);
+      const novLast = await add('2026-11-30', 'expense', must(ids['expense/교통']), 'STARBUCKS');
+      await add('2026-12-01', 'expense', must(ids['expense/식비']));
 
       await withApi(pool, async (call) => {
         const listed = async (query: string) => {
           const response = await call(`/api/ledger/entries?${query}`);
           assert.equal(response.status, 200, JSON.stringify(response.data));
           return {
-            ids: (response.data.entries as Entry[]).map((entry) => entry.id),
-            total: response.data.total,
+            ids: (response.data['entries'] as Entry[]).map((entry) => entry.id),
+            total: response.data['total'],
           };
         };
         assert.deepEqual(await listed('from=2026-11-01&to=2026-11-30'), {
@@ -301,17 +307,21 @@ test('ledger entries against the real database', { skip: !url }, async (t) => {
 
         const first = await call('/api/ledger/entries?size=4');
         assert.deepEqual(
-          { total: first.data.total, page: first.data.page, pageSize: first.data.pageSize },
+          {
+            total: first.data['total'],
+            page: first.data['page'],
+            pageSize: first.data['pageSize'],
+          },
           { total: 6, page: 1, pageSize: 4 },
         );
-        assert.equal((first.data.entries as Entry[]).length, 4);
+        assert.equal((first.data['entries'] as Entry[]).length, 4);
         const second = await listed('size=4&page=2');
         assert.deepEqual(second, { ids: [novFirst, octLast], total: 6 });
         assert.deepEqual(await listed('size=4&page=3'), { ids: [], total: 6 });
         // The uncategorized list for bulk classification is unchanged.
         const { data } = await call('/api/ledger/entries?uncategorized=true');
         assert.deepEqual(
-          (data.entries as Entry[]).map((entry) => entry.id),
+          (data['entries'] as Entry[]).map((entry) => entry.id),
           [loose],
         );
       });

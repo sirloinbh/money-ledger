@@ -85,7 +85,7 @@ test(
         body: body('2026-03', { payDate: '2026-03-25' }),
       });
       assert.equal(created.status, 201);
-      const first = created.data.payslip as Payslip;
+      const first = created.data['payslip'] as Payslip;
       assert.equal(first.netPay, 2_651_000);
 
       const entries = await pool.query(
@@ -109,7 +109,7 @@ test(
         body: body('2026-04', { netPay: 2_000_000 }),
       });
       assert.equal(wrong.status, 422);
-      assert.match(String(wrong.data.error), /do not add up/);
+      assert.match(String(wrong.data['error']), /do not add up/);
       // A bonus needs a name, a standard name cannot be a bonus, a month must be valid.
       for (const bad of [
         { lines: [{ kind: 'bonus', code: 'other', amount: 1 }] },
@@ -134,7 +134,7 @@ test(
         }),
       });
       assert.equal(edited.status, 200);
-      const after = edited.data.payslip as Payslip;
+      const after = edited.data['payslip'] as Payslip;
       assert.equal(after.entryId, first.entryId);
       assert.equal(after.totalPay, 3_200_000);
       const entry = await pool.query(
@@ -159,7 +159,7 @@ test(
       await api('/api/ledger/payslips', { method: 'POST', body: body('2026-04') });
       await api('/api/ledger/payslips', { method: 'POST', body: body('2025-12') }); // another year
       const list = await api('/api/ledger/payslips?year=2026');
-      assert.deepEqual(list.data.yearToDate, {
+      assert.deepEqual(list.data['yearToDate'], {
         count: 2,
         totalPay: 3_200_000 + 3_000_000,
         tax: 220_000,
@@ -170,9 +170,9 @@ test(
 
       // The card deduction estimate offers the year-to-date pay as the total salary.
       const card = await api('/api/ledger/tax/card-deduction?year=2026');
-      assert.equal(card.data.payslipTotal, 6_200_000);
+      assert.equal(card.data['payslipTotal'], 6_200_000);
       const none = await api('/api/ledger/tax/card-deduction?year=2024');
-      assert.equal(none.data.payslipTotal, null);
+      assert.equal(none.data['payslipTotal'], null);
 
       // Deleting a payslip deletes its salary entry; an unknown one is 404.
       const removed = await api(`/api/ledger/payslips/${first.id}`, { method: 'DELETE' });

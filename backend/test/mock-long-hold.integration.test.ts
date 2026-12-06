@@ -8,6 +8,7 @@ import { runLongHoldTick, seoulClock } from '../src/mock/long-hold.js';
 import type { KisSource } from '../src/prices/kis.js';
 import { fakeKis } from '../src/prices/kis-fake.js';
 import { resetDatabase, withApi } from './helpers.js';
+import { absent, must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #310 The morning keep-or-sell question of each long hold, with a fake clock.
@@ -35,11 +36,11 @@ test('the morning keep-or-sell question against the real database', { skip: !url
       `INSERT INTO securities (market, symbol, name, kind, currency, active)
        VALUES ('KOSPI', '005930', '삼성전자', 'stock', 'KRW', true) RETURNING id`,
     );
-    securityId = Number(security.rows[0].id);
+    securityId = Number(must(security.rows[0]).id);
     const account = await pool.query<{ id: string }>(
       'INSERT INTO mock_accounts (initial_cash_krw, cash_krw, fee_rate) VALUES (10000000, 10000000, 0.00015) RETURNING id',
     );
-    accountId = Number(account.rows[0].id);
+    accountId = Number(must(account.rows[0]).id);
   };
   /** A position bought on `day` (KST) with the given strategy; each costs about 1.4M won (20 shares). */
   const position = async (day: string, strategy: 'undecided' | 'day_trade' | 'long_hold') => {
@@ -61,9 +62,9 @@ test('the morning keep-or-sell question against the real database', { skip: !url
        VALUES ($1, $2, $3, 20, $4, CASE WHEN $4 = 'undecided' THEN NULL ELSE now() END,
          CASE WHEN $4 = 'undecided' THEN NULL ELSE 'web' END, ($5::date + time '10:00') AT TIME ZONE 'Asia/Seoul')
        RETURNING id`,
-      [accountId, securityId, order.rows[0].id, strategy, day],
+      [accountId, securityId, must(order.rows[0]).id, strategy, day],
     );
-    return Number(made.rows[0].id);
+    return Number(must(made.rows[0]).id);
   };
   const questions = async () =>
     (
@@ -78,11 +79,13 @@ test('the morning keep-or-sell question against the real database', { skip: !url
     ).rows;
   const cashOf = async () =>
     Number(
-      (
-        await pool.query<{ c: string }>('SELECT cash_krw AS c FROM mock_accounts WHERE id = $1', [
-          accountId,
-        ])
-      ).rows[0].c,
+      must(
+        (
+          await pool.query<{ c: string }>('SELECT cash_krw AS c FROM mock_accounts WHERE id = $1', [
+            accountId,
+          ])
+        ).rows[0],
+      ).c,
     );
   const tick = (at: string, source: KisSource | undefined = kis) => {
     clock = kst(at);
@@ -122,7 +125,7 @@ test('the morning keep-or-sell question against the real database', { skip: !url
         pool,
         async (call) => {
           const list = await call(`/api/mock/accounts/${accountId}/next-day-questions`);
-          const found = list.data.questions as Question[];
+          const found = list.data['questions'] as Question[];
           assert.deepEqual(
             found.map((q) => [q.positionId, q.status]),
             [[hold, 'open']],
@@ -155,7 +158,10 @@ test('the morning keep-or-sell question against the real database', { skip: !url
         const kept = await call(path, { method: 'POST', body: { answer: 'keep' } });
         assert.equal(kept.status, 200);
         assert.deepEqual(
-          [(kept.data.question as Question).status, (kept.data.question as Question).answerSource],
+          [
+            (kept.data['question'] as Question).status,
+            (kept.data['question'] as Question).answerSource,
+          ],
           ['kept', 'web'],
         );
         const again = await call(path, { method: 'POST', body: { answer: 'sell' } });
@@ -184,7 +190,10 @@ test('the morning keep-or-sell question against the real database', { skip: !url
         });
         assert.equal(sold.status, 200);
         assert.deepEqual(
-          [(sold.data.question as Question).status, (sold.data.question as Question).answerSource],
+          [
+            (sold.data['question'] as Question).status,
+            (sold.data['question'] as Question).answerSource,
+          ],
           ['sold', 'kakao'],
         );
         // 20 × 70,000 = 1,400,000; fee round(210) = 210; tax round(2,800) = 2,800.
@@ -208,7 +217,7 @@ test('the morning keep-or-sell question against the real database', { skip: !url
           method: 'POST',
           body: { answer: 'sell' },
         });
-        assert.equal((queued.data.question as Question).status, 'sell_queued');
+        assert.equal((queued.data['question'] as Question).status, 'sell_queued');
         assert.equal(await cashOf(), 10_000_000);
       },
       { today, now, kis },
@@ -217,7 +226,7 @@ test('the morning keep-or-sell question against the real database', { skip: !url
     assert.equal(await cashOf(), 10_000_000);
     assert.equal((await tick('2026-11-25 09:00')).sold, 1);
     assert.equal(await cashOf(), 10_000_000 + 1_400_000 - 210 - 2_800);
-    assert.equal((await questions())[0].status, 'sold');
+    assert.equal(must((await questions())[0]).status, 'sold');
     assert.equal((await tick('2026-11-25 09:01')).sold, 0, 'sold once');
   });
 
@@ -239,7 +248,7 @@ test('the morning keep-or-sell question against the real database', { skip: !url
           body: { answer: 'sell' },
         });
         assert.equal(
-          (answer.data.question as Question).status,
+          (answer.data['question'] as Question).status,
           'sell_queued',
           'the market could not fill it yet',
         );
@@ -249,7 +258,7 @@ test('the morning keep-or-sell question against the real database', { skip: !url
     assert.equal((await tick('2026-11-25 10:00', closedKis)).sold, 0);
     assert.equal(await cashOf(), 10_000_000);
     assert.equal((await tick('2026-11-25 15:30', closedKis)).closed, 1);
-    assert.equal((await questions())[0].status, 'expired');
+    assert.equal(must((await questions())[0]).status, 'expired');
     const open = await pool.query('SELECT 1 FROM mock_positions WHERE closed_at IS NULL');
     assert.equal(open.rowCount, 1, 'the position is kept');
   });
@@ -260,7 +269,7 @@ test('the morning keep-or-sell question against the real database', { skip: !url
     await tick('2026-11-25 08:30');
     assert.equal((await tick('2026-11-25 14:59')).closed, 0);
     assert.equal((await tick('2026-11-25 15:00')).closed, 1);
-    const [row] = await questions();
+    const [row = absent('row')] = await questions();
     assert.deepEqual([row.status, row.answer_source], ['kept', 'auto']);
     clock = kst('2026-11-25 15:01');
     await withApi(
@@ -280,7 +289,7 @@ test('the morning keep-or-sell question against the real database', { skip: !url
       "UPDATE mock_position_questions SET status = 'open', answered_at = NULL, answer_source = NULL",
     );
     assert.equal((await tick('2026-11-26 08:00')).closed, 1);
-    assert.equal((await questions())[0].status, 'kept');
+    assert.equal(must((await questions())[0]).status, 'kept');
   });
 
   await t.test('no question on a weekend or a listed holiday', async () => {

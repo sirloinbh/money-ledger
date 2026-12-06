@@ -9,7 +9,9 @@ export function readCardSheet(file: Buffer): string[][] {
   const book = read(file, { type: 'buffer', cellFormula: false, cellHTML: false, bookVBA: false });
   const name = book.SheetNames[0];
   if (!name) throw new Error('The file has no sheet');
-  const rows = utils.sheet_to_json<unknown[]>(book.Sheets[name], {
+  const sheet = book.Sheets[name];
+  if (!sheet) throw new Error('The file has no sheet');
+  const rows = utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
     raw: false,
     defval: '',

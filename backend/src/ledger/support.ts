@@ -79,7 +79,10 @@ async function supportSummary(db: Pick<Pool, 'query'>, year: number) {
   let total = 0;
   for (const row of rows) {
     if (row.month === null) total = won(row.total);
-    else months[row.month - 1].total = won(row.total);
+    else {
+      const month = months[row.month - 1];
+      if (month) month.total = won(row.total);
+    }
   }
   const programs = programRows.rows.map((row) => ({
     program: row.program,

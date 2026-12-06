@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Share } from './lib/share-target';
 import { SharePage } from './share';
+import { must } from './test/must';
 import { renderWithQuery } from './test/query';
 
 // #1318 The /share route: a shared text prefills the memo, a shared photo becomes the receipt, and nothing is written
@@ -17,7 +18,7 @@ vi.mock('./lib/share-target', () => ({
 }));
 
 const health = { state: 'ok', today: '2026-12-05' } as const;
-let requests: { method: string; url: string; type?: string; body: unknown }[];
+let requests: { method: string; url: string; type?: string | undefined; body: unknown }[];
 let photoFails: boolean;
 
 const share = (patch: Partial<Share> = {}): Share => ({
@@ -103,7 +104,9 @@ test('saves the payment with the shared photo as its receipt', async () => {
   fireEvent.change(await screen.findByLabelText('Amount (KRW)'), { target: { value: '4,500' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
   expect(await screen.findByText('Expense ₩4,500 recorded with the receipt photo')).toBeTruthy();
-  const [entry, receipt] = writes();
+  const [entryWrite, receiptWrite] = writes();
+  const entry = must(entryWrite);
+  const receipt = must(receiptWrite);
   expect(entry.url).toBe('/api/ledger/entries');
   expect(entry.body).toMatchObject({
     amount: 4500,

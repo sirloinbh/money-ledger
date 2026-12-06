@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { resetDatabase, runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -54,7 +55,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
       await withApi(pool, async (call) => {
         const created = await call(path, { method: 'POST', body: gym });
         assert.equal(created.status, 201);
-        assert.deepEqual((created.data.asset as Asset).prepaid, {
+        assert.deepEqual((created.data['asset'] as Asset).prepaid, {
           kind: 'period',
           amountKrw: 270_000,
           startsOn: '2026-01-01',
@@ -62,7 +63,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
           usedKrw: 0,
         });
         const valueOn = async (asOf: string) =>
-          ((await call(`${path}?asOf=${asOf}`)).data.assets as Asset[])[0].currentValueKrw;
+          must(((await call(`${path}?asOf=${asOf}`)).data['assets'] as Asset[])[0]).currentValueKrw;
         assert.equal(await valueOn('2025-12-31'), 270_000); // before the start
         assert.equal(await valueOn('2026-01-01'), 270_000); // all 90 days left
         assert.equal(await valueOn('2026-01-02'), 267_000); // 89 days
@@ -90,7 +91,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
         },
       });
       const { data } = await call(`${path}?asOf=2026-01-02`);
-      assert.equal((data.assets as Asset[])[0].currentValueKrw, 3);
+      assert.equal(must((data['assets'] as Asset[])[0]).currentValueKrw, 3);
     });
   });
 
@@ -100,13 +101,13 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
       await reset();
       await withApi(pool, async (call) => {
         const { data } = await call(path, { method: 'POST', body: salon });
-        const id = (data.asset as Asset).id;
+        const id = (data['asset'] as Asset).id;
         const use = (body: object) => call(`${path}/${id}/usages`, { method: 'POST', body });
 
         const first = await use({ usedOn: '2026-02-01', amountKrw: 50_000, memo: ' 커트 ' });
         assert.equal(first.status, 201);
         assert.deepEqual(
-          { ...(first.data.usage as Usage), id: 0 },
+          { ...(first.data['usage'] as Usage), id: 0 },
           {
             id: 0,
             usedOn: '2026-02-01',
@@ -131,7 +132,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
         assert.equal((await use({ usedOn: '2026-03-02', amountKrw: 50_000 })).status, 201); // exactly the rest
 
         const valueOn = async (asOf: string) =>
-          ((await call(`${path}?asOf=${asOf}`)).data.assets as Asset[])[0];
+          must(((await call(`${path}?asOf=${asOf}`)).data['assets'] as Asset[])[0]);
         assert.equal((await valueOn('2026-01-31')).currentValueKrw, 300_000); // before any use
         assert.equal((await valueOn('2026-02-15')).currentValueKrw, 250_000);
         assert.equal((await valueOn('2026-02-15')).prepaid?.usedKrw, 50_000);
@@ -139,7 +140,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
 
         const list = await call(`${path}/${id}/usages`);
         assert.deepEqual(
-          (list.data.usages as Usage[]).map((usage) => usage.usedOn),
+          (list.data['usages'] as Usage[]).map((usage) => usage.usedOn),
           ['2026-03-02', '2026-03-01', '2026-02-01'], // newest first
         );
       });
@@ -153,7 +154,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
         method: 'POST',
         body: { ...salon, prepaid: { kind: 'amount', amountKrw: 10_000 } },
       });
-      const id = (data.asset as Asset).id;
+      const id = (data['asset'] as Asset).id;
       const results = await Promise.all(
         Array.from({ length: 5 }, () =>
           call(`${path}/${id}/usages`, {
@@ -176,9 +177,9 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
           prepaid: { kind: 'amount', amountKrw: 100_000, expiresOn: '2026-06-30' },
         },
       });
-      const id = (data.asset as Asset).id;
+      const id = (data['asset'] as Asset).id;
       const valueOn = async (asOf: string) =>
-        ((await call(`${path}?asOf=${asOf}`)).data.assets as Asset[])[0].currentValueKrw;
+        must(((await call(`${path}?asOf=${asOf}`)).data['assets'] as Asset[])[0]).currentValueKrw;
       assert.equal(await valueOn('2026-06-30'), 100_000);
       assert.equal(await valueOn('2026-07-01'), 0);
       const late = await call(`${path}/${id}/usages`, {
@@ -201,14 +202,14 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
       async (call) => {
         await call(path, { method: 'POST', body: gym });
         const { data } = await call(path, { method: 'POST', body: salon });
-        await call(`${path}/${(data.asset as Asset).id}/usages`, {
+        await call(`${path}/${(data['asset'] as Asset).id}/usages`, {
           method: 'POST',
           body: { usedOn: '2026-02-01', amountKrw: 30_000 },
         });
         const list = await call(path);
-        assert.equal(list.data.asOf, '2026-02-15');
+        assert.equal(list.data['asOf'], '2026-02-15');
         // 45 of 90 days left: 135,000; 300,000 - 30,000 = 270,000.
-        assert.deepEqual(list.data.totals, {
+        assert.deepEqual(list.data['totals'], {
           assetsKrw: 405_000,
           debtsKrw: 0,
           netKrw: 405_000,
@@ -225,7 +226,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
       await reset();
       await withApi(pool, async (call) => {
         const pass = await call(path, { method: 'POST', body: gym });
-        const passUse = await call(`${path}/${(pass.data.asset as Asset).id}/usages`, {
+        const passUse = await call(`${path}/${(pass.data['asset'] as Asset).id}/usages`, {
           method: 'POST',
           body: { usedOn: '2026-01-05', amountKrw: 1 },
         });
@@ -235,16 +236,19 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
         });
 
         const { data } = await call(path, { method: 'POST', body: salon });
-        const id = (data.asset as Asset).id;
+        const id = (data['asset'] as Asset).id;
         const created = await call(`${path}/${id}/usages`, {
           method: 'POST',
           body: { usedOn: '2026-02-01', amountKrw: 1000 },
         });
-        const usageId = (created.data.usage as Usage).id;
+        const usageId = (created.data['usage'] as Usage).id;
         // The use belongs to this asset only.
-        const elsewhere = await call(`${path}/${(pass.data.asset as Asset).id}/usages/${usageId}`, {
-          method: 'DELETE',
-        });
+        const elsewhere = await call(
+          `${path}/${(pass.data['asset'] as Asset).id}/usages/${usageId}`,
+          {
+            method: 'DELETE',
+          },
+        );
         assert.equal(elsewhere.status, 404);
         assert.equal(
           (await call(`${path}/${id}/usages/${usageId}`, { method: 'DELETE' })).status,
@@ -271,7 +275,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
       await reset();
       await withApi(pool, async (call) => {
         const { data } = await call(path, { method: 'POST', body: salon });
-        const id = (data.asset as Asset).id;
+        const id = (data['asset'] as Asset).id;
         await call(`${path}/${id}/usages`, {
           method: 'POST',
           body: { usedOn: '2026-02-01', amountKrw: 120_000 },
@@ -294,7 +298,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
           prepaid: { kind: 'amount', amountKrw: 400_000 },
         });
         assert.equal(renamed.status, 200);
-        assert.equal((renamed.data.asset as Asset).currentValueKrw, 280_000);
+        assert.equal((renamed.data['asset'] as Asset).currentValueKrw, 280_000);
         const missing = await call(`${path}/999999`, { method: 'PUT', body: salon });
         assert.equal(missing.status, 404);
         assert.deepEqual(missing.data, { error: 'Asset not found' });
@@ -347,7 +351,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
           method: 'POST',
           body: { ...salon, prepaid: { kind: 'amount', amountKrw: 10_000 } },
         });
-        const id = (data.asset as Asset).id;
+        const id = (data['asset'] as Asset).id;
         await call(`${path}/${id}/usages`, {
           method: 'POST',
           body: { usedOn: '2026-02-01', amountKrw: 6_000 },
@@ -398,7 +402,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
       await reset();
       await withApi(pool, async (call) => {
         const { data } = await call(path, { method: 'POST', body: salon });
-        const id = (data.asset as Asset).id;
+        const id = (data['asset'] as Asset).id;
         await call(`${path}/${id}/usages`, {
           method: 'POST',
           body: { usedOn: '2026-02-01', amountKrw: 100_000 },
@@ -457,7 +461,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
     const { rows } = await pool.query<{ n: number }>(
       'SELECT count(*)::int AS n FROM portfolio_assets',
     );
-    assert.equal(rows[0].n, 3);
+    assert.equal(must(rows[0]).n, 3);
     // The widened checks are still the ones 010 made.
     const checks = await pool.query<{ conname: string; def: string }>(
       `SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
@@ -465,8 +469,8 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
          AND conname IN ('portfolio_assets_quantity_or_value_check', 'portfolio_assets_asset_type_check')
        ORDER BY conname`,
     );
-    assert.match(checks.rows[0].def, /'prepaid'/);
-    assert.match(checks.rows[1].def, /prepaid_kind/);
+    assert.match(must(checks.rows[0]).def, /'prepaid'/);
+    assert.match(must(checks.rows[1]).def, /prepaid_kind/);
   });
 
   await t.test('a use cannot be dated after today', async () => {
@@ -475,7 +479,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
       pool,
       async (call) => {
         const { data } = await call(path, { method: 'POST', body: salon });
-        const id = (data.asset as Asset).id;
+        const id = (data['asset'] as Asset).id;
         const use = (usedOn: string) =>
           call(`${path}/${id}/usages`, { method: 'POST', body: { usedOn, amountKrw: 1000 } });
         assert.equal((await use('2026-02-15')).status, 201); // today
@@ -495,7 +499,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
     await reset();
     await withApi(pool, async (call) => {
       const { data } = await call(path, { method: 'POST', body: salon });
-      const id = (data.asset as Asset).id;
+      const id = (data['asset'] as Asset).id;
       await call(`${path}/${id}/usages`, {
         method: 'POST',
         body: { usedOn: '2026-03-10', amountKrw: 1000 },
@@ -523,7 +527,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
           method: 'POST',
           body: { ...salon, prepaid: { kind: 'amount', amountKrw: 20_000 } },
         });
-        const id = (data.asset as Asset).id;
+        const id = (data['asset'] as Asset).id;
         await call(`${path}/${id}/usages`, {
           method: 'POST',
           body: { usedOn: '2026-02-01', amountKrw: 10_000 },
@@ -546,7 +550,7 @@ test('prepaid assets against the real database', { skip: !url }, async (t) => {
          FROM portfolio_assets a WHERE a.id = $1`,
           [id],
         );
-        assert.ok(Number(rows[0].used) <= Number(rows[0].amount));
+        assert.ok(Number(must(rows[0]).used) <= Number(must(rows[0]).amount));
       });
     },
   );

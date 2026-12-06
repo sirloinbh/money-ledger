@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { DAILY_SAVES_QUEUE, dailySavesQueue } from '../src/daily-saves.js';
 import { resetDatabase } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -27,12 +28,12 @@ test('the daily saves job against the real database', { skip: !url }, async (t) 
   await pool.query(
     `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, memo)
      VALUES ('2026-10-15', 'expense', 30000, $1, 'Lunch')`,
-    [categories[0].id],
+    [must(categories[0]).id],
   );
   await pool.query(
     `INSERT INTO ledger_fixed_costs (name, category_id, amount, day_of_month, start_month)
      VALUES ('Rent', $1, 500000, 1, '2026-11-01')`,
-    [categories[0].id],
+    [must(categories[0]).id],
   );
   await pool.query(
     `INSERT INTO portfolio_assets (name, asset_type, currency, value_krw) VALUES ('Bank account', 'cash', 'KRW', 2000000)`,

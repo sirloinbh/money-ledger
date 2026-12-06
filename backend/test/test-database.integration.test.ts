@@ -4,10 +4,11 @@ import { test } from 'node:test';
 
 import { Client } from 'pg';
 
+import { must } from './must.js';
 import { dropCopy } from './test-database.js';
 
 // #379 The drop of a test database copy waits for connections that are still closing, and falls back to FORCE.
-const source = process.env.TEST_DATABASE_URL;
+const source = process.env['TEST_DATABASE_URL'];
 
 async function scratch(t: { after: (fn: () => Promise<void>) => void }) {
   const admin = new URL(source!);
@@ -60,7 +61,7 @@ test(
     }
     assert.equal(await copy.exists(), false);
     assert.equal(lines.length, 1);
-    assert.match(lines[0], /dropping it with FORCE/);
+    assert.match(must(lines[0]), /dropping it with FORCE/);
   },
 );
 

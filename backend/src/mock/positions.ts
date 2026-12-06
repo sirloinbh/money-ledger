@@ -5,6 +5,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON } from '../contract.js';
+import { onlyRow, requireRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import type { KisSource } from '../prices/kis.js';
@@ -87,7 +88,7 @@ export async function allInQuantity(db: Db, cash: string, ask: string, feeRate: 
      WHERE q * $2::numeric + round(q * $2::numeric * $3::numeric) <= $1::numeric`,
     [cash, ask, feeRate],
   );
-  return rows[0].quantity;
+  return onlyRow(rows).quantity;
 }
 
 type Amounts = { amount: string; fee: string; tax: string };
@@ -99,7 +100,7 @@ async function amountsOf(db: Db, quantity: string, price: string, feeRate: strin
      FROM (SELECT round($1::numeric * $2::numeric) AS a) t`,
     [quantity, price, feeRate, SALE_TAX_RATE],
   );
-  return rows[0];
+  return onlyRow(rows);
 }
 
 type PositionRow = {
@@ -299,16 +300,19 @@ export async function buyAllIn(
         day,
         amounts.amount,
         amounts.fee,
-        cash.rows[0].cash_krw,
+        onlyRow(cash.rows).cash_krw,
       ],
     );
     const position = await client.query<{ id: number }>(
       `INSERT INTO mock_positions (account_id, security_id, buy_order_id, quantity) VALUES ($1, $2, $3, $4)
        RETURNING id`,
-      [accountId, body.securityId, order.rows[0].id, quantity],
+      [accountId, body.securityId, onlyRow(order.rows).id, quantity],
     );
     await saveSnapshot(client, accountId, day, day);
-    return { position: await positionById(client, position.rows[0].id), created: true };
+    return {
+      position: requireRow(await positionById(client, onlyRow(position.rows).id)),
+      created: true,
+    };
   });
 }
 
@@ -340,10 +344,10 @@ export async function sellPosition(
       'SELECT closed_at, quantity FROM mock_positions WHERE id = $1 FOR UPDATE',
       [positionId],
     );
-    if (locked.rows[0].closed_at !== null) {
+    if (onlyRow(locked.rows).closed_at !== null) {
       throw new HttpError(409, 'This position is already sold');
     }
-    const quantity = locked.rows[0].quantity;
+    const quantity = onlyRow(locked.rows).quantity;
     const amounts = await amountsOf(client, quantity, bid, account.fee_rate);
     const gain = BigInt(amounts.amount) - BigInt(amounts.fee) - BigInt(amounts.tax);
     if (BigInt(account.cash_krw) + gain > maxWon) {
@@ -382,7 +386,7 @@ export async function sellPosition(
         amounts.amount,
         amounts.fee,
         amounts.tax,
-        cash.rows[0].cash_krw,
+        onlyRow(cash.rows).cash_krw,
       ],
     );
     // The net gain is worked out in SQL numeric from the two orders: cash after fee and tax minus the buy cost.
@@ -396,10 +400,10 @@ export async function sellPosition(
              JOIN mock_orders s ON s.id = $2
              WHERE q.id = $1) x
        WHERE p.id = $1`,
-      [positionId, order.rows[0].id, reason],
+      [positionId, onlyRow(order.rows).id, reason],
     );
     await saveSnapshot(client, open.account_id, day, day);
-    return toPosition(await positionById(client, positionId));
+    return toPosition(requireRow(await positionById(client, positionId)));
   });
 }
 

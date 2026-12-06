@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { fakeSources } from '../src/prices/fake.js';
 import { trackedUsSecurities } from '../src/prices/store.js';
 import { resetDatabase, withApi } from './helpers.js';
+import { absent, must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #184 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -69,11 +70,11 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
   const create = async (call: Call, body: object) => {
     const response = await call(assets, { method: 'POST', body });
     assert.equal(response.status, 201, JSON.stringify(response.data));
-    return response.data.asset as Asset & { id: number };
+    return response.data['asset'] as Asset & { id: number };
   };
   const list = async (call: Call, asOf?: string) => {
     const { data } = await call(asOf ? `${assets}?asOf=${asOf}` : assets);
-    return { assets: data.assets as Asset[], totals: data.totals as Totals };
+    return { assets: data['assets'] as Asset[], totals: data['totals'] as Totals };
   };
   // #187 The fetch on link runs after the answer. Tests collect it and wait for it (`settle`), so a fetch
   // never lands after its test has checked or the next one has reset the tables.
@@ -129,11 +130,11 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
       assert.deepEqual([asset.costKrw, asset.profitKrw, asset.returnPercent], [null, null, null]);
 
       // An earlier reference date uses the close of that time; 6 days old is delayed.
-      const before = (await list(call, '2026-11-04')).assets[0];
+      const before = must((await list(call, '2026-11-04')).assets[0]);
       assert.equal(before.currentValueKrw, 700_000);
       assert.equal(before.price?.date, '2026-11-03');
       assert.equal(before.price?.stale, false);
-      const late = (await list(call, '2026-11-11')).assets[0];
+      const late = must((await list(call, '2026-11-11')).assets[0]);
       assert.equal(late.price?.stale, true);
       assert.equal(late.currentValueKrw, 715_000);
       assert.equal((await list(call)).totals.assetsKrw, 715_000);
@@ -153,7 +154,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
           type: 'stock',
           currency: 'USD',
           quantity: '1',
-          securityId: ids.AAPL,
+          securityId: ids['AAPL'],
         });
         const bought = await call(`${assets}/${asset.id}/trades`, {
           method: 'POST',
@@ -168,7 +169,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
           },
         });
         assert.equal(bought.status, 201, JSON.stringify(bought.data));
-        const [held] = (await list(call)).assets;
+        const [held = absent('held')] = (await list(call)).assets;
         // 2 × 110.25 × 1400.5 = 308,810.25 → 308,810 (rounded once). Cost 2 × 100 × 1300 + 1,000 fee.
         assert.equal(held.currentValueForeign, '220.5000');
         assert.equal(held.currentValueKrw, 308_810);
@@ -188,7 +189,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
             fxRate: '1400',
           },
         });
-        const [sold] = (await list(call)).assets;
+        const [sold = absent('sold')] = (await list(call)).assets;
         assert.deepEqual(
           [sold.quantity, sold.currentValueKrw, sold.costKrw, sold.profitKrw, sold.returnPercent],
           [null, 0, 0, 0, null],
@@ -274,7 +275,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
           type: 'stock',
           currency: 'USD',
           quantity: '1',
-          securityId: ids.MSFT,
+          securityId: ids['MSFT'],
         });
         assert.deepEqual([asset.price, asset.valueIssue], [null, 'no_price']);
         const { totals } = await list(call);
@@ -298,11 +299,11 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
             currency: 'USD',
             quantity: '10',
             valueForeign: '5000000',
-            securityId: ids.MSFT,
+            securityId: ids['MSFT'],
           },
         });
         assert.equal(refused.status, 400);
-        assert.match(String(refused.data.error), /so do not enter a valuation/);
+        assert.match(String(refused.data['error']), /so do not enter a valuation/);
         const linked = await call(`${assets}/${old.id}`, {
           method: 'PUT',
           body: {
@@ -310,20 +311,20 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
             type: 'stock',
             currency: 'USD',
             quantity: '10',
-            securityId: ids.MSFT,
+            securityId: ids['MSFT'],
           },
         });
         assert.equal(linked.status, 200, JSON.stringify(linked.data));
-        const after = linked.data.asset as Asset;
+        const after = linked.data['asset'] as Asset;
         assert.deepEqual([after.currentValueKrw, after.valueIssue], [null, 'no_price']);
         assert.equal((await list(call)).totals.assetsKrw, 0);
 
         const noQuantity = await call(assets, {
           method: 'POST',
-          body: { name: '수량 없음', type: 'stock', currency: 'USD', securityId: ids.MSFT },
+          body: { name: '수량 없음', type: 'stock', currency: 'USD', securityId: ids['MSFT'] },
         });
         assert.equal(noQuantity.status, 400);
-        assert.equal(noQuantity.data.error, 'Enter a quantity to link a security');
+        assert.equal(noQuantity.data['error'], 'Enter a quantity to link a security');
       });
     },
   );
@@ -338,9 +339,9 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
         quantity: '1',
         manualPrice: { price: '1000', pricedOn: '2026-11-09' },
       });
-      const [before] = (await list(call, '2026-11-08')).assets;
+      const [before = absent('before')] = (await list(call, '2026-11-08')).assets;
       assert.deepEqual([before.price, before.valueIssue], [null, 'no_price']);
-      const [on] = (await list(call, '2026-11-09')).assets;
+      const [on = absent('on')] = (await list(call, '2026-11-09')).assets;
       assert.equal(on.currentValueKrw, 1000);
     });
   });
@@ -359,7 +360,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
             type: 'stock',
             currency: 'USD',
             quantity: '2',
-            securityId: ids.AAPL,
+            securityId: ids['AAPL'],
           });
           assert.equal(asset.valueIssue, 'no_price');
           await settle();
@@ -379,7 +380,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
     const count = await pool.query<{ n: number }>(
       'SELECT count(*)::int AS n FROM portfolio_assets',
     );
-    assert.equal(count.rows[0].n, 1);
+    assert.equal(must(count.rows[0]).n, 1);
   });
 
   await t.test('a stopped security is valued at its last close', async () => {
@@ -409,18 +410,18 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
           type: 'stock',
           currency: 'USD',
           quantity: '2',
-          securityId: ids.AAPL,
+          securityId: ids['AAPL'],
         });
         // #187 The save answers before the fetch; the next list load has the close.
         assert.equal(asset.valueIssue, 'no_price');
         await settle();
-        const [listed] = (await list(call)).assets;
+        const [listed = absent('listed')] = (await list(call)).assets;
         assert.equal(listed.price?.source, 'close');
         assert.equal(listed.price?.currency, 'USD');
         const calls = await pool.query<{ n: number }>(
           'SELECT count(*)::int AS n FROM price_api_calls',
         );
-        assert.equal(calls.rows[0].n, 1);
+        assert.equal(must(calls.rows[0]).n, 1);
 
         // Saving again with closes stored does not fetch again.
         const again = await call(`${assets}/${asset.id}`, {
@@ -430,14 +431,14 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
             type: 'stock',
             currency: 'USD',
             quantity: '2',
-            securityId: ids.AAPL,
+            securityId: ids['AAPL'],
           },
         });
         assert.equal(again.status, 200, JSON.stringify(again.data));
         const after = await pool.query<{ n: number }>(
           'SELECT count(*)::int AS n FROM price_api_calls',
         );
-        assert.equal(after.rows[0].n, 1);
+        assert.equal(must(after.rows[0]).n, 1);
       }, fakeSources());
 
       // Held and linked: on the daily fetch. Without a quantity it is not a holding.
@@ -464,7 +465,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
           type: 'stock',
           currency: 'USD',
           quantity: '2',
-          securityId: ids.AAPL,
+          securityId: ids['AAPL'],
         });
         assert.equal(asset.valueIssue, 'no_price');
       },
@@ -496,13 +497,13 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
         type: 'stock',
         currency: 'USD',
         quantity: '2',
-        securityId: ids.AAPL,
+        securityId: ids['AAPL'],
       });
       assert.equal(asset.valueIssue, 'no_price');
       assert.equal(pending.length, 1);
       release();
       await settle();
-      const [listed] = (await list(call)).assets;
+      const [listed = absent('listed')] = (await list(call)).assets;
       assert.equal(listed.price?.source, 'close');
       assert.equal(listed.valueIssue, null);
     }, sources);
@@ -520,7 +521,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
         ],
         [{ ...base, securityId: 999_999 }, 'The security to link was not found'],
         [
-          { ...base, securityId: ids.AAPL },
+          { ...base, securityId: ids['AAPL'] },
           "The security's currency (USD) must match the asset's currency",
         ],
         [
@@ -553,7 +554,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
       for (const [body, message] of cases) {
         const response = await post(body);
         assert.equal(response.status, 400, JSON.stringify(body));
-        assert.match(String(response.data.error), new RegExp(message.replace(/[()]/g, '\\$&')));
+        assert.match(String(response.data['error']), new RegExp(message.replace(/[()]/g, '\\$&')));
       }
       // A whole won price written with zero decimals is fine.
       const ok = await post({ ...base, manualPrice: { price: '1000.00', pricedOn: today } });
@@ -572,7 +573,10 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
         manualPrice: { price: '9999999999999999', pricedOn: today },
       });
       const { assets: found, totals } = await list(call);
-      assert.deepEqual([found[0].currentValueKrw, found[0].valueIssue], [null, 'too_large']);
+      assert.deepEqual(
+        [must(found[0]).currentValueKrw, must(found[0]).valueIssue],
+        [null, 'too_large'],
+      );
       assert.deepEqual(totals, { ...totals, assetsKrw: 0, uncounted: 1 });
     });
   });
@@ -585,7 +589,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
          VALUES ${values}`,
       );
     await assert.rejects(
-      insert(`('a', 'stock', 'KRW', 1, ${ids.AAPL}, NULL, NULL)`),
+      insert(`('a', 'stock', 'KRW', 1, ${ids['AAPL']}, NULL, NULL)`),
       /security_fkey/,
     );
     await assert.rejects(

@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { supportCategoryName } from '../src/ledger/support.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 const url = await testDatabase();
@@ -19,32 +20,38 @@ test(
     t.after(() => pool.end());
     await pool.query('TRUNCATE ledger_entries RESTART IDENTITY CASCADE');
     const id = async (kind: string, name: string) =>
-      (
-        await pool.query<{ id: number }>(
-          'SELECT id FROM ledger_categories WHERE kind = $1 AND name = $2',
-          [kind, name],
-        )
-      ).rows[0].id;
+      must(
+        (
+          await pool.query<{ id: number }>(
+            'SELECT id FROM ledger_categories WHERE kind = $1 AND name = $2',
+            [kind, name],
+          )
+        ).rows[0],
+      ).id;
     const salary = await id('income', '급여');
     const food = await id('expense', '식비');
     const add = async (kind: string, date: string, amount: number, categoryId: number | null) =>
-      (
-        await pool.query<{ id: number }>(
-          `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, memo)
+      must(
+        (
+          await pool.query<{ id: number }>(
+            `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, memo)
            VALUES ($1, $2, $3, $4, 'm') RETURNING id`,
-          [date, kind, amount, categoryId],
-        )
-      ).rows[0].id;
+            [date, kind, amount, categoryId],
+          )
+        ).rows[0],
+      ).id;
     const deposit = await add('income', '2026-05-10', 400_000, salary);
     const plain = await add('income', '2026-05-11', 50_000, null);
     const spending = await add('expense', '2026-05-12', 9_000, food);
     const categoryOf = async (entry: number) =>
-      (
-        await pool.query<{ category_id: number | null }>(
-          'SELECT category_id FROM ledger_entries WHERE id = $1',
-          [entry],
-        )
-      ).rows[0].category_id;
+      must(
+        (
+          await pool.query<{ category_id: number | null }>(
+            'SELECT category_id FROM ledger_entries WHERE id = $1',
+            [entry],
+          )
+        ).rows[0],
+      ).category_id;
 
     await withApi(pool, async (api) => {
       const list = await api('/api/ledger/support/deposits');

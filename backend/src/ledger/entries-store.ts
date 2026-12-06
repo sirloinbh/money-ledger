@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 
+import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { ruleCategorySql } from './rules.js';
 import { loadHistory, suggester } from './suggestions.js';
@@ -26,7 +27,7 @@ export type EntryValues = {
   amount: number;
   merchant: string;
   memo: string;
-  paymentMethod?: string | null;
+  paymentMethod?: string | null | undefined;
 };
 
 export const maxClassify = 200;
@@ -53,7 +54,7 @@ export async function selectPage(
     ),
     db.query<{ total: string }>(`SELECT count(*) AS total FROM ledger_entries e ${where}`, params),
   ]);
-  return { rows: list.rows, total: Number(count.rows[0].total) };
+  return { rows: list.rows, total: Number(onlyRow(count.rows).total) };
 }
 
 /** The entries with no category (transfers excluded), newest first, for the classify screen. */
@@ -93,7 +94,7 @@ export async function insertRuled(db: Db, body: EntryValues) {
          RETURNING id`,
     [body.date, body.kind, body.amount, body.merchant, body.memo, body.paymentMethod ?? null],
   );
-  return rows[0].id;
+  return onlyRow(rows).id;
 }
 
 /** One statement: the row is written only if the category is still visible and of the same kind. */

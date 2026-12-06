@@ -10,6 +10,7 @@ import {
   parseCsv,
   toImportRows,
 } from './entry-csv-parse';
+import { must } from './test/must';
 
 const filters = {
   from: '2026-11-01',
@@ -43,7 +44,7 @@ test('CSV fields: BOM, quotes, doubled quotes, commas and line breaks inside quo
 
 test('blank rows and rows of only commas are left out, and row numbers stay those of the sheet', () => {
   const rows = parseCsv('date,amount\n\n2026-11-01,1\n,\n2026-11-02,2\n,,\n');
-  const mapping = guessMapping(rows[0]);
+  const mapping = guessMapping(must(rows[0]));
   expect(toImportRows(rows, mapping, 'expense').map((row) => [row.line, row.amount])).toEqual([
     [3, '1'],
     [5, '2'],
@@ -77,7 +78,7 @@ test('rows are cleaned for the server, and the line counts the header as 1', () 
     ['2026/11/06', '수입', '3,000,000원', 'Company'],
     ['11/07', 'spend', '1.5', ''],
   ];
-  expect(toImportRows(rows, guessMapping(rows[0]), 'expense')).toEqual([
+  expect(toImportRows(rows, guessMapping(must(rows[0])), 'expense')).toEqual([
     {
       line: 2,
       date: '2026-11-05',
@@ -101,14 +102,16 @@ test('rows are cleaned for the server, and the line counts the header as 1', () 
   ]);
   const noKind = { date: 0, kind: -1, amount: 1, category: -1, merchant: -1, memo: -1 };
   expect(
-    toImportRows(
-      [
-        ['d', 'a'],
-        ['2026-11-01', '1'],
-      ],
-      noKind,
-      'income',
-    )[0].kind,
+    must(
+      toImportRows(
+        [
+          ['d', 'a'],
+          ['2026-11-01', '1'],
+        ],
+        noKind,
+        'income',
+      )[0],
+    ).kind,
   ).toBe('income');
 });
 
@@ -120,7 +123,7 @@ test('a file that was not UTF-8 is noticed', () => {
 test('blank lines before the header are skipped, and the header is the first row with something in it', () => {
   const rows = parseCsv('\n,,\nDate,Amount\n2026-11-01,500\n');
   expect(headerIndex(rows)).toBe(2);
-  const mapping = guessMapping(rows[headerIndex(rows)]);
+  const mapping = guessMapping(must(rows[headerIndex(rows)]));
   expect([mapping.date, mapping.amount]).toEqual([0, 1]);
   expect(toImportRows(rows, mapping, 'expense').map((row) => [row.line, row.date])).toEqual([
     [4, '2026-11-01'],
@@ -141,8 +144,7 @@ test('an unclosed quote is refused with the line it opens on, not merged into on
 
 test('kind words are matched on their own keys only (#200)', () => {
   const rows = parseCsv('date,kind,amount\n2026-11-01,constructor,1\n2026-11-01,입금,2\n');
-  expect(toImportRows(rows, guessMapping(rows[0]), 'expense').map((row) => row.kind)).toEqual([
-    'constructor',
-    'income',
-  ]);
+  expect(toImportRows(rows, guessMapping(must(rows[0])), 'expense').map((row) => row.kind)).toEqual(
+    ['constructor', 'income'],
+  );
 });

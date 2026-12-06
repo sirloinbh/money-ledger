@@ -11,6 +11,7 @@ import { cardImportRouter } from '../src/ledger/card-import.js';
 import { maxPhotosPerEntry } from '../src/ledger/photos.js';
 import { memoryStorage, type ObjectStorage } from '../src/storage.js';
 import { listen, resetDatabase } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #374 Receipt photo files are removed with their rows on every path, and the limit holds under parallel uploads.
@@ -49,13 +50,13 @@ async function entryWithPhoto(pool: Pool, storage: ObjectStorage, ref: string) {
      VALUES ('2026-01-05', 'expense', 1000, 'Shop', 'woori-card', '9876', $1) RETURNING id`,
     [ref],
   );
-  const key = `receipts/${rows[0].id}/${ref}.png`;
+  const key = `receipts/${must(rows[0]).id}/${ref}.png`;
   await storage.put(key, Buffer.from('x'), 'image/png');
   await pool.query(
     "INSERT INTO ledger_entry_photos (entry_id, storage_key, content_type, byte_size) VALUES ($1, $2, 'image/png', 1)",
-    [rows[0].id, key],
+    [must(rows[0]).id, key],
   );
-  return { id: rows[0].id, key };
+  return { id: must(rows[0]).id, key };
 }
 
 test('a card import that removes an entry removes its photo files', { skip: !url }, async (t) => {
@@ -117,7 +118,7 @@ test(
     const { server, port } = await listen(createApp(pool, { photoStorage: storage }));
     t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
     const response = await fetch(
-      `http://127.0.0.1:${port}/api/ledger/entries/${photo.id}/photos/${rows[0].id}`,
+      `http://127.0.0.1:${port}/api/ledger/entries/${photo.id}/photos/${must(rows[0]).id}`,
       { method: 'DELETE' },
     );
     assert.equal(response.status, 204);

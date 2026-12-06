@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { EntryCsv } from './entry-csv';
 import { findLive, getLive } from './test/live';
+import { must } from './test/must';
 
 type Sent = { url: string; body: { rows: { line: number }[]; skipDuplicates?: boolean } };
 let sent: Sent[];
@@ -29,7 +30,7 @@ beforeEach(() => {
     'fetch',
     vi.fn((url: string, init: RequestInit = {}) => {
       sent.push({ url, body: JSON.parse(init.body as string) as Sent['body'] });
-      return answers[url]();
+      return must(answers[url])();
     }),
   );
 });
@@ -75,7 +76,7 @@ test('a statement is mapped, checked, and imported with duplicates skipped', asy
   const heading = await checked({ rows: 2, valid: 2, problems: [], duplicates: [3] });
   expect(heading).toHaveTextContent('All 2 rows can be imported');
   expect(heading).toHaveFocus();
-  expect(sent[0].body.rows).toEqual([
+  expect(must(sent[0]).body.rows).toEqual([
     {
       line: 2,
       date: '2026-11-05',
@@ -103,7 +104,7 @@ test('a statement is mapped, checked, and imported with duplicates skipped', asy
   expect(await findLive('status')).toHaveTextContent(
     'Imported 1 entry and skipped 1 likely duplicate',
   );
-  expect(sent[1].body.skipDuplicates).toBe(true);
+  expect(must(sent[1]).body.skipDuplicates).toBe(true);
   expect(onImported).toHaveBeenCalledOnce();
   expect(screen.queryByRole('group')).not.toBeInTheDocument();
   expect(screen.getByLabelText('CSV file to import')).toHaveFocus();
@@ -117,7 +118,7 @@ test('keeping the duplicates imports them too', async () => {
   answers[importPath] = () => json({ imported: 2, skipped: 0 });
   fireEvent.click(screen.getByRole('button', { name: 'Import 2 entries' }));
   expect(await findLive('status')).toHaveTextContent('Imported 2 entries');
-  expect(sent[1].body.skipDuplicates).toBe(false);
+  expect(must(sent[1]).body.skipDuplicates).toBe(false);
 });
 
 test('bad rows are listed by row number and nothing can be imported', async () => {
@@ -208,8 +209,8 @@ test('the import sends the rows that were checked', async () => {
   answers[importPath] = () => json({ imported: 2, skipped: 0 });
   fireEvent.click(screen.getByRole('button', { name: 'Import 2 entries' }));
   await findLive('status');
-  expect(sent[1].body.rows).toEqual(sent[0].body.rows);
-  expect(sent[1].body.rows.map((row) => row.line)).toEqual([2, 3]);
+  expect(must(sent[1]).body.rows).toEqual(must(sent[0]).body.rows);
+  expect(must(sent[1]).body.rows.map((row) => row.line)).toEqual([2, 3]);
 });
 
 test('an unclosed quote, an oversized file and an unreadable file are refused before sending (#200)', async () => {

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { runMigration, withApi } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #389 This file's own copy of the test DB (undefined without TEST_DATABASE_URL: the DB tests are skipped).
@@ -45,16 +46,18 @@ test('loans against the real database', { skip: !url }, async (t) => {
        VALUES ('Home loan', 'debt', 'KRW', $1) RETURNING id`,
       [owed],
     );
-    assetId = asset.rows[0].id;
+    assetId = must(asset.rows[0]).id;
   };
   const owedNow = async () =>
     Number(
-      (
-        await pool.query<{ v: string }>(
-          'SELECT value_krw::text AS v FROM portfolio_assets WHERE id = $1',
-          [assetId],
-        )
-      ).rows[0].v,
+      must(
+        (
+          await pool.query<{ v: string }>(
+            'SELECT value_krw::text AS v FROM portfolio_assets WHERE id = $1',
+            [assetId],
+          )
+        ).rows[0],
+      ).v,
     );
   const call = async (
     path: string,
@@ -87,17 +90,17 @@ test('loans against the real database', { skip: !url }, async (t) => {
       },
     });
     assert.equal(response.status, 201, JSON.stringify(response.data));
-    return response.data.loan as Loan;
+    return response.data['loan'] as Loan;
   };
   const generate = async (today: string) => {
     const response = await call('/api/ledger/loans/generate', { method: 'POST' }, today);
     assert.equal(response.status, 200, JSON.stringify(response.data));
-    return response.data.added as number;
+    return response.data['added'] as number;
   };
   const get = async (today = '2026-11-15') => {
     const response = await call('/api/ledger/loans', {}, today);
     assert.equal(response.status, 200);
-    return (response.data.loans as Loan[])[0];
+    return must((response.data['loans'] as Loan[])[0]);
   };
   const entries = async () =>
     (
@@ -119,11 +122,11 @@ test('loans against the real database', { skip: !url }, async (t) => {
       '2027-01-10 Home loan 10000',
     ]);
     assert.equal(await owedNow(), 900_000);
-    const loan = await get('2027-01-31');
+    const loan = must(await get('2027-01-31'));
     assert.equal(loan.paidMonths, 3);
     assert.equal(loan.balance, 900_000);
     assert.equal(loan.schedule.length, 9);
-    assert.equal(loan.schedule[0].month, '2027-02');
+    assert.equal(must(loan.schedule[0]).month, '2027-02');
     assert.equal(loan.schedule.at(-1)?.balanceAfter, 0);
   });
 
@@ -144,10 +147,10 @@ test('loans against the real database', { skip: !url }, async (t) => {
     async () => {
       await reset(1_000_000);
       await create({ principal: 1_000_000, repayment: 'equal_payment' });
-      const loan = await get();
+      const loan = must(await get());
       assert.equal(loan.schedule.length, 12);
-      assert.equal(loan.schedule[0].interest, 10_000);
-      assert.equal(loan.schedule[0].principal, 78_849);
+      assert.equal(must(loan.schedule[0]).interest, 10_000);
+      assert.equal(must(loan.schedule[0]).principal, 78_849);
       const total = loan.schedule.reduce((sum, row) => sum + row.principal, 0);
       assert.equal(total, 1_000_000);
       assert.equal(loan.schedule.at(-1)?.balanceAfter, 0);
@@ -165,7 +168,7 @@ test('loans against the real database', { skip: !url }, async (t) => {
       annualRate: '6',
       termMonths: 3,
     });
-    const loan = await get();
+    const loan = must(await get());
     assert.deepEqual(
       loan.schedule.map((row) => [row.interest, row.principal]),
       [
@@ -215,9 +218,9 @@ test('loans against the real database', { skip: !url }, async (t) => {
     assert.deepEqual(await entries(), ['2026-11-10 Home loan 12000', '2026-12-10 Home loan 11500']);
     // 1,200,000 - 100,000 - 120,000
     assert.equal(await owedNow(), 980_000);
-    const next = fixed.data.loan as Loan;
+    const next = fixed.data['loan'] as Loan;
     assert.equal(next.balance, 980_000);
-    assert.equal(next.paid[1].adjusted, true);
+    assert.equal(must(next.paid[1]).adjusted, true);
     // January continues from the new balance: 10 months left → 98,000 principal, interest 9,800.
     assert.equal(await generate('2027-01-31'), 1);
     assert.equal((await entries()).at(-1), '2027-01-10 Home loan 9800');
@@ -241,7 +244,7 @@ test('loans against the real database', { skip: !url }, async (t) => {
     });
     assert.equal(fixed.status, 200, JSON.stringify(fixed.data));
     assert.deepEqual(await entries(), ['2026-11-10 Home loan 3000']);
-    assert.notEqual((fixed.data.loan as Loan).paid[0].entryId, null);
+    assert.notEqual(must((fixed.data['loan'] as Loan).paid[0]).entryId, null);
     // Correcting again changes that entry instead of adding another.
     await call(`/api/ledger/loans/${loan.id}/months/2026-11`, {
       method: 'PUT',
@@ -260,7 +263,7 @@ test('loans against the real database', { skip: !url }, async (t) => {
       body: { interest: 11_000, principal: 100_000 },
     });
     assert.equal(refused.status, 409);
-    assert.equal((await get('2026-11-30')).paid[0].adjusted, false);
+    assert.equal(must((await get('2026-11-30')).paid[0]).adjusted, false);
   });
 
   await t.test('a rate change applies to the months added after it', async () => {
@@ -309,7 +312,7 @@ test('loans against the real database', { skip: !url }, async (t) => {
     );
     const wrongType = await call('/api/ledger/loans', {
       method: 'POST',
-      body: { ...base, startMonth: '2026-11', debtAssetId: cash.rows[0].id },
+      body: { ...base, startMonth: '2026-11', debtAssetId: must(cash.rows[0]).id },
     });
     assert.equal(wrongType.status, 422);
     const missing = await call('/api/ledger/loans', {
@@ -334,7 +337,7 @@ test('loans against the real database', { skip: !url }, async (t) => {
         { method: 'POST' },
         '2026-11-30',
       );
-      assert.equal(response.data.added, 1);
+      assert.equal(response.data['added'], 1);
       assert.deepEqual(await entries(), ['2026-11-10 Home loan 12000']);
     },
   );

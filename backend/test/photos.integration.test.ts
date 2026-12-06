@@ -10,6 +10,7 @@ import { exportBackup } from '../src/backup.js';
 import { maxPhotosPerEntry } from '../src/ledger/photos.js';
 import { memoryStorage } from '../src/storage.js';
 import { listen, resetDatabase } from './helpers.js';
+import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
 // #300 Receipt photos against the real database and the in-memory storage. Skipped without TEST_DATABASE_URL.
@@ -70,7 +71,7 @@ test('receipt photos against the real database', { skip: !url }, async (t) => {
     const up = await upload(entryId, jpeg);
     assert.equal(up.status, 201);
     const photoId = up.data.photo.id as number;
-    const stored = await storage.get(storage.keys()[0]);
+    const stored = await storage.get(must(storage.keys()[0]));
     assert.ok(
       !stored!.bytes.toString('latin1').includes('GPSLatitude'),
       'the stored file has no GPS',

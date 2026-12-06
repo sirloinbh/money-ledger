@@ -36,7 +36,7 @@ const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
  * dropped after the file's tests, also when they fail.
  */
 export async function testDatabase(): Promise<string | undefined> {
-  const source = process.env.TEST_DATABASE_URL;
+  const source = process.env['TEST_DATABASE_URL'];
   if (!source) return undefined;
   const template = decodeURIComponent(new URL(source).pathname.slice(1));
   const name = `${clonePrefix(template)}${process.pid}_${randomBytes(4).toString('hex')}`;

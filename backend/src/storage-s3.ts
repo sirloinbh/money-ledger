@@ -44,6 +44,6 @@ function s3Storage(bucket: string, client: S3Client = new S3Client({})): ObjectS
 
 /** The storage from the environment, or undefined when PHOTO_BUCKET is not set (photos are then off). */
 export function storageFromEnv(env: NodeJS.ProcessEnv = process.env): ObjectStorage | undefined {
-  const bucket = env.PHOTO_BUCKET?.trim();
+  const bucket = env['PHOTO_BUCKET']?.trim();
   return bucket ? s3Storage(bucket) : undefined;
 }
