@@ -106,6 +106,38 @@ export function parseAmount(text: string) {
   return wonFromDigits(text.replaceAll(',', '').trim());
 }
 
+/** The amount as typed, with thousands separators while it is only digits and commas ("12000" → "12,000"). */
+export function maskAmount(text: string) {
+  if (!/^[\d,]*$/.test(text)) return text;
+  return text.replaceAll(',', '').replace(/\B(?=(\d{3})+$)/g, ',');
+}
+
+/** What the draft keeps of typed text: digits only when it is digits and commas, otherwise the text as typed. */
+export const unmaskAmount = (text: string) =>
+  /^[\d,]*$/.test(text) ? text.replaceAll(',', '') : text;
+
+/** The day before `day` (`YYYY-MM-DD`). */
+export function dayBefore(day: string) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Up to `limit` visible categories among `choices` used by the newest entries (newest first), most recent first. */
+export function recentCategories(
+  entries: readonly { categoryId: number | null }[],
+  choices: readonly Category[],
+  limit = 5,
+) {
+  const out: Category[] = [];
+  for (const entry of entries) {
+    if (out.length >= limit) break;
+    const found = choices.find((choice) => choice.id === entry.categoryId && !choice.hidden);
+    if (found && !out.includes(found)) out.push(found);
+  }
+  return out;
+}
+
 /**
  * The categories the form offers and whether the chosen one is stale. Offered: the visible categories of the
  * draft's kind, plus the hidden one an edited entry already has. A chosen category that is no longer offered

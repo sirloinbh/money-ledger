@@ -149,7 +149,12 @@ const optionLabels = () =>
 const ready = async () => {
   renderWithQuery(<EntryManager />, { wrapper: Router });
   await screen.findByRole('list', { name: 'Entry list' });
-  await screen.findByRole('option', { name: 'Food' });
+};
+
+// The form is a bottom sheet opened with "Add entry" (#454).
+const openForm = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  await screen.findAllByRole('option', { name: 'Food' });
 };
 
 test('a savings deposit shows as a transfer without a sign and cannot be edited, only deleted (#390)', async () => {
@@ -175,6 +180,7 @@ test('a savings deposit shows as a transfer without a sign and cannot be edited,
 
 test('a new entry starts on today in Seoul and offers only visible categories of its kind', async () => {
   await ready();
+  await openForm();
   expect(screen.getByLabelText('Date')).toHaveValue('2026-11-03');
   expect(screen.getByRole('radio', { name: 'Expense' })).toBeChecked();
   expect(optionLabels()).toEqual(['Uncategorized', 'Food']);
@@ -185,12 +191,13 @@ test('a new entry starts on today in Seoul and offers only visible categories of
 
 test('recording sends whole won, keeps the date and kind, and lists the entry', async () => {
   await ready();
+  await openForm();
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '12,500' } });
   fireEvent.change(screen.getByLabelText('Category', { selector: '#entry-category' }), {
     target: { value: '1' },
   });
   fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Lunch' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(await findLive('status')).toHaveTextContent('Expense ₩12,500 recorded');
   expect(requests).toContainEqual({
@@ -207,9 +214,13 @@ test('recording sends whole won, keeps the date and kind, and lists the entry', 
       splits: null,
     },
   });
+  // The sheet closes after a save; a new one starts empty on the same date.
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await openForm();
   expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('');
   expect(screen.getByLabelText('Note')).toHaveValue('');
   expect(screen.getByLabelText('Date')).toHaveValue('2026-11-03');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   const first = within(screen.getByRole('list', { name: 'Entry list' })).getAllByRole(
     'listitem',
   )[0];
@@ -221,11 +232,12 @@ test.each(['-1', '1.5', 'abc', '', '1,000,000,000,001'])(
   'the amount "%s" is refused before sending',
   async (amount) => {
     await ready();
+    await openForm();
     fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: amount } });
     fireEvent.change(screen.getByLabelText('Category', { selector: '#entry-category' }), {
       target: { value: '1' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(getLive('alert')).toHaveTextContent(
       'Enter the amount as a whole number of won, from 0 to ₩1 trillion',
     );
@@ -235,9 +247,10 @@ test.each(['-1', '1.5', 'abc', '', '1,000,000,000,001'])(
 
 test('an entry without a category is sent as Uncategorized with its merchant', async () => {
   await ready();
+  await openForm();
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '1000' } });
   fireEvent.change(screen.getByLabelText('Merchant'), { target: { value: 'Starbucks Gangnam' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(await findLive('status')).toHaveTextContent('Expense ₩1,000 recorded');
   expect(requests).toContainEqual({
@@ -254,7 +267,7 @@ test('an entry without a category is sent as Uncategorized with its merchant', a
       splits: null,
     },
   });
-  expect(screen.getByLabelText('Merchant')).toHaveValue('');
+  expect(screen.queryByRole('dialog')).toBeNull();
   const first = within(screen.getByRole('list', { name: 'Entry list' })).getAllByRole(
     'listitem',
   )[0];
@@ -264,22 +277,24 @@ test('an entry without a category is sent as Uncategorized with its merchant', a
 
 test('a server refusal shows its message and keeps the input', async () => {
   await ready();
+  await openForm();
   vi.mocked(fetch).mockImplementationOnce(() => json({ error: 'That date does not exist' }, 400));
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '1000' } });
   fireEvent.change(screen.getByLabelText('Category', { selector: '#entry-category' }), {
     target: { value: '1' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await findLive('alert')).toHaveTextContent('That date does not exist');
-  expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('1000');
+  expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('1,000');
 });
 
 test('editing fills the form, keeps the hidden category it has, and saves with PUT', async () => {
   await ready();
   fireEvent.click(screen.getByRole('button', { name: 'Edit 2026-11-01 Leisure ₩5,000' }));
+  await screen.findByRole('option', { name: 'Food' });
   expect(screen.getByRole('heading', { name: 'Edit entry' })).toBeInTheDocument();
   expect(screen.getByLabelText('Date')).toHaveValue('2026-11-01');
-  expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('5000');
+  expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('5,000');
   expect(optionLabels()).toEqual(['Uncategorized', 'Food', 'Leisure (hidden)']);
   expect(screen.getByLabelText('Category', { selector: '#entry-category' })).toHaveValue('2');
 
@@ -300,14 +315,18 @@ test('editing fills the form, keeps the hidden category it has, and saves with P
       splits: null,
     },
   });
-  expect(screen.getByRole('heading', { name: 'New entry' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await openForm();
   expect(screen.getByLabelText('Date')).toHaveValue('2026-11-03');
 });
 
 test('cancelling an edit goes back to an empty new entry', async () => {
   await ready();
   fireEvent.click(screen.getByRole('button', { name: 'Edit 2026-11-01 Leisure ₩5,000' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel edit' }));
+  await screen.findByRole('option', { name: 'Food' });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await openForm();
   expect(screen.getByRole('heading', { name: 'New entry' })).toBeInTheDocument();
   expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('');
   expect(optionLabels()).toEqual(['Uncategorized', 'Food']);
@@ -333,8 +352,8 @@ const ledgerChangedElsewhere = () =>
   act(() => testQueryClient().invalidateQueries({ queryKey: ledgerKey }));
 
 test('a category change elsewhere reloads the category choices', async () => {
-  renderWithQuery(<EntryManager />, { wrapper: Router });
-  await screen.findByRole('option', { name: 'Food' });
+  await ready();
+  await openForm();
   categories[0] = { ...must(categories[0]), hidden: true };
   try {
     await ledgerChangedElsewhere();
@@ -347,13 +366,14 @@ test('a category change elsewhere reloads the category choices', async () => {
 test('opening an edit moves focus to the date field of the form', async () => {
   await ready();
   fireEvent.click(screen.getByRole('button', { name: 'Edit 2026-11-01 Leisure ₩5,000' }));
-  expect(screen.getByLabelText('Date')).toHaveFocus();
+  await vi.waitFor(() => expect(screen.getByLabelText('Date')).toHaveFocus());
 });
 
 test('a refused field is marked invalid and points at the message', async () => {
   await ready();
+  await openForm();
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '-5' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   const amount = screen.getByLabelText('Amount (KRW)');
   expect(amount).toHaveAttribute('aria-invalid', 'true');
   expect(amount).toHaveAccessibleDescription(
@@ -365,6 +385,7 @@ test('a refused field is marked invalid and points at the message', async () => 
 
 test('while a save runs, opening an edit waits and the button says so', async () => {
   await ready();
+  await openForm();
   let finish = () => {};
   const api = vi.mocked(fetch);
   const real = api.getMockImplementation()!;
@@ -378,10 +399,13 @@ test('while a save runs, opening an edit waits and the button says so', async ()
   fireEvent.change(screen.getByLabelText('Category', { selector: '#entry-category' }), {
     target: { value: '1' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('button', { name: 'Saving…' })).toBeEnabled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Edit 2026-11-01 Leisure ₩5,000' }));
+  // The sheet covers the list, so its Edit buttons are hidden from assistive technology; the guard still holds.
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Edit 2026-11-01 Leisure ₩5,000', hidden: true }),
+  );
   expect(screen.getByRole('heading', { name: 'New entry' })).toBeInTheDocument();
 
   finish();
@@ -390,8 +414,8 @@ test('while a save runs, opening an edit waits and the button says so', async ()
 });
 
 test('a category change reloads the list, and a chosen category hidden meanwhile is unchosen', async () => {
-  renderWithQuery(<EntryManager />, { wrapper: Router });
-  await screen.findByRole('option', { name: 'Food' });
+  await ready();
+  await openForm();
   fireEvent.change(screen.getByLabelText('Category', { selector: '#entry-category' }), {
     target: { value: '1' },
   });
@@ -410,7 +434,7 @@ test('a category change reloads the list, and a chosen category hidden meanwhile
     expect(screen.getByLabelText('Category', { selector: '#entry-category' })).toHaveValue('stale');
 
     fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '1000' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(getLive('alert')).toHaveTextContent(
       'The chosen category cannot be used. Choose a category again',
     );
@@ -424,7 +448,7 @@ test('a category change reloads the list, and a chosen category hidden meanwhile
     fireEvent.change(screen.getByLabelText('Category', { selector: '#entry-category' }), {
       target: { value: '' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await findLive('status');
     expect(requests.find((request) => request.method === 'POST')?.body).toMatchObject({
       categoryId: null,
@@ -451,6 +475,7 @@ test('after a delete focus goes to the section title; after cancelling, back to 
 
 test('what is typed while a save runs is kept', async () => {
   await ready();
+  await openForm();
   let finish = () => {};
   const api = vi.mocked(fetch);
   const real = api.getMockImplementation()!;
@@ -464,12 +489,13 @@ test('what is typed while a save runs is kept', async () => {
   fireEvent.change(screen.getByLabelText('Category', { selector: '#entry-category' }), {
     target: { value: '1' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await screen.findByRole('button', { name: 'Saving…' });
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '2000' } });
   finish();
   expect(await findLive('status')).toHaveTextContent('Expense ₩1,000 recorded');
-  expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('2000');
+  await openForm();
+  expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('2,000');
 });
 
 // #361: the merchant is picked from the merchants already listed, and a new one can still be typed.
@@ -487,6 +513,7 @@ test('the merchant field offers merchants used before and accepts a new one', as
     },
   ];
   await ready();
+  await openForm();
   const merchant = screen.getByRole('combobox', { name: 'Merchant' });
   fireEvent.change(merchant, { target: { value: 'Neigh' } });
   const list = await screen.findByRole('listbox', { name: 'Merchants used before' });
@@ -510,6 +537,7 @@ test('editing an uncategorized entry keeps Uncategorized and its merchant', asyn
   ];
   await ready();
   fireEvent.click(screen.getByRole('button', { name: 'Edit 2026-11-02 Uncategorized ₩3,000' }));
+  await screen.findByRole('option', { name: 'Uncategorized' });
   expect(screen.getByLabelText('Category', { selector: '#entry-category' })).toHaveValue('');
   expect(screen.getByLabelText('Merchant')).toHaveValue('Neighborhood bakery');
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -539,11 +567,11 @@ test('an entry classified elsewhere while being edited keeps that category when 
       memo: '',
     },
   ];
-  renderWithQuery(<EntryManager />, { wrapper: Router });
-  await screen.findByRole('option', { name: 'Food' });
+  await ready();
   fireEvent.click(
     await screen.findByRole('button', { name: 'Edit 2026-11-02 Uncategorized ₩3,000' }),
   );
+  await screen.findByRole('option', { name: 'Food' });
   fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Breakfast' } });
 
   // The bulk classification below the form puts it in Food.
@@ -582,10 +610,10 @@ test('while categories have not loaded, a chosen category is not flagged', async
 });
 
 test('after a save here, a later change elsewhere still reloads the list (#198)', async () => {
-  renderWithQuery(<EntryManager />, { wrapper: Router });
-  await screen.findByRole('option', { name: 'Food' });
+  await ready();
+  await openForm();
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '3000' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await findLive('status')).toHaveTextContent('Expense ₩3,000 recorded');
 
   // Later an entry is classified elsewhere on the page.
@@ -606,18 +634,25 @@ test('a delete blocks a save until it is done (#198)', async () => {
       : api(url, init),
   );
   await ready();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete 2026-11-01 Leisure ₩5,000' }));
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+  await openForm();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Delete 2026-11-01 Leisure ₩5,000', hidden: true }),
+  );
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Delete this entry?' })).getByRole('button', {
+      name: 'Delete',
+    }),
+  );
   await vi.waitFor(() => expect(requests.some((r) => r.method === 'DELETE')).toBe(true));
 
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '3000' } });
   // The dialog is still open while the delete runs, so the form behind it is hidden from the tree.
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry', hidden: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }));
   expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0);
 
   stored = [];
   finishDelete(new Response(null, { status: 204 }));
-  expect(await screen.findByText('Entry deleted')).toBeInTheDocument();
+  expect(await findLive('status')).toHaveTextContent('Entry deleted');
 });
 
 /** After the next change is saved, the reload of `path` fails once (#262). */
@@ -637,9 +672,10 @@ function failReloadAfterSave(path: string) {
 
 test('a saved entry or delete whose list fails to reload is a note, not an error (#262)', async () => {
   await ready();
+  await openForm();
   failReloadAfterSave('/api/ledger/entries');
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '12500' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await findLive('status')).toHaveTextContent(
     'Expense ₩12,500 recorded. The list could not be reloaded; reload the page to see it',
   );
@@ -703,7 +739,7 @@ test('on the day log the list is one day, the form opens with "Add entry" and st
   fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
   expect(await screen.findByLabelText('Date')).toHaveValue('2026-11-01');
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '3,000' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await findLive('status')).toHaveTextContent('Expense ₩3,000 recorded');
   // The form closes after a save; the button opens it again.
   expect(screen.queryByLabelText('Date')).not.toBeInTheDocument();

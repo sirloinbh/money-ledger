@@ -26,6 +26,7 @@ import {
   pageSize,
   parseAmount,
   partsFromDraft,
+  recentCategories,
 } from './entry-model';
 import { formatWon } from './format';
 import { ledgerKeys, refreshLedger, useLedgerReload } from './ledger-query';
@@ -110,14 +111,9 @@ export function EntryManager({ day }: { day?: string } = {}) {
   );
   // #361: merchants of the listed entries, newest first, offered while typing a merchant.
   const merchants = [...new Set((entries ?? []).map((entry) => entry.merchant).filter(Boolean))];
+  // #454: the categories of the newest entries come first in the category picker.
+  const recent = recentCategories(entries ?? [], choices);
   const change = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
-
-  // Opening an edit moves focus to the form above the list, so keyboard and screen reader users follow.
-  // Keyed by id: taking over a category changed elsewhere must not move focus.
-  const editingId = editing?.id;
-  useEffect(() => {
-    if (editingId !== undefined) dateInput.current?.focus();
-  }, [editingId]);
 
   const startEdit = (entry: Entry) => {
     if (saving.current) return;
@@ -193,8 +189,8 @@ export function EntryManager({ day }: { day?: string } = {}) {
       if (editing) {
         stopEdit();
       } else {
-        // The day log closes the form after a save; "Add entry" opens it again.
-        if (day) setAdding(false);
+        // The sheet closes after a save; "Add entry" opens it again.
+        setAdding(false);
         // Keep the date and kind for the next entry of the same day.
         // Clear only what was sent: anything typed while saving stays.
         setDraft((current) =>
@@ -250,21 +246,22 @@ export function EntryManager({ day }: { day?: string } = {}) {
         {day ? 'Entries' : 'Income and expense entries'}
       </h2>
       <Notice id="entries-notice" notice={notice.notice} />
-      {day && !adding && !editing ? (
-        <div>
-          <Button
-            type="button"
-            onClick={() => {
-              setAdding(true);
-              notice.clear();
-              setTimeout(() => dateInput.current?.focus(), 0);
-            }}
-          >
-            Add entry
-          </Button>
-        </div>
-      ) : (
+      <div>
+        <Button
+          type="button"
+          onClick={() => {
+            setAdding(true);
+            notice.clear();
+          }}
+        >
+          Add entry
+        </Button>
+      </div>
+      {adding || editing ? (
         <EntryForm
+          presentation="sheet"
+          notice={<Notice id="entry-sheet-notice" notice={notice.notice} />}
+          recent={recent}
           draft={draft}
           editing={editing}
           invalid={invalid}
@@ -283,7 +280,7 @@ export function EntryManager({ day }: { day?: string } = {}) {
             if (!saving.current) stopEdit();
           }}
         />
-      )}
+      ) : null}
       {day ? null : (
         <>
           <EntryFilters

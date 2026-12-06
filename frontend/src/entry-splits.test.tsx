@@ -74,6 +74,9 @@ afterEach(() => {
 const ready = async () => {
   renderWithQuery(<EntryManager />, { wrapper: Router });
   await screen.findByRole('list', { name: 'Entry list' });
+};
+const openForm = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
   await screen.findByRole('option', { name: 'Food' });
 };
 const summary = () => screen.getByText(/is left to assign|add up to the payment|over the payment/);
@@ -91,6 +94,7 @@ test('a split entry lists its parts', async () => {
 
 test('a payment is split into parts that add up, and the parts are sent', async () => {
   await ready();
+  await openForm();
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '30,000' } });
   fireEvent.click(screen.getByRole('button', { name: 'Split this payment' }));
   expect(screen.queryByLabelText('Category', { selector: '#entry-category' })).toBeNull();
@@ -98,7 +102,7 @@ test('a payment is split into parts that add up, and the parts are sent', async 
   expect(summary()).toHaveTextContent('₩20,000 is left to assign.');
   part(2, '2', '20000');
   expect(summary()).toHaveTextContent('The parts add up to the payment.');
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(await findLive('status')).toHaveTextContent('Expense ₩30,000 recorded');
   const post = requests.find((request) => request.method === 'POST');
@@ -113,12 +117,13 @@ test('a payment is split into parts that add up, and the parts are sent', async 
 
 test('parts that do not add up are refused before sending', async () => {
   await ready();
+  await openForm();
   fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '30000' } });
   fireEvent.click(screen.getByRole('button', { name: 'Split this payment' }));
   part(1, '1', '10000');
   part(2, '2', '19000');
   expect(summary()).toHaveTextContent('₩1,000 is left to assign.');
-  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await findLive('alert')).toHaveTextContent(
     'The parts add up to ₩29,000 but the payment is ₩30,000',
   );
@@ -128,6 +133,7 @@ test('parts that do not add up are refused before sending', async () => {
 test('editing a split entry shows its parts and undoing the split saves one category', async () => {
   await ready();
   fireEvent.click(screen.getByRole('button', { name: /Edit/ }));
+  await screen.findAllByRole('option', { name: 'Food' });
   expect(screen.getByLabelText('Part 1 amount')).toHaveValue('10000');
   expect(screen.getByLabelText('Part 2 category')).toHaveValue('2');
   fireEvent.click(screen.getByRole('button', { name: 'Undo the split' }));

@@ -3,9 +3,13 @@ import { describe, expect, test } from 'vitest';
 import {
   type Category,
   categoryChoice,
+  dayBefore,
   draftFromEntry,
   entryLabel,
+  maskAmount,
   parseAmount,
+  recentCategories,
+  unmaskAmount,
 } from './entry-model';
 
 // #190 The entries screen's pure helpers, checked without rendering.
@@ -78,5 +82,46 @@ describe('categoryChoice', () => {
     expect(
       categoryChoice(categories, true, { kind: 'expense', categoryId: '1' }, undefined),
     ).toMatchObject({ stale: false, categoryId: '1' });
+  });
+});
+
+describe('amount mask, day before and recent categories (#454)', () => {
+  test('maskAmount groups digits and leaves other text alone', () => {
+    expect(maskAmount('')).toBe('');
+    expect(maskAmount('999')).toBe('999');
+    expect(maskAmount('12000')).toBe('12,000');
+    expect(maskAmount('1,234,5')).toBe('12,345');
+    expect(maskAmount('1000000')).toBe('1,000,000');
+    expect(maskAmount('1.5')).toBe('1.5');
+    expect(maskAmount('abc')).toBe('abc');
+    expect(maskAmount('-5')).toBe('-5');
+  });
+
+  test('unmaskAmount keeps digits only for digit text, and parseAmount reads both forms', () => {
+    expect(unmaskAmount('12,000')).toBe('12000');
+    expect(unmaskAmount('1.5')).toBe('1.5');
+    expect(parseAmount(unmaskAmount('12,000'))).toBe(12000);
+    expect(parseAmount('12,000')).toBe(12000);
+  });
+
+  test('dayBefore crosses month and year ends', () => {
+    expect(dayBefore('2026-11-03')).toBe('2026-11-02');
+    expect(dayBefore('2026-03-01')).toBe('2026-02-28');
+    expect(dayBefore('2026-01-01')).toBe('2025-12-31');
+  });
+
+  test('recentCategories keeps the newest distinct visible categories, at most five', () => {
+    const choices: Category[] = [1, 2, 3, 4, 5, 6, 7].map((id) => ({
+      id,
+      kind: 'expense',
+      name: `Category ${id}`,
+      hidden: id === 2,
+    }));
+    const entries = [3, 3, 2, null, 1, 99, 4, 5, 6, 7].map((categoryId) => ({ categoryId }));
+    expect(recentCategories(entries, choices).map((category) => category.id)).toEqual([
+      3, 1, 4, 5, 6,
+    ]);
+    expect(recentCategories(entries, choices, 2).map((category) => category.id)).toEqual([3, 1]);
+    expect(recentCategories([], choices)).toEqual([]);
   });
 });
