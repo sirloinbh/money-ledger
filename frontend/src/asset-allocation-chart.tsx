@@ -1,24 +1,14 @@
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  LabelList,
-  ResponsiveContainer,
-  Tooltip,
-  type TooltipContentProps,
-  XAxis,
-  YAxis,
-} from 'recharts';
-
 import { EmptyChart } from './chart-boundary';
+import { DonutChart } from './components/chart/share-chart';
 import { formatWon } from './format';
-import { axisName } from './lazy-chart';
 
-// #48 Asset allocation as horizontal bars, the same look as #40's category chart (decision 2026-11-10).
-// One series, so no legend: the tab names it. The exact values are in the table below the chart, so the chart
-// is one image for screen readers. Colors: --chart-series-1 (index.css) for the bars, text tokens for labels.
+// #48 Asset allocation, by type and by asset (decision 2026-11-10: the same look as #40's chart).
+// #458 Now a donut with the total in the middle and a legend that lists every slice with its amount and share (the
+// kit's DonutChart): the drawing is decoration, so a slice's name, amount and percent are text, and slices also differ by
+// marker shape. The largest slice is named above it. The exact values are in the table below. The kit chart is plain
+// SVG; the file is still loaded on demand like the other charts.
 
-/** `value` is the share as a number, for the bar length only; the label shows `share` as the server sent it. */
+/** `value` is the share as a number; the label shows `share` as the server sent it. */
 export type AllocationBar = {
   key: string;
   name: string;
@@ -27,88 +17,27 @@ export type AllocationBar = {
   value: number;
 };
 
-const rowHeight = 36;
-
-/** The won amount, or a note when it is too large to show exactly (the table says the same). */
+/** The amount, or a note when it is too large to show exactly (the table says the same). */
 const amountText = (amount: number | null) =>
   amount === null ? 'Amount too large to show' : formatWon(amount);
 
-function ShareTooltip({ active, payload }: TooltipContentProps) {
-  const bar = active ? (payload[0]?.payload as AllocationBar | undefined) : undefined;
-  if (!bar) return null;
-  return (
-    <div className="rounded-md border bg-popover px-3 py-2 text-body-sm text-popover-foreground shadow-sm">
-      <p className="font-medium">{bar.name}</p>
-      <p className="tabular-nums">
-        {amountText(bar.amountKrw)} · {bar.share}%
-      </p>
-    </div>
-  );
-}
-
 /** `bars` largest first (an empty list draws nothing). `title` names what is spread (By type / By asset). */
 export function AssetAllocationChart({ bars, title }: { bars: AllocationBar[]; title: string }) {
-  const height = bars.length * rowHeight + 32;
   const largest = bars[0];
   if (!largest) return <EmptyChart />;
+  // A line whose amount is too large to show exactly is only in the table.
+  const data = bars.flatMap((bar) =>
+    bar.amountKrw === null ? [] : [{ label: bar.name, value: bar.amountKrw }],
+  );
   return (
-    <div
-      role="img"
-      aria-label={`${title} asset allocation horizontal bar chart. The largest item is ${largest.name} ${amountText(largest.amountKrw)} (${largest.share}%). All values are in the table below.`}
-      className="w-full"
-      style={{ height }}
-    >
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart
-          data={bars}
-          layout="vertical"
-          margin={{ top: 4, right: 48, bottom: 4, left: 0 }}
-          barCategoryGap={6}
-          accessibilityLayer={false}
-        >
-          <CartesianGrid horizontal={false} stroke="var(--border)" strokeWidth={1} />
-          <XAxis
-            type="number"
-            dataKey="value"
-            tickFormatter={(value: number) => `${value}%`}
-            tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
-            axisLine={false}
-            tickLine={false}
-            allowDecimals={false}
-          />
-          <YAxis
-            type="category"
-            dataKey="key"
-            width={88}
-            tickFormatter={(key: string) =>
-              axisName(bars.find((bar) => bar.key === key)?.name ?? key)
-            }
-            tick={{ fill: 'var(--foreground)', fontSize: 12 }}
-            axisLine={{ stroke: 'var(--border)' }}
-            tickLine={false}
-          />
-          <Tooltip
-            content={ShareTooltip}
-            cursor={{ fill: 'var(--muted)', opacity: 0.5 }}
-            isAnimationActive={false}
-          />
-          <Bar
-            dataKey="value"
-            fill="var(--chart-series-1)"
-            maxBarSize={24}
-            radius={[0, 4, 4, 0]}
-            isAnimationActive={false}
-          >
-            <LabelList
-              dataKey="share"
-              position="right"
-              formatter={(value) => `${String(value)}%`}
-              fill="var(--muted-foreground)"
-              fontSize={12}
-            />
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+    <div className="flex flex-col gap-3">
+      <p className="text-body-sm">
+        Largest: <span className="font-medium">{largest.name}</span>{' '}
+        <span className="text-muted-foreground tabular-nums">
+          {amountText(largest.amountKrw)} ({largest.share}%)
+        </span>
+      </p>
+      <DonutChart title={`${title} asset allocation`} data={data} format={formatWon} />
     </div>
   );
 }

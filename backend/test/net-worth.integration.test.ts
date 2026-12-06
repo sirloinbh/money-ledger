@@ -18,6 +18,7 @@ type Snapshot = {
   debtsKrw: number;
   netKrw: number;
   uncounted: number;
+  types: Record<string, number>;
 };
 
 // #49 Net worth by day against the real database. Skipped (not passed) without the dedicated test DB.
@@ -89,13 +90,21 @@ test('net worth snapshots against the real database', { skip: !url }, async (t) 
 
       const { status, data } = await save(call);
       assert.equal(status, 200);
-      assert.deepEqual(data.snapshot, {
+      const { types, ...rest } = must(data.snapshot);
+      assert.deepEqual(rest, {
         date: '2026-11-10',
         assetsKrw: totals['assetsKrw'],
         debtsKrw: 2_000_000,
         netKrw: must(totals['assetsKrw']) - 2_000_000,
         uncounted: 1,
       });
+      // #458 The asset total of each type is kept: debts are not a type here, the type values add up to the assets.
+      assert.deepEqual(Object.keys(types).sort(), ['cash', 'depreciable', 'prepaid']);
+      assert.equal(types['cash'], 5_000_000);
+      assert.equal(
+        Object.values(types).reduce((sum, value) => sum + value, 0),
+        totals['assetsKrw'],
+      );
       // The depreciating and prepaid assets count at their current value, below what was paid.
       assert.ok(
         must(totals['assetsKrw']) > 5_000_000 &&

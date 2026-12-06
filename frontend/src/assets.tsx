@@ -22,6 +22,7 @@ import { useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { portfolioKeys, usePortfolioReload } from './portfolio-query';
 import { useLoadError } from './query-reads';
+import { useTypeTrends } from './type-trends';
 
 // #45 Held assets and debts. Won values are numbers, quantities and USD values decimal strings (#35 rules).
 // Trades come with #46.
@@ -60,6 +61,10 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
   const assets = loaded?.assets;
   const totals = loaded?.totals;
   const allocation = loaded?.allocation;
+  const trends = useTypeTrends();
+  const typeTotals = allocation
+    ? new Map(allocation.byType.map((row) => [row.type, row.amountKrw]))
+    : undefined;
   const explained = useLoadError(query.error, showError, 'Could not load the assets');
   const reloadPortfolio = usePortfolioReload();
   const reloadAssets = () => reloadPortfolio<AssetsAnswer>(() => portfolioKeys.assets(), explained);
@@ -209,6 +214,8 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
         </h2>
         <AssetList
           assets={assets}
+          typeTotals={typeTotals}
+          trends={trends}
           failed={notice.notice?.kind === 'error'}
           onEdit={startEdit}
           onDelete={remove}

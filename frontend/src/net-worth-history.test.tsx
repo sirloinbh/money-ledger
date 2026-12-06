@@ -250,3 +250,48 @@ test('won axis labels keep enough decimals for a narrow spread', () => {
   ]);
   expect(wonAxisLabel([5_000])(5_000)).toBe('5,000');
 });
+
+test('picking a range zooms the chart and narrows the table; Reset shows every day again (#458)', async () => {
+  saved = [
+    day('2026-10-20', 10_000_000),
+    day('2026-10-25', 10_400_000),
+    day('2026-11-01', 10_100_000),
+    day('2026-11-10', 11_000_000),
+    day(today, 12_500_000),
+  ];
+  renderWithQuery(<NetWorthHistory />);
+  fireEvent.click(await screen.findByRole('button', { name: 'All' }));
+  const chart = await screen.findByTestId('chart');
+  expect(chart).toHaveTextContent('2026-10-20=10000000');
+  expect(screen.getByText('Showing all 5 days.')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('Zoom from'), { target: { value: '2026-10-25' } });
+  fireEvent.change(screen.getByLabelText('Zoom to'), { target: { value: '2026-11-10' } });
+  expect(screen.getByTestId('chart')).toHaveTextContent(
+    '2026-10-25~2026-11-10:2026-10-25=10400000,2026-11-01=10100000,2026-11-10=11000000',
+  );
+  expect(
+    screen.getByText('Showing 3 days, Oct 25, 2026 – Nov 10, 2026. Net worth rose ₩600,000.'),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Show as a table (3 days)'));
+  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(4);
+
+  // The end cannot come before the start: moving the start past the end moves the end along.
+  fireEvent.change(screen.getByLabelText('Zoom from'), { target: { value: today } });
+  expect(screen.getByLabelText('Zoom to')).toHaveValue(today);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }));
+  expect(screen.getByText('Showing all 5 days.')).toBeInTheDocument();
+  expect(screen.getByTestId('chart')).toHaveTextContent('2026-10-20=10000000');
+});
+
+test('changing the period clears the zoom (#458)', async () => {
+  saved = [day('2026-11-01', 1), day('2026-11-05', 2), day('2026-11-10', 3), day(today, 4)];
+  renderWithQuery(<NetWorthHistory />);
+  await screen.findByTestId('chart');
+  fireEvent.change(screen.getByLabelText('Zoom from'), { target: { value: '2026-11-05' } });
+  expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '1 month' }));
+  await screen.findByText(/^Showing all \d days\.$/);
+  expect(screen.queryByRole('button', { name: 'Reset zoom' })).not.toBeInTheDocument();
+});

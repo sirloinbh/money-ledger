@@ -202,7 +202,7 @@ test('the asset screen shows the card right under the totals', async () => {
   expect(await screen.findByTestId('chart')).toHaveTextContent('Real estate 75.0,Cash 25.0');
 });
 
-test('the real chart is one image named by its largest line', async () => {
+test('the real chart is a donut that names its largest line and lists the slices (#458)', async () => {
   const { AssetAllocationChart: Real } = await vi.importActual<
     typeof import('./asset-allocation-chart')
   >('./asset-allocation-chart');
@@ -216,8 +216,10 @@ test('the real chart is one image named by its largest line', async () => {
       ]}
     />,
   );
-  expect(screen.getByRole('img')).toHaveAccessibleName(
-    'By asset asset allocation horizontal bar chart. The largest item is Apartment ₩300,000,000 (75.0%). All values are in the table below.',
+  expect(screen.getByText('Largest:', { exact: false })).toHaveTextContent(
+    'Largest: Apartment ₩300,000,000 (75.0%)',
   );
-  expect(Number.parseInt(screen.getByRole('img').style.height, 10)).toBe(2 * 36 + 32);
+  expect(screen.getByRole('figure', { name: 'By asset asset allocation' })).toHaveTextContent(
+    'Savings account₩100,000,000 (25%)',
+  );
 });
