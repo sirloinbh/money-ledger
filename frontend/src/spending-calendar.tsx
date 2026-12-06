@@ -19,8 +19,9 @@ export function SpendingCalendar({ month }: { month: string }) {
   if (failed) return <PeriodFailure onRetry={() => void query.refetch()} />;
   if (!rows || rows[0]?.start !== from) {
     return (
-      <div aria-busy="true" aria-label="Loading the spending calendar" role="status">
-        <Skeleton className="h-28 w-full" />
+      <div role="status" aria-busy="true">
+        <span className="sr-only">Loading the spending calendar</span>
+        <Skeleton className="h-28" />
       </div>
     );
   }

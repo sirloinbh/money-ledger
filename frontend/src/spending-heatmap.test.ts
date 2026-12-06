@@ -24,5 +24,5 @@ test('the top day is the one with the most spending, the earliest on a tie', () 
       { start: '2026-11-04', expense: 900 },
     ]),
   ).toEqual({ start: '2026-11-03', expense: 900 });
-  expect(topDay([{ start: '2026-11-01', expense: 0 }])).toBeNull();
+  expect(topDay([{ start: '2026-11-01', expense: 0 }])).toBeUndefined();
 });

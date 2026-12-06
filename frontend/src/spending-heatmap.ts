@@ -13,11 +13,9 @@ export function spendingBands(amounts: number[]) {
   return bands.filter((value, i) => i === 0 || value > (bands[i - 1] ?? 0));
 }
 
-/** The day with the largest spending (the earliest on a tie), or null when nothing was spent. */
-export function topDay(rows: { start: string; expense: number }[]) {
-  let best: { start: string; expense: number } | null = null;
-  for (const row of rows) {
-    if (row.expense > 0 && (best === null || row.expense > best.expense)) best = row;
-  }
-  return best;
-}
+/** The day with the largest spending (the earliest on a tie), or undefined when nothing was spent. */
+export const topDay = (rows: { start: string; expense: number }[]) =>
+  rows.reduce<{ start: string; expense: number } | undefined>(
+    (best, row) => (row.expense > (best?.expense ?? 0) ? row : best),
+    undefined,
+  );
