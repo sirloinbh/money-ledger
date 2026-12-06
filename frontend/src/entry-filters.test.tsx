@@ -7,8 +7,10 @@ import {
   apiQuery,
   monthRange,
   periodLabel,
+  quickRanges,
   readFilters,
   shiftMonth,
+  wholeMonth,
   writeFilters,
 } from './entry-filters-state';
 import { getLive, queryLive } from './test/live';
@@ -391,7 +393,7 @@ test('a category the filter cannot offer is dropped from the address', async () 
   await show('/ledger?from=2026-11-01&to=2026-11-30&kind=income&category=1');
   await vi.waitFor(() => expect(address()).toBe('?from=2026-11-01&to=2026-11-30&kind=income'));
   expect(screen.getByLabelText('Category', { selector: '#filter-category' })).toHaveValue('');
-  expect(lastList()).not.toContain('category=');
+  await vi.waitFor(() => expect(lastList()).not.toContain('category='));
 });
 
 test('a load started before a save that answers last does not hide the saved entry', async () => {
@@ -506,4 +508,93 @@ test('a month button applies only the month, not what is typed but not applied (
     '/api/ledger/entries?from=2025-12-01&to=2025-12-31&kind=income&page=1&size=50',
   );
   expect(address()).toBe('?from=2025-12-01&to=2025-12-31&kind=income');
+});
+
+test('quick periods are computed from the server today', () => {
+  expect(quickRanges('2026-11-03')).toEqual([
+    { id: 'last30', label: 'Last 30 days', from: '2026-10-05', to: '2026-11-03' },
+    { id: 'year', label: 'This year', from: '2026-01-01', to: '2026-12-31' },
+    { id: 'all', label: 'All time', from: '', to: '' },
+  ]);
+  expect(quickRanges('2028-03-01')[0]).toMatchObject({ from: '2028-02-01' });
+  expect(wholeMonth({ from: '2026-11-01', to: '2026-11-30' })).toBe('2026-11');
+  expect(wholeMonth({ from: '2026-11-01', to: '2026-11-15' })).toBe('');
+  expect(wholeMonth({ from: '', to: '' })).toBe('');
+});
+
+test('a quick period applies at once, keeps the other filters and shows as pressed', async () => {
+  await show('/ledger?from=2026-11-01&to=2026-11-30&kind=income');
+  const chip = (name: string) => screen.getByRole('button', { name });
+  expect(chip('Last 30 days')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(chip('Last 30 days'));
+  await vi.waitFor(() =>
+    expect(lastList()).toBe(
+      '/api/ledger/entries?from=2026-10-05&to=2026-11-03&kind=income&page=1&size=50',
+    ),
+  );
+  expect(chip('Last 30 days')).toHaveAttribute('aria-pressed', 'true');
+  expect(chip('This year')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(chip('This year'));
+  await vi.waitFor(() => expect(address()).toBe('?from=2026-01-01&to=2026-12-31&kind=income'));
+  expect(chip('This year')).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(chip('All time'));
+  await vi.waitFor(() => expect(address()).toBe('?from=&to=&kind=income'));
+  expect(chip('All time')).toHaveAttribute('aria-pressed', 'true');
+  expect(lastList()).toBe('/api/ledger/entries?kind=income&page=1&size=50');
+});
+
+test('the month picker applies a whole month and keeps the other filters', async () => {
+  await show('/ledger?from=2026-11-01&to=2026-11-30&kind=expense&q=Lunch');
+  const picker = screen.getByLabelText('Month');
+  expect(picker).toHaveAttribute('type', 'month');
+  expect(picker).toHaveValue('2026-11');
+  fireEvent.change(picker, { target: { value: '2026-02' } });
+  await vi.waitFor(() =>
+    expect(address()).toBe('?from=2026-02-01&to=2026-02-28&kind=expense&q=Lunch'),
+  );
+  expect(screen.getByLabelText('Month')).toHaveValue('2026-02');
+  expect(screen.getByLabelText('Start date')).toHaveValue('2026-02-01');
+});
+
+test('applied filters are chips that remove one filter at once', async () => {
+  await show('/ledger?from=2026-10-01&to=2026-11-15&kind=expense&category=1&q=Lunch');
+  const chips = within(screen.getByRole('list', { name: 'Applied filters' }));
+  expect(chips.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    'Period: 2026-10-01 – 2026-11-15',
+    'Expense',
+    'Food',
+    'Search: Lunch',
+  ]);
+  fireEvent.click(chips.getByRole('button', { name: 'Remove filter Expense' }));
+  await vi.waitFor(() =>
+    expect(address()).toBe('?from=2026-10-01&to=2026-11-15&category=1&q=Lunch'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter Food' }));
+  await vi.waitFor(() => expect(address()).toBe('?from=2026-10-01&to=2026-11-15&q=Lunch'));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter Lunch' }));
+  await vi.waitFor(() => expect(address()).toBe('?from=2026-10-01&to=2026-11-15'));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter 2026-10-01 – 2026-11-15' }));
+  await vi.waitFor(() => expect(address()).toBe('?from=2026-11-01&to=2026-11-30'));
+  // The current month with nothing else: no chips at all.
+  expect(screen.queryByRole('list', { name: 'Applied filters' })).not.toBeInTheDocument();
+});
+
+test('on a phone the form hides behind a Filters button that shows the applied count', async () => {
+  await show('/ledger?from=2026-11-01&to=2026-11-30&kind=income');
+  const button = screen.getByRole('button', { name: 'Filters (1)' });
+  const form = screen.getByRole('form', { name: 'Entry filters' });
+  expect(button).toHaveAttribute('aria-controls', form.id);
+  expect(button).toHaveAttribute('aria-expanded', 'false');
+  expect(form).toHaveClass('hidden', 'sm:grid');
+  fireEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded', 'true');
+  expect(form).not.toHaveClass('hidden');
+  expect(form).toHaveClass('grid');
+  fireEvent.click(button);
+  expect(form).toHaveClass('hidden');
+});
+
+test('the Filters button has no count when nothing but this month is applied', async () => {
+  await show();
+  expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
 });

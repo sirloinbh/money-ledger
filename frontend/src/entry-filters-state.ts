@@ -110,3 +110,25 @@ export function periodLabel({ from, to }: { from: string; to: string }) {
   if (to) return `Through ${to}`;
   return 'All time';
 }
+
+export type QuickRange = { id: 'last30' | 'year' | 'all'; label: string; from: string; to: string };
+
+const dayText = (date: Date) => date.toISOString().slice(0, 10);
+
+/** The quick periods for `today` (YYYY-MM-DD in Seoul): the last 30 days including today, this year, every date. */
+export function quickRanges(today: string): QuickRange[] {
+  const start = new Date(`${today}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - 29);
+  const year = today.slice(0, 4);
+  return [
+    { id: 'last30', label: 'Last 30 days', from: dayText(start), to: today },
+    { id: 'year', label: 'This year', from: `${year}-01-01`, to: `${year}-12-31` },
+    { id: 'all', label: 'All time', from: '', to: '' },
+  ];
+}
+
+/** "2026-11" when the period is exactly one whole month, otherwise ''. */
+export function wholeMonth({ from, to }: { from: string; to: string }) {
+  const month = from.slice(0, 7);
+  return from && from === `${month}-01` && to === monthRange(month).to ? month : '';
+}

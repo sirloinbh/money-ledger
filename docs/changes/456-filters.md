@@ -1,25 +1,26 @@
-# #456 Entry filters: month picker, quick periods and removable chips
+# #456 Entry filters (part A): month picker, quick periods and removable chips
 
 - Issue: https://github.com/sirloinbh/money-ledger/issues/456
-- Branch: `feat/456-filters` (stacked on `feat/455-entry-list`)
+- Branch: `feat/456-filters`
 
-## Changes
+## What changed
 
-- `frontend/src/entry-filters.tsx`:
-  - A month picker (`<input type="month">`, label `Month`) applies a whole month at once and keeps the other filters. It is empty while the period is not a whole month. The Start date and End date fields stay as the date range picker (native date inputs, applied with Apply).
-  - Quick period chips `Last 30 days`, `This year`, `All time` (buttons with `aria-pressed`) apply at once. `Previous month`, `This month` and `Next month` are unchanged.
-  - Every applied filter (period when it is not this month, kind, category, search) is a removable chip in the list `Applied filters`; removing one applies at once and keeps the others.
-  - On a phone the controls are folded behind a `Filters` button (`aria-expanded`, `aria-controls`, shows the number of applied filters). From the `sm` breakpoint the form is always shown.
-- `frontend/src/entry-filters-state.ts`: `quickRanges`.
-- Tests in `entry-filters.test.tsx`: quick ranges, month picker, quick chip pressed state, chip removal, Filters button.
-- Every filter stays in the address with the same parameter names (`from`, `to`, `kind`, `category`, `q`, `page`), so old links work.
+- `frontend/src/entry-filters.tsx`
+  - A native month picker labelled "Month" (`<input type="month">`) applies a whole month at once and keeps kind, category and search. It is empty when the period is not exactly one month.
+  - Quick period buttons ("Last 30 days", "This year", "All time") with `aria-pressed`; they apply at once and keep the other filters.
+  - Applied filters are shown as removable chips in a list labelled "Applied filters": the period (only when it is not the current month), kind, category and search. Each remove button is named like "Remove filter Expense" and applies at once, keeping the other filters.
+  - On a phone the form is folded behind a "Filters" button (shows the applied count, `aria-expanded`, `aria-controls`). The form has the `hidden` class when folded and `sm:grid` so it is always shown from the sm breakpoint.
+  - The Previous/This/Next month buttons, Start date, End date, Apply and Reset are unchanged.
+- `frontend/src/entry-filters-state.ts`: new `quickRanges(today)` and `wholeMonth(period)`.
+- The URL parameter names (`from`, `to`, `kind`, `category`, `q`, `page`) are unchanged, so old links work.
+- Only kit pieces are composed (`ui/button`, `ui/badge`, `ui/input`, icons); no managed file was edited.
 
-## Not in this PR: the selectable table for uncategorized entries (part B)
+## Tests
 
-- The backend already classifies many entries in one request (`POST /api/ledger/entries/classify` with `entryIds`), and `classification/uncategorized.tsx` already has row selection, select all and `Classify N selected` (tested in `classification.test.tsx`). No backend change is needed.
-- Not done: turning the list into a table, a bulk action bar with `Set category` and `Create rule`, an `aria-live` selected count, and a no-results state. The kit `DataTable` was not checked for row selection; a follow-up card should decide table versus list.
-- No kit month picker or date range picker exists, so the app uses native month and date inputs.
+`frontend/src/entry-filters.test.tsx`: quick ranges, month picker, pressed state, chip removal, Filters button (30 tests).
+One existing assertion was wrapped in `vi.waitFor` because it raced the list request.
+Also run: entries (33), ledger (9), entry-list (6), day-log (4); typecheck, eslint and prettier are clean.
 
-## Notes
+## Needs a visual check
 
-- Needs a visual check: the Filters button and the folded form on a phone width, and the chip row wrapping.
+Phone layout of the month picker, quick buttons, chips and the Filters button; the form folding below the sm breakpoint.
