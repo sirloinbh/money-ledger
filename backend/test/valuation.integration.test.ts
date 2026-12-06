@@ -554,7 +554,7 @@ test('asset valuation against the real database', { skip: !url }, async (t) => {
       for (const [body, message] of cases) {
         const response = await post(body);
         assert.equal(response.status, 400, JSON.stringify(body));
-        assert.match(String(response.data['error']), new RegExp(message.replace(/[()]/g, '\\$&')));
+        assert.match(String(response.data['error']), new RegExp(message.replace(/[\()]/g, '\\$&')));
       }
       // A whole won price written with zero decimals is fine.
       const ok = await post({ ...base, manualPrice: { price: '1000.00', pricedOn: today } });
