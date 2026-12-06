@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleAlert } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -10,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './com
 import { formatWon } from './format';
 import type { Health } from './health';
 import { RequestError, requestJson } from './lib/api';
+import { ErrorIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
 import { Page } from './page';
 import {
@@ -232,7 +232,7 @@ function ReportBody({ report }: { report: Report }) {
               <ul aria-label="Overspending" className="flex flex-col gap-2">
                 {report.overspending.map((item) => (
                   <li key={item.categoryId} className="flex items-start gap-2 text-body-sm">
-                    <CircleAlert aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
+                    <ErrorIcon aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
                     <p className="min-w-0 break-words">
                       <span className="font-medium">{shownName(item)}</span>
                       {': '}
