@@ -90,11 +90,11 @@ export async function takeShare(id: string, idb: IDBFactory = indexedDB): Promis
     if (!record) return null;
     await wait(store.delete(id));
     const base = readSharedContent(
-      `?${new URLSearchParams({ title: String(record.title ?? ''), text: String(record.text ?? ''), url: String(record.url ?? '') })}`,
+      `?${new URLSearchParams({ title: String(record['title'] ?? ''), text: String(record['text'] ?? ''), url: String(record['url'] ?? '') })}`,
     );
-    const files = asFiles(record.files);
+    const files = asFiles(record['files']);
     if (!base && files.length === 0) return null;
-    const skipped = typeof record.skipped === 'number' ? record.skipped : 0;
+    const skipped = typeof record['skipped'] === 'number' ? record['skipped'] : 0;
     return {
       title: base?.title ?? '',
       text: base?.text ?? '',

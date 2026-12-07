@@ -1,5 +1,5 @@
 {
-  "centralSha": "0a0d895768a50feea80453c215f2375be1710c1f",
+  "centralSha": "f8b29e615a38c54af79fa0fe35c0d2d387ccf2d9",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -2266,7 +2266,7 @@
     },
     "frontend/src/lib/share-target.ts": {
       "mode": "full",
-      "sha256": "f2e8602b1b20b05670d327523a7b584d24d24043e9e329a06a32fb7987e85bf2",
+      "sha256": "6d4e54f1149423316e9a0e3311c73b02adba9731f9eee40d4ce37594ae133f7e",
       "source": "templates/share-target/frontend/src/lib/share-target.ts"
     },
     "frontend/src/lib/theme-config.ts": {
@@ -2386,7 +2386,7 @@
     },
     "frontend/tsconfig.json": {
       "mode": "full",
-      "sha256": "e41dcca13115bee1ce0e7702c00a376d463969a59f638d067f1f6429bb26efe4",
+      "sha256": "b352f19d374e762b730573e4f54aaf44cbc2b98c254e695389a8e37d26a4a5bb",
       "source": "templates/app/frontend/tsconfig.json.tmpl"
     },
     "frontend/vite.config.ts": {
