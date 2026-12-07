@@ -3,10 +3,29 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT } from '../contract.js';
-import { onlyRow, requireRow } from '../data/rows.js';
+import { requireRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
+import {
+  confirmRun,
+  entryIsSplit,
+  insertExpenseEntry,
+  insertFixedCost,
+  insertRun,
+  type ItemRow,
+  linkRunEntry,
+  lockItemCategory,
+  lockRunEntryId,
+  selectCategoryFlags,
+  selectDue,
+  selectItem,
+  selectItems,
+  selectLastConfirmedAmount,
+  selectMonthTotals,
+  setEntryAmount,
+  updateFixedCost,
+} from './fixed-costs-store.js';
 import { addDueLoans } from './loans.js';
 import { monthField } from './month.js';
 import { addDueSavings } from './savings.js';
@@ -66,33 +85,6 @@ export const updateBody = z
 export const confirmBody = z.object({ amount }, objectBody);
 export const monthQuery = z.object({ month: monthField('the month') });
 
-type ItemRow = {
-  id: number;
-  name: string;
-  category_id: number;
-  category_name: string;
-  category_hidden: boolean;
-  amount: string;
-  variable: boolean;
-  day_of_month: number;
-  start_month: string;
-  active: boolean;
-  entry_id: number | null;
-  entry_date: string | null;
-  entry_amount: string | null;
-  confirmed: boolean | null;
-};
-
-const itemSql = `
-  SELECT f.id, f.name, f.category_id, c.name AS category_name, c.hidden AS category_hidden,
-         f.amount::text, f.variable,
-         f.day_of_month, to_char(f.start_month, 'YYYY-MM') AS start_month, f.active,
-         r.entry_id, e.entry_date, e.amount::text AS entry_amount, r.confirmed
-  FROM ledger_fixed_costs f
-  JOIN ledger_categories c ON c.id = f.category_id
-  LEFT JOIN ledger_fixed_cost_runs r ON r.fixed_cost_id = f.id AND r.month = $1::date
-  LEFT JOIN ledger_entries e ON e.id = r.entry_id`;
-
 const toItem = (row: ItemRow) => ({
   id: row.id,
   name: row.name,
@@ -125,69 +117,21 @@ const maxPastMonths = 24;
 /** "2026-11" or "2026-11-16" → a month count, so two months can be compared and subtracted. */
 const monthIndex = (value: string) => Number(value.slice(0, 4)) * 12 + Number(value.slice(5, 7));
 
-// Due months of active items, oldest first, that have no run yet. An entry is due on its day, or the month's last
-// day when the day is past the end, once that date is today or earlier.
-const dueSql = `
-  WITH months AS (
-    SELECT f.id, f.name, f.category_id, f.amount, f.variable, m::date AS month,
-           (m::date + (least(f.day_of_month,
-                             extract(day FROM m + interval '1 month' - interval '1 day')::int) - 1)) AS entry_date
-    FROM ledger_fixed_costs f
-    JOIN ledger_categories c ON c.id = f.category_id
-    -- timestamp, not timestamptz: the session time zone must not move a month.
-    CROSS JOIN LATERAL generate_series(
-      f.start_month::timestamp, date_trunc('month', $1::date::timestamp), interval '1 month'
-    ) AS m
-    WHERE f.active AND NOT c.hidden
-  )
-  SELECT id, name, category_id, amount::text, variable, month, entry_date
-  FROM months
-  WHERE entry_date <= $1::date
-    AND NOT EXISTS (
-      SELECT 1 FROM ledger_fixed_cost_runs r WHERE r.fixed_cost_id = months.id AND r.month = months.month
-    )
-  ORDER BY month, id`;
-
-type DueRow = {
-  id: number;
-  name: string;
-  category_id: number;
-  amount: string;
-  variable: boolean;
-  month: string;
-  entry_date: string;
-};
-
 /** Adds every due entry that is missing. Returns how many were added. */
 async function addDueEntries(client: PoolClient, today: string) {
-  const { rows } = await client.query<DueRow>(dueSql, [today]);
   let added = 0;
-  for (const due of rows) {
-    // Another request adding the same month waits here on the key and then skips it: no month is added twice.
-    const run = await client.query(
-      `INSERT INTO ledger_fixed_cost_runs (fixed_cost_id, month, confirmed) VALUES ($1, $2, $3)
-       ON CONFLICT DO NOTHING`,
-      [due.id, due.month, !due.variable],
-    );
-    if (run.rowCount === 0) continue;
-    // A variable item starts from its last confirmed entry that still exists, else from its own amount.
+  for (const due of await selectDue(client, today)) {
+    if (!(await insertRun(client, due))) continue;
     const estimate = due.variable
-      ? await client.query<{ amount: string }>(
-          `SELECT e.amount::text FROM ledger_fixed_cost_runs r JOIN ledger_entries e ON e.id = r.entry_id
-           WHERE r.fixed_cost_id = $1 AND r.confirmed AND r.month < $2 AND e.kind = 'expense'
-           ORDER BY r.month DESC LIMIT 1`,
-          [due.id, due.month],
-        )
+      ? await selectLastConfirmedAmount(client, due.id, due.month)
       : undefined;
-    const entry = await client.query<{ id: number }>(
-      `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, memo)
-       VALUES ($1, 'expense', $2, $3, $4) RETURNING id`,
-      [due.entry_date, estimate?.rows[0]?.amount ?? due.amount, due.category_id, due.name],
-    );
-    await client.query(
-      'UPDATE ledger_fixed_cost_runs SET entry_id = $3 WHERE fixed_cost_id = $1 AND month = $2',
-      [due.id, due.month, onlyRow(entry.rows).id],
-    );
+    const entryId = await insertExpenseEntry(client, {
+      date: due.entry_date,
+      amount: estimate ?? due.amount,
+      categoryId: due.category_id,
+      memo: due.name,
+    });
+    await linkRunEntry(client, due.id, due.month, entryId);
     added += 1;
   }
   return added;
@@ -207,16 +151,10 @@ export const addDueFixedCosts = async (pool: Pool, today: string) =>
  * write commits.
  */
 async function checkCategory(client: PoolClient, categoryId: number) {
-  const { rows } = await client.query<{ kind: string; hidden: boolean }>(
-    'SELECT kind, hidden FROM ledger_categories WHERE id = $1 FOR SHARE',
-    [categoryId],
-  );
-  if (rows[0]?.kind !== 'expense') throw new HttpError(422, 'Choose an expense category');
-  if (rows[0].hidden) throw new HttpError(422, 'Choose a category that is not hidden');
+  const category = await selectCategoryFlags(client, categoryId);
+  if (category?.kind !== 'expense') throw new HttpError(422, 'Choose an expense category');
+  if (category.hidden) throw new HttpError(422, 'Choose a category that is not hidden');
 }
-
-const selectItem = (client: Pool | PoolClient, id: number, month: string) =>
-  client.query<ItemRow>(`${itemSql} WHERE f.id = $2`, [month, id]);
 
 /** A category that is missing or not an expense category breaks the (category_id, kind) key. */
 function refuseCategory(error: unknown): never {
@@ -234,22 +172,14 @@ export function fixedCostsRouter(pool: Pool, { today }: { today: () => string })
     const { month } = monthQuery.parse(req.query);
     const first = `${month}-01`;
     const [items, totals] = await Promise.all([
-      pool.query<ItemRow>(`${itemSql} ORDER BY f.active DESC, f.day_of_month, f.id`, [first]),
-      pool.query<{ fixed: string; other: string }>(
-        `SELECT coalesce(sum(e.amount) FILTER (WHERE r.entry_id IS NOT NULL), 0)::text AS fixed,
-                coalesce(sum(e.amount) FILTER (WHERE r.entry_id IS NULL), 0)::text AS other
-         FROM ledger_entries e
-         LEFT JOIN ledger_fixed_cost_runs r ON r.entry_id = e.id
-         WHERE e.kind = 'expense'
-           AND e.entry_date >= $1::date AND e.entry_date < ($1::date + interval '1 month')`,
-        [first],
-      ),
+      selectItems(pool, first),
+      selectMonthTotals(pool, first),
     ]);
     res.json({
       month,
-      fixedCosts: items.rows.map(toItem),
+      fixedCosts: items.map(toItem),
       // Expense entries dated this month: those added by fixed costs, and all other spending.
-      totals: { fixed: won(onlyRow(totals.rows).fixed), other: won(onlyRow(totals.rows).other) },
+      totals: { fixed: won(totals.fixed), other: won(totals.other) },
     });
   });
 
@@ -261,22 +191,9 @@ export function fixedCostsRouter(pool: Pool, { today }: { today: () => string })
     }
     const row = await inTransaction(pool, async (client) => {
       await checkCategory(client, body.categoryId);
-      const created = await client
-        .query<{ id: number }>(
-          `INSERT INTO ledger_fixed_costs (name, category_id, amount, variable, day_of_month, start_month)
-           VALUES ($1, $2, $3, $4, $5, $6::date) RETURNING id`,
-          [
-            body.name,
-            body.categoryId,
-            body.amount,
-            body.variable,
-            body.dayOfMonth,
-            `${body.startMonth}-01`,
-          ],
-        )
-        .catch(refuseCategory);
+      const created = await insertFixedCost(client, body).catch(refuseCategory);
       // The same shape as the list: this month's entry is null until /generate adds it.
-      return (await selectItem(client, onlyRow(created.rows).id, thisMonth(today()))).rows[0];
+      return selectItem(client, created, thisMonth(today()));
     });
     res.status(201).json({ fixedCost: toItem(requireRow(row)) });
   });
@@ -285,44 +202,14 @@ export function fixedCostsRouter(pool: Pool, { today }: { today: () => string })
     const id = parseId(req.params.id, 'fixed cost');
     const body = updateBody.parse(req.body);
     const row = await inTransaction(pool, async (client) => {
-      const current = await client.query<{ category_id: string }>(
-        'SELECT category_id::text FROM ledger_fixed_costs WHERE id = $1 FOR UPDATE',
-        [id],
-      );
-      if (current.rowCount === 0) throw new HttpError(404, 'Fixed cost not found');
+      const currentCategory = await lockItemCategory(client, id);
+      if (currentCategory === undefined) throw new HttpError(404, 'Fixed cost not found');
       // The item may keep a category that was hidden after it was chosen; only a new choice is checked.
-      if (
-        body.categoryId !== undefined &&
-        String(body.categoryId) !== onlyRow(current.rows).category_id
-      ) {
+      if (body.categoryId !== undefined && String(body.categoryId) !== currentCategory) {
         await checkCategory(client, body.categoryId);
       }
-      await client
-        .query(
-          `UPDATE ledger_fixed_costs SET
-           name = coalesce($2, name),
-           category_id = coalesce($3, category_id),
-           amount = coalesce($4, amount),
-           variable = coalesce($5, variable),
-           day_of_month = coalesce($6, day_of_month),
-           -- Started again: from this month on, so the months it was stopped are not added afterwards.
-           start_month = CASE WHEN $7 AND NOT active THEN greatest(start_month, $8::date) ELSE start_month END,
-           active = coalesce($7, active),
-           updated_at = now()
-         WHERE id = $1`,
-          [
-            id,
-            body.name ?? null,
-            body.categoryId ?? null,
-            body.amount ?? null,
-            body.variable ?? null,
-            body.dayOfMonth ?? null,
-            body.active ?? null,
-            thisMonth(today()),
-          ],
-        )
-        .catch(refuseCategory);
-      return (await selectItem(client, id, thisMonth(today()))).rows[0];
+      await updateFixedCost(client, id, body, thisMonth(today())).catch(refuseCategory);
+      return selectItem(client, id, thisMonth(today()));
     });
     res.json({ fixedCost: toItem(requireRow(row)) });
   });
@@ -338,35 +225,19 @@ export function fixedCostsRouter(pool: Pool, { today }: { today: () => string })
     const { month } = monthQuery.parse({ month: req.params.month });
     const body = confirmBody.parse(req.body);
     const entry = await inTransaction(pool, async (client) => {
-      const run = await client.query<{ entry_id: number | null }>(
-        `SELECT entry_id FROM ledger_fixed_cost_runs
-         WHERE fixed_cost_id = $1 AND month = $2::date FOR UPDATE`,
-        [id, `${month}-01`],
-      );
-      const entryId = run.rows[0]?.entry_id;
+      const entryId = await lockRunEntryId(client, id, `${month}-01`);
       const missing = 'There is no entry to confirm for that month';
       if (!entryId) throw new HttpError(404, missing);
       // A payment split in the entry list has parts that add up to its amount (#292): undo the split first.
-      const split = await client.query(
-        'SELECT 1 FROM ledger_entry_splits WHERE entry_id = $1 LIMIT 1',
-        [entryId],
-      );
-      if (split.rowCount) {
+      if (await entryIsSplit(client, entryId)) {
         throw new HttpError(
           409,
           'This entry was split in the entry list. Undo the split to confirm its amount',
         );
       }
       // An entry changed to income in the entry list is no longer this fixed cost's expense.
-      const changed = await client.query(
-        `UPDATE ledger_entries SET amount = $2, updated_at = now() WHERE id = $1 AND kind = 'expense'`,
-        [entryId, body.amount],
-      );
-      if (changed.rowCount === 0) throw new HttpError(404, missing);
-      await client.query(
-        'UPDATE ledger_fixed_cost_runs SET confirmed = true WHERE fixed_cost_id = $1 AND month = $2::date',
-        [id, `${month}-01`],
-      );
+      if (!(await setEntryAmount(client, entryId, body.amount))) throw new HttpError(404, missing);
+      await confirmRun(client, id, `${month}-01`);
       return { id: entryId, amount: body.amount, estimated: false };
     });
     res.json({ entry });

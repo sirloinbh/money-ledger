@@ -3,11 +3,28 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT, RATE_PATTERN } from '../contract.js';
-import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
 import { monthField } from './month.js';
+import {
+  countDeposits,
+  deleteSavings,
+  insertDepositEntry,
+  insertDepositRun,
+  insertInterestIncome,
+  insertSavings,
+  markMatured,
+  raiseCashAsset,
+  type Row,
+  selectAssetFlags,
+  selectDueAccounts,
+  selectGoalsOfAsset,
+  selectMaturityInterest,
+  selectSavingsList,
+  selectSavingsRow,
+  updateSavings,
+} from './savings-store.js';
 
 // #390 Installment savings (jeokgeum), database/migrations/061_installment_savings.sql. Each month an account adds one
 // deposit on its day: a ledger entry of the kind `transfer` (user decision 2026-11-29: not spending, so summaries,
@@ -87,84 +104,29 @@ const dateIn = (firstOfMonth: string, day: number) => {
   return `${firstOfMonth.slice(0, 8)}${String(Math.min(day, last)).padStart(2, '0')}`;
 };
 
-type Row = {
-  id: number;
-  name: string;
-  monthly_amount: string;
-  deposit_day: number;
-  start_month: string;
-  term_months: number;
-  annual_rate: string;
-  interest_type: 'simple' | 'compound';
-  asset_id: number | null;
-  asset_name: string | null;
-  matured_on: string | null;
-  interest_paid: string | null;
-  deposits: number;
-  deposited: string;
-  expected_interest: string;
-};
-
-const savingsSql = `
-  SELECT s.id, s.name, s.monthly_amount::text, s.deposit_day, to_char(s.start_month, 'YYYY-MM-DD') AS start_month,
-         s.term_months, s.annual_rate::text, s.interest_type, s.asset_id, a.name AS asset_name,
-         to_char(s.matured_on, 'YYYY-MM-DD') AS matured_on, s.interest_paid::text,
-         (SELECT count(*)::int FROM ledger_savings_runs r WHERE r.savings_id = s.id) AS deposits,
-         (SELECT coalesce(sum(r.amount), 0)::text FROM ledger_savings_runs r WHERE r.savings_id = s.id) AS deposited,
-         savings_interest(s.monthly_amount, s.annual_rate, s.term_months, s.interest_type)::text AS expected_interest
-  FROM ledger_savings s
-  LEFT JOIN portfolio_assets a ON a.id = s.asset_id`;
-
 /** Adds every due deposit and maturity in one transaction (the app on open and the daily job). Returns how many. */
 export const addDueSavings = (pool: Pool, today: string) =>
   inTransaction(pool, async (client) => {
-    // An account whose asset is gone, not a won cash asset, or without a balance adds nothing.
-    const accounts = await client.query<{
-      id: number;
-      name: string;
-      monthly_amount: string;
-      deposit_day: number;
-      start_month: string;
-      term_months: number;
-      annual_rate: string;
-      interest_type: string;
-      asset_id: number;
-      matured_on: string | null;
-    }>(
-      `SELECT s.id, s.name, s.monthly_amount::text, s.deposit_day, to_char(s.start_month, 'YYYY-MM-DD') AS start_month,
-              s.term_months, s.annual_rate::text, s.interest_type, s.asset_id,
-              to_char(s.matured_on, 'YYYY-MM-DD') AS matured_on
-       FROM ledger_savings s JOIN portfolio_assets a ON a.id = s.asset_id
-       WHERE s.matured_on IS NULL AND a.asset_type = 'cash' AND a.currency = 'KRW' AND a.value_krw IS NOT NULL
-       ORDER BY s.id FOR UPDATE OF s`,
-    );
+    const accounts = await selectDueAccounts(client);
     let added = 0;
-    for (const account of accounts.rows) {
-      // Counted after the row lock is held, as its own statement: a count inside the locking SELECT would use the
-      // snapshot from before the wait, miss the deposits a simultaneous request just committed, and then add them
-      // again and fail on the unique month (a 409, #490).
-      const runs = await client.query<{ deposits: number }>(
-        'SELECT count(*)::int AS deposits FROM ledger_savings_runs WHERE savings_id = $1',
-        [account.id],
-      );
-      let done = onlyRow(runs.rows).deposits;
+    for (const account of accounts) {
+      let done = await countDeposits(client, account.id);
       while (done < account.term_months) {
         const month = addMonths(account.start_month, done);
         const date = dateIn(month, account.deposit_day);
         if (date > today) break;
-        const entry = await client.query<{ id: number }>(
-          `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, memo)
-           VALUES ($1, 'transfer', $2, NULL, $3) RETURNING id`,
-          [date, account.monthly_amount, account.name],
-        );
-        await client.query(
-          `INSERT INTO ledger_savings_runs (savings_id, month, amount, entry_id) VALUES ($1, $2::date, $3, $4)`,
-          [account.id, month, account.monthly_amount, onlyRow(entry.rows).id],
-        );
-        await client.query(
-          `UPDATE portfolio_assets SET value_krw = value_krw + $2::bigint, updated_at = now() WHERE id = $1`,
-          [account.asset_id, account.monthly_amount],
-        );
+        const entryId = await insertDepositEntry(client, {
+          date,
+          amount: account.monthly_amount,
+          memo: account.name,
+        });
+        await insertDepositRun(client, {
+          savingsId: account.id,
+          month,
+          amount: account.monthly_amount,
+          entryId,
+        });
+        await raiseCashAsset(client, account.asset_id, account.monthly_amount);
         done += 1;
         added += 1;
       }
@@ -174,26 +136,17 @@ export const addDueSavings = (pool: Pool, today: string) =>
         account.deposit_day,
       );
       if (done === account.term_months && maturity <= today) {
-        const { rows } = await client.query<{ interest: string }>(
-          'SELECT savings_interest($1::numeric, $2::numeric, $3::int, $4)::text AS interest',
-          [account.monthly_amount, account.annual_rate, account.term_months, account.interest_type],
-        );
-        const interest = onlyRow(rows).interest;
+        const interest = await selectMaturityInterest(client, account);
         if (interest !== '0') {
-          await client.query(
-            `UPDATE portfolio_assets SET value_krw = value_krw + $2::bigint, updated_at = now() WHERE id = $1`,
-            [account.asset_id, interest],
-          );
-          await client.query(
-            `INSERT INTO portfolio_income (asset_id, kind, received_on, currency, amount_krw, memo)
-             VALUES ($1, 'interest', $2::date, 'KRW', $3, $4)`,
-            [account.asset_id, maturity, interest, account.name],
-          );
+          await raiseCashAsset(client, account.asset_id, interest);
+          await insertInterestIncome(client, {
+            assetId: account.asset_id,
+            date: maturity,
+            amount: interest,
+            memo: account.name,
+          });
         }
-        await client.query(
-          'UPDATE ledger_savings SET matured_on = $2::date, interest_paid = $3, updated_at = now() WHERE id = $1',
-          [account.id, maturity, interest],
-        );
+        await markMatured(client, account.id, maturity, interest);
         added += 1;
       }
     }
@@ -202,27 +155,16 @@ export const addDueSavings = (pool: Pool, today: string) =>
 
 /** The asset must be a won cash asset that holds a balance. FOR SHARE: it cannot change type until this commits. */
 async function checkAsset(client: PoolClient, assetId: number) {
-  const { rows } = await client.query<{
-    asset_type: string;
-    currency: string;
-    value_krw: string | null;
-  }>('SELECT asset_type, currency, value_krw::text FROM portfolio_assets WHERE id = $1 FOR SHARE', [
-    assetId,
-  ]);
-  if (rows.length === 0) throw new HttpError(422, 'Choose a cash asset');
-  if (onlyRow(rows).asset_type !== 'cash') throw new HttpError(422, 'Choose an asset of type cash');
-  if (onlyRow(rows).currency !== 'KRW' || onlyRow(rows).value_krw === null) {
+  const asset = await selectAssetFlags(client, assetId);
+  if (asset === undefined) throw new HttpError(422, 'Choose a cash asset');
+  if (asset.asset_type !== 'cash') throw new HttpError(422, 'Choose an asset of type cash');
+  if (asset.currency !== 'KRW' || asset.value_krw === null) {
     throw new HttpError(422, 'The cash asset must be in won and hold a balance');
   }
 }
 
 async function describe(client: Pool | PoolClient, row: Row) {
-  const goals = row.asset_id
-    ? await client.query<{ id: number; name: string }>(
-        'SELECT id, name FROM savings_goals WHERE asset_id = $1 ORDER BY id',
-        [row.asset_id],
-      )
-    : { rows: [] };
+  const goals = row.asset_id ? await selectGoalsOfAsset(client, row.asset_id) : [];
   const finished = row.matured_on !== null;
   const nextMonth = addMonths(row.start_month, row.deposits);
   return {
@@ -245,23 +187,21 @@ async function describe(client: Pool | PoolClient, row: Row) {
     nextDeposit: row.deposits < row.term_months ? dateIn(nextMonth, row.deposit_day) : null,
     finished,
     interestPaid: row.interest_paid === null ? null : won(row.interest_paid),
-    goals: goals.rows,
+    goals,
   };
 }
 
 const selectOne = async (client: Pool | PoolClient, savingsId: number) => {
-  const { rows } = await client.query<Row>(`${savingsSql} WHERE s.id = $1`, [savingsId]);
-  if (rows.length === 0) throw new HttpError(404, 'Savings account not found');
-  return describe(client, onlyRow(rows));
+  const row = await selectSavingsRow(client, savingsId);
+  if (row === undefined) throw new HttpError(404, 'Savings account not found');
+  return describe(client, row);
 };
 
 export function savingsRouter(pool: Pool, { today }: { today: () => string }) {
   const router = Router();
 
   router.get('/', async (_req, res) => {
-    const { rows } = await pool.query<Row>(
-      `${savingsSql} ORDER BY (s.matured_on IS NOT NULL), s.id`,
-    );
+    const rows = await selectSavingsList(pool);
     res.json({ savings: await Promise.all(rows.map((row) => describe(pool, row))) });
   });
 
@@ -282,22 +222,7 @@ export function savingsRouter(pool: Pool, { today }: { today: () => string }) {
     }
     const savings = await inTransaction(pool, async (client) => {
       await checkAsset(client, body.assetId);
-      const created = await client.query<{ id: number }>(
-        `INSERT INTO ledger_savings
-           (name, monthly_amount, deposit_day, start_month, term_months, annual_rate, interest_type, asset_id)
-         VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8) RETURNING id`,
-        [
-          body.name,
-          body.monthlyAmount,
-          body.depositDay,
-          `${body.startMonth}-01`,
-          body.termMonths,
-          body.annualRate,
-          body.interestType,
-          body.assetId,
-        ],
-      );
-      return selectOne(client, onlyRow(created.rows).id);
+      return selectOne(client, await insertSavings(client, body));
     });
     res.status(201).json({ savings });
   });
@@ -307,12 +232,8 @@ export function savingsRouter(pool: Pool, { today }: { today: () => string }) {
     const savingsId = parseId(req.params.id, 'savings account');
     const body = updateBody.parse(req.body);
     const savings = await inTransaction(pool, async (client) => {
-      const { rowCount } = await client.query(
-        `UPDATE ledger_savings SET name = coalesce($2, name), deposit_day = coalesce($3, deposit_day),
-           updated_at = now() WHERE id = $1`,
-        [savingsId, body.name ?? null, body.depositDay ?? null],
-      );
-      if (rowCount === 0) throw new HttpError(404, 'Savings account not found');
+      if (!(await updateSavings(client, savingsId, body)))
+        throw new HttpError(404, 'Savings account not found');
       return selectOne(client, savingsId);
     });
     res.json({ savings });
@@ -321,8 +242,8 @@ export function savingsRouter(pool: Pool, { today }: { today: () => string }) {
   // Removes the account and its schedule. The deposit entries, the interest income and the cash asset stay as they are.
   router.delete('/:id', async (req, res) => {
     const savingsId = parseId(req.params.id, 'savings account');
-    const { rowCount } = await pool.query('DELETE FROM ledger_savings WHERE id = $1', [savingsId]);
-    if (rowCount === 0) throw new HttpError(404, 'Savings account not found');
+    if (!(await deleteSavings(pool, savingsId)))
+      throw new HttpError(404, 'Savings account not found');
     res.status(204).end();
   });
 
