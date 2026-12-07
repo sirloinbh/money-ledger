@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { must } from './test/must';
 import { type Flow, flowIsEmpty, waterfallSteps } from './waterfall-model';
 
 const june: Flow = {
@@ -21,8 +22,8 @@ test('the steps of a fixture month add up to what is left over', () => {
     'Other spending',
     'Left over',
   ]);
-  const income = steps[0];
-  const left = steps.at(-1)!;
+  const income = must(steps[0]);
+  const left = must(steps.at(-1));
   const deducted = steps
     .filter((step) => step.kind === 'deduction')
     .reduce((sum, s) => sum + s.amount, 0);
