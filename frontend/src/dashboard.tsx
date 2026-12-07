@@ -2,9 +2,11 @@ import { type QueryKey, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
+import { BentoGrid, BentoItem } from './components/dashboard/grids';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { SegmentedControl } from './components/ui/segmented-control';
+import { SkeletonText } from './components/ui/skeleton';
 import { formatWon, signedPercent } from './format';
 import type { Health } from './health';
 import { ledgerKeys } from './ledger-query';
@@ -21,6 +23,7 @@ import {
   reportsKeys,
   reportsPath,
 } from './reports-api';
+import { SpendingCalendar } from './spending-calendar';
 import { monthLabel } from './trend-series';
 import { TwelveWeeksView } from './twelve-weeks';
 import { WeekView } from './week';
@@ -107,11 +110,17 @@ export function DashboardPage({ health }: { health: Health }) {
       ) : (
         <>
           <NewReports />
-          <div className="grid gap-4 lg:grid-cols-3">
-            <LedgerCard />
-            <NetWorthCard />
-            <MockCard />
-          </div>
+          <BentoGrid>
+            <BentoItem span="large">
+              <LedgerCard />
+            </BentoItem>
+            <BentoItem span="wide">
+              <NetWorthCard />
+            </BentoItem>
+            <BentoItem span="wide">
+              <MockCard />
+            </BentoItem>
+          </BentoGrid>
         </>
       )}
     </Page>
@@ -212,10 +221,12 @@ function Values({ items }: { items: [string, string][] }) {
   );
 }
 
+// #459 A skeleton in the shape of the card's values; the status line is for screen readers.
 const Loading = () => (
-  <p role="status" className="text-body-sm text-muted-foreground">
-    Loading
-  </p>
+  <div role="status" aria-busy="true">
+    <span className="sr-only">Loading</span>
+    <SkeletonText lines={3} />
+  </div>
 );
 const Empty = ({ children }: { children: ReactNode }) => (
   <p className="text-body-sm text-muted-foreground">{children}</p>
@@ -243,13 +254,16 @@ function LedgerCard() {
       ) : data.income === 0 && data.expense === 0 ? (
         <Empty>No income or spending recorded this month yet.</Empty>
       ) : (
-        <Values
-          items={[
-            ['Income', formatWon(data.income)],
-            ['Expense', formatWon(data.expense)],
-            ['Balance', formatWon(data.balance)],
-          ]}
-        />
+        <>
+          <Values
+            items={[
+              ['Income', formatWon(data.income)],
+              ['Expense', formatWon(data.expense)],
+              ['Balance', formatWon(data.balance)],
+            ]}
+          />
+          <SpendingCalendar month={month} />
+        </>
       )}
     </SummaryCard>
   );
