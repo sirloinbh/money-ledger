@@ -219,10 +219,12 @@ function ZoomRange({
   visible: Snapshot[];
   onZoom: (zoom: { from: string; to: string } | null) => void;
 }) {
-  const first = days[0].date;
-  const last = days[days.length - 1].date;
-  const from = zoom?.from ?? first;
-  const to = zoom?.to ?? last;
+  const firstDay = days[0];
+  const lastDay = days.at(-1);
+  // No saved day, nothing to zoom into.
+  if (!firstDay || !lastDay) return null;
+  const from = zoom?.from ?? firstDay.date;
+  const to = zoom?.to ?? lastDay.date;
   const start = visible[0];
   const end = visible[visible.length - 1];
   const change = start && end ? end.netKrw - start.netKrw : 0;
