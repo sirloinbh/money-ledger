@@ -1,5 +1,5 @@
 {
-  "centralSha": "322618a5d52d1daadb50207ab8fcc470741c0d78",
+  "centralSha": "958d8f7ce96840fb54db582561eab0a5664fa6a3",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "1aa722db88ad50b39306a269617b03faf306f8ff4e59023a2da39388f4705062",
+      "sha256": "e8f91f73c0b68a80dbb4250f5defdd222abe73004c8cff424579cfa65c60eca5",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -240,7 +240,7 @@
     },
     ".standards/migration-lint.mjs": {
       "mode": "full",
-      "sha256": "c0656500744c937d8c5a7c8a6033342f0d8160b32997e6f97a5c44c4cf4856a7",
+      "sha256": "7f4e7bc6420067c343c22e9704aa582630f9f594025bc61bf8069509202cb7ac",
       "source": "scripts/migration-lint.mjs"
     },
     ".standards/migration-order.mjs": {
