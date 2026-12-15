@@ -54,7 +54,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { ObjectStorage } from './storage.js';
-import { scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
@@ -92,6 +92,10 @@ type AppOptions = {
   // #312 The public chatbot webhook at /kakao/skill (not under /api, so not behind the sign-in). With no config every
   // request is refused.
   kakaoSkill?: SkillOptions | undefined;
+  /** Who may use the API while the database role skips row-level security (#444); none: everyone signed in. */
+  access?: Access | undefined;
+  /** The user the public Kakao skill acts for (it has no sign-in): the owner's shared-auth id, or the local user. */
+  skillUserId?: string | undefined;
   // #433 The government support program lookup (Gov24 on data.go.kr). None by default: the lookup answers 503.
   supportPrograms?: SupportProgramSource | undefined;
 };
@@ -119,7 +123,7 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   // #149: the shared sign-in guards every other /api route; it is mounted before any of them registers.
   // After the rate limit, so a flood of unsigned requests does not reach the auth service.
   if (options.auth) app.use('/api', options.auth);
-  app.use('/api', userScope(options.auth !== undefined));
+  app.use('/api', userScope(options.auth !== undefined, options.access));
   app.get('/api/me', meHandler);
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   // Mounted before the app-wide JSON parser: an import of up to 2,000 rows has its own, larger limit (#44).
@@ -138,7 +142,7 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   if (options.kakaoSkill)
     app.use(
       '/kakao/skill',
-      ...skillHandlers(pool, {
+      ...skillHandlers(options.skillUserId ? scopedPool(basePool, options.skillUserId) : pool, {
         ...options.kakaoSkill,
         today,
         kis: options.kakaoSkill.kis ?? options.kis,
@@ -223,7 +227,8 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   // token, not the session, is the check. shared-ai signs the tool and jti claims, so the app requires them.
   registerToolRoutes(app, {
     app: 'money-ledger',
-    tools,
+    // With the sign-in on, a tool call runs as the user its signed token names (#444).
+    tools: options.auth ? toolsAsCaller(tools, options.access) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,

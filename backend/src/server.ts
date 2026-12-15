@@ -40,6 +40,7 @@ import { createPool } from './standard/db.js';
 import { schedulePurge } from './standard/idempotency.js';
 import { jobBossOptions, jobsModeFromEnv, startJobs } from './standard/jobs.js';
 import { storageFromEnv } from './storage-s3.js';
+import { accessFromEnv, LOCAL_USER_ID, scopedPool } from './user-scope.js';
 
 const port = Number(process.env['PORT'] ?? 3105);
 const databaseUrl = process.env['DATABASE_URL'];
@@ -48,6 +49,20 @@ if (!databaseUrl) throw new Error('DATABASE_URL is required');
 const pool = createPool(new Pool({ connectionString: databaseUrl }));
 // #1471 Stored Idempotency-Key answers expire after a day; this deletes them every few hours.
 schedulePurge(pool);
+// Without the sign-in (local development) the API listens on 127.0.0.1 only; with it, on every interface (#866, #898).
+const auth = sharedAuth();
+// #444 Row-level security shows each request only its user's rows. The jobs, the Kakao connection and the Kakao skill
+// have no signed-in user, so they act for the owner (OWNER_USER_ID, the owner's shared-auth id) until they are made
+// multi-user. The expired-key purge above works on idempotency_keys, which has no row-level security.
+const ownerUserId = process.env['OWNER_USER_ID'] || (auth ? undefined : LOCAL_USER_ID);
+if (!ownerUserId) {
+  throw new Error(
+    "OWNER_USER_ID is required when the shared sign-in is on (the owner's shared-auth user id)",
+  );
+}
+const ownerPool = scopedPool(pool, ownerUserId);
+// Until the database role is subject to row-level security, only the owner may use the API (a local run has no sign-in).
+const access = auth ? await accessFromEnv(pool) : undefined;
 const prices = sourcesFromEnv();
 const news = newsSourceFromEnv();
 // #433 The Gov24 program lookup needs DATA_GO_KR_SERVICE_KEY; without it the lookup answers 503.
@@ -57,12 +72,10 @@ const claude = claudeFromEnv();
 // PRICE_JOBS=off still works (the old switch); JOBS_MODE=off|send is the shared one (docs: price-source.md).
 const mode = process.env['PRICE_JOBS'] === 'off' ? 'off' : jobsModeFromEnv();
 const jobs = backgroundJobs(mode);
-// Without the sign-in (local development) the API listens on 127.0.0.1 only; with it, on every interface (#866, #898).
-const auth = sharedAuth();
 // #311 Without the Kakao settings the card says it is not set up; the web app is KAKAO_APP_URL, or the redirect URI's origin when both share one.
 const kakaoConfig = kakaoConfigFromEnv();
 const kakao = {
-  service: createKakaoService(pool, { config: kakaoConfig }),
+  service: createKakaoService(ownerPool, { config: kakaoConfig }),
   appUrl: kakaoConfig ? (kakaoConfig.appUrl ?? new URL(kakaoConfig.redirectUri).origin) : undefined,
 };
 // #313 Every event (pick, sale, question, daily summary) goes out through this one notifier.
@@ -71,8 +84,8 @@ const notifier = createNotifier(kakao.service, { link: kakao.appUrl });
 const pick: PickDeps | undefined = claude
   ? {
       claude,
-      ...pickBuyDeps(pool, kis, () => serviceDate()),
-      onBought: (pickId) => notifyPickBought(pool, notifier, pickId, logPickEvent),
+      ...pickBuyDeps(ownerPool, kis, () => serviceDate()),
+      onBought: (pickId) => notifyPickBought(ownerPool, notifier, pickId, logPickEvent),
       log: logPickEvent,
     }
   : undefined;
@@ -91,6 +104,8 @@ const server = createApp(pool, {
   toolsPublicKey: process.env['AI_TOOLS_PUBLIC_KEY'],
   kakao,
   kakaoSkill: { config: skillConfigFromEnv() },
+  access,
+  skillUserId: ownerUserId,
 }).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));
 // #178: jobs start after the API listens; a start-up failure is logged and the API keeps serving.
 // #235: a failed start is retried with a new PgBoss a few times (runtime.ts START_RETRY_DELAYS_MS).
@@ -101,37 +116,38 @@ void jobs.start(
       boss,
       // After each daily fetch the open mock account's value is saved for the return chart (#54).
       [
-        priceQueue(pool, prices, logPriceEvent, (now) => snapshotOpenAccount(pool, now)),
+        priceQueue(ownerPool, prices, logPriceEvent, (now) => snapshotOpenAccount(ownerPool, now)),
         // #185 Fixed costs, finished reports and net worth once a day; the app's on-open calls stay as a fallback.
-        dailySavesQueue(pool),
+        dailySavesQueue(ownerPool),
         // #309 Day trades are sold at +5% or -3% every minute during market hours.
-        dayTradeQueue(pool, kis, () => serviceDate(), {
+        dayTradeQueue(ownerPool, kis, () => serviceDate(), {
           log: logPriceEvent,
           // #313 Each sale goes to KakaoTalk once it is saved.
-          onSold: (sold) => notifyDayTradeSales(pool, notifier, sold, serviceDate(), logPriceEvent),
+          onSold: (sold) =>
+            notifyDayTradeSales(ownerPool, notifier, sold, serviceDate(), logPriceEvent),
         }),
         // #313 The account summary to KakaoTalk once a day after the close.
-        kakaoDailySummaryQueue(pool, notifier, kakao.service, undefined, {
+        kakaoDailySummaryQueue(ownerPool, notifier, kakao.service, undefined, {
           // #294 The deposit, Buffett and Renaissance returns over the account's own period.
-          comparison: (accountId, day) => comparisonFor(pool, accountId, day),
+          comparison: (accountId, day) => comparisonFor(ownerPool, accountId, day),
           // lastPrice works after the close too (it is the day's close then); when KIS cannot answer, the stored close is used.
           livePrice: kis ? async (symbol) => (await kis.lastPrice(symbol)).price : undefined,
         }),
         // #299 Budget overrun alerts to KakaoTalk, at most one per budget per month.
-        budgetAlertQueue(pool, notifier, kakao.service),
+        budgetAlertQueue(ownerPool, notifier, kakao.service),
         // #306 Economy headlines at 07:30 on weekdays, for the daily pick.
-        newsQueue(pool, news, logNewsEvent),
+        newsQueue(ownerPool, news, logNewsEvent),
         // #308 Claude's pick and the all-in buy at 08:00 on weekdays, after the news fetch.
-        pickQueue(pool, pick),
+        pickQueue(ownerPool, pick),
         // #294 The Bank of Korea base rate for the deposit comparison.
-        benchmarkQueue(pool, baseRateSourceFromEnv(), logPriceEvent),
+        benchmarkQueue(ownerPool, baseRateSourceFromEnv(), logPriceEvent),
         // #310 The morning keep-or-sell question of each long hold.
         // #313 Each morning question also goes to KakaoTalk, with the live price when KIS answers.
-        longHoldQueue(pool, kis, undefined, (positionIds) => {
+        longHoldQueue(ownerPool, kis, undefined, (positionIds) => {
           // Not awaited: one live quote and one send per position can take many seconds each, and the next minute's
           // tick (the 09:00 sales) must not wait for them. The notify function never throws.
           void notifyLongHoldQuestions(
-            pool,
+            ownerPool,
             notifier,
             positionIds,
             kis ? async (symbol) => (await kis.lastPrice(symbol)).price : undefined,
@@ -140,7 +156,7 @@ void jobs.start(
           return Promise.resolve();
         }),
         // #321 The KRX holiday calendar, read from KIS about monthly.
-        holidayQueue(pool, kis, logPriceEvent),
+        holidayQueue(ownerPool, kis, logPriceEvent),
       ],
       { mode },
     ),

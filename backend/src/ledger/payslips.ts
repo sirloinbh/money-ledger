@@ -258,7 +258,7 @@ export function payslipsRouter(pool: Pool, { today }: { today: () => string }) {
     const id = await inTransaction(pool, async (client) => {
       const inserted = await client.query<{ id: number }>(
         `INSERT INTO ledger_payslips (pay_month, pay_date, gross_pay, net_pay) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (pay_month) DO NOTHING RETURNING id`,
+         ON CONFLICT (user_id, pay_month) DO NOTHING RETURNING id`,
         [body.payMonth, date, body.grossPay, body.netPay],
       );
       if (!inserted.rows[0]) throw new HttpError(409, duplicateMonth);

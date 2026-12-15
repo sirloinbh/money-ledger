@@ -171,7 +171,7 @@ export function cardDeductionRouter(pool: Pool, { today }: { today: () => string
     const body = salaryBody.parse(req.body);
     await pool.query(
       `INSERT INTO ledger_tax_salaries (tax_year, total_salary) VALUES ($1, $2)
-       ON CONFLICT (tax_year) DO UPDATE SET total_salary = EXCLUDED.total_salary, updated_at = now()`,
+       ON CONFLICT (user_id, tax_year) DO UPDATE SET total_salary = EXCLUDED.total_salary, updated_at = now()`,
       [body.year, body.totalSalary],
     );
     res.json(await cardDeductionFor(pool, body.year));

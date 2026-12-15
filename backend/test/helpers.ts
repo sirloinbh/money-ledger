@@ -69,7 +69,8 @@ export async function withApi(
 /** Runs a migration file from database/migrations against the test DB (they are all safe to re-run). */
 export async function runMigration(pool: Pool, file: string) {
   const sql = await readFile(new URL(`../../database/migrations/${file}`, import.meta.url), 'utf8');
-  await pool.query(sql);
+  // 068 made a category name unique per user. The old files name the old key in ON CONFLICT, so a re-run names the new one.
+  await pool.query(sql.replaceAll('ON CONFLICT (kind, name)', 'ON CONFLICT (user_id, kind, name)'));
 }
 
 const migrationsDir = new URL('../../database/migrations/', import.meta.url);

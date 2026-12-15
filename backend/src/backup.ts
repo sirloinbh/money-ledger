@@ -6,6 +6,7 @@ import { onlyRow } from './data/rows.js';
 import { sniffPhotoType } from './ledger/photo-strip.js';
 import { HttpError } from './standard/http.js';
 import type { ObjectStorage } from './storage.js';
+import { currentUserId } from './user-scope.js';
 
 // #298 Back up and restore all data. One versioned JSON file holds every user table; it is built in one read-only
 // REPEATABLE READ transaction (one consistent snapshot), and restore runs in one transaction that either restores
@@ -371,10 +372,17 @@ async function restoreBackup(
 
     const restored: Record<string, number> = {};
     for (const name of ordered) {
-      const rows = input.tables[name];
-      if (rows === undefined) continue;
+      const fileRows = input.tables[name];
+      if (fileRows === undefined) continue;
       const columns = await columnsOf(client, name);
       const known = new Set(columns.map((column) => column.name));
+      // The backup may come from another user or install: the rows of a table with user_id belong to whoever restores
+      // it (#444). The shared tables have no user_id and keep the file's rows.
+      const userId = currentUserId();
+      const rows =
+        userId === undefined || !known.has('user_id')
+          ? fileRows
+          : fileRows.map((row) => ({ ...row, user_id: userId }));
       for (const row of rows) {
         const unknown = Object.keys(row).find((key) => !known.has(key));
         if (unknown !== undefined) {

@@ -226,7 +226,7 @@ export async function classifyEntries(
         `INSERT INTO ledger_category_rules (keyword, kind, category_id)
            SELECT DISTINCT ON (lower(m)) m, $2::text, $3::bigint FROM unnest($1::text[]) AS m
            WHERE m <> '' ORDER BY lower(m), m
-           ON CONFLICT (kind, lower(keyword))
+           ON CONFLICT (user_id, kind, lower(keyword))
            DO UPDATE SET category_id = EXCLUDED.category_id, updated_at = now()
            WHERE ledger_category_rules.category_id <> EXCLUDED.category_id
            RETURNING (xmax = 0) AS added`,

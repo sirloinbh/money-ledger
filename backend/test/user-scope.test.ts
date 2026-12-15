@@ -3,7 +3,14 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { currentUserId, LOCAL_USER_ID, scopedPool, userScope } from '../src/user-scope.js';
+import {
+  accessFromEnv,
+  currentUserId,
+  LOCAL_USER_ID,
+  scopedPool,
+  toolsAsCaller,
+  userScope,
+} from '../src/user-scope.js';
 
 type Call = { text: string; values?: unknown[] };
 
@@ -106,3 +113,85 @@ test('a pool without connect (a test double) is returned as it is', () => {
   const double = { query: async () => ({ rows: [] }) } as unknown as Pool;
   assert.equal(scopedPool(double), double);
 });
+
+test('a fixed user runs every query as that user, in or out of a request (the jobs and the Kakao skill, #444)', async () => {
+  const { pool, calls, state } = fakePool();
+  const owner = scopedPool(pool, 'owner-1');
+  await owner.query('SELECT 1');
+  const client = await owner.connect();
+  await client.query('SELECT 2');
+  client.release();
+  await new Promise((resolve) => setImmediate(resolve));
+  const sets = calls.filter((c) => c.text.startsWith('SELECT set_config'));
+  assert.equal(sets.length, 2);
+  assert.ok(sets.every((c) => c.values?.[1] === 'owner-1'));
+  assert.equal(state.open, 0);
+});
+
+test('while the database role skips row-level security only the owner is let in, and /kakao is always the owner’s (#444)', async () => {
+  const rule = { ownerUserId: 'owner', isolated: false };
+  const other = await runAsAccess(rule, { path: '/ledger/entries', user: { id: 'user-b' } });
+  assert.equal(other.status, 403);
+  const owner = await runAsAccess(rule, { path: '/ledger/entries', user: { id: 'owner' } });
+  assert.equal(owner.status, undefined);
+  const isolated = { ownerUserId: 'owner', isolated: true };
+  assert.equal(
+    (await runAsAccess(isolated, { path: '/ledger/entries', user: { id: 'user-b' } })).status,
+    undefined,
+  );
+  assert.equal(
+    (await runAsAccess(isolated, { path: '/kakao/status', user: { id: 'user-b' } })).status,
+    403,
+  );
+  assert.equal(
+    (await runAsAccess(isolated, { path: '/kakao/status', user: { id: 'owner' } })).status,
+    undefined,
+  );
+});
+
+test('the server refuses to start without an owner when the role skips row-level security (#444)', async () => {
+  const pool = (isolated: boolean) =>
+    ({ query: async () => ({ rows: [{ isolated }] }) }) as unknown as Pool;
+  await assert.rejects(accessFromEnv(pool(false), {}), /OWNER_USER_ID is required/);
+  assert.deepEqual(await accessFromEnv(pool(false), { OWNER_USER_ID: 'o' }), {
+    ownerUserId: 'o',
+    isolated: false,
+  });
+  assert.deepEqual(await accessFromEnv(pool(true), {}), { ownerUserId: undefined, isolated: true });
+});
+
+test('a read tool runs as the user its call names, and a call for another user is refused while the role skips RLS', async () => {
+  const seen: Array<string | undefined> = [];
+  const make = (access: 'read' | 'write') => ({
+    access,
+    run: async () => {
+      seen.push(currentUserId());
+      return { result: 'ok' };
+    },
+  });
+  type Run = (input: unknown, context: unknown) => Promise<unknown>;
+  const [read, write] = toolsAsCaller([make('read'), make('write')]);
+  const context = { db: {}, caller: { owner: 'user-7' } };
+  await (read?.run as unknown as Run)({}, context);
+  await (write?.run as unknown as Run)({}, context);
+  assert.deepEqual(seen, ['user-7', undefined], 'a write tool gets its user from its transaction');
+  const [guarded] = toolsAsCaller([make('read')], { ownerUserId: 'owner', isolated: false });
+  assert.throws(() => (guarded?.run as unknown as Run)({}, context), /no access/);
+  await (guarded?.run as unknown as Run)({}, { db: {}, caller: { owner: 'owner' } });
+});
+
+function runAsAccess(access: { ownerUserId: string; isolated: boolean }, req: object) {
+  return new Promise<{ status: number | undefined }>((resolve) => {
+    let status: number | undefined;
+    const res = {
+      status(code: number) {
+        status = code;
+        return res;
+      },
+      json() {
+        resolve({ status });
+      },
+    };
+    userScope(true, access)(req as never, res as never, () => resolve({ status }));
+  });
+}

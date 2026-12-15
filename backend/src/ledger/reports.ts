@@ -143,7 +143,7 @@ async function makeReport(client: PoolClient, period: Period, start: string) {
   const saved = await client.query<{ id: number }>(
     `INSERT INTO spending_reports (period, start_date, end_date, content)
      VALUES ($1, $2::date, $3::date, $4::jsonb)
-     ON CONFLICT (period, start_date) DO NOTHING
+     ON CONFLICT (user_id, period, start_date) DO NOTHING
      RETURNING id`,
     [period, start, end, JSON.stringify(stored)],
   );
