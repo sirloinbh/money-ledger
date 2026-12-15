@@ -67,7 +67,15 @@ test('with a session the API answers and /api/me returns the user', async () => 
   await withSignIn(async (base) => {
     const me = await fetch(`${base}/me`, signedIn);
     assert.equal(me.status, 200);
-    assert.deepEqual(await me.json(), { user });
+    // auth-client 1.2.0 fills the account fields the sign-in service did not send (#1594).
+    const account = {
+      role: 'user',
+      plan: 'free',
+      consentVersion: null,
+      locale: 'ko',
+      timeZone: 'Asia/Seoul',
+    };
+    assert.deepEqual(await me.json(), { user: { ...user, ...account } });
     assert.equal((await fetch(`${base}/ledger/categories`, signedIn)).status, 200);
   });
 });

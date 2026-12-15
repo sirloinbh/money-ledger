@@ -1,5 +1,5 @@
 {
-  "centralSha": "d1a1be5c31a9244aa58f69c4828fc6a57a03dc80",
+  "centralSha": "4dee91c468da5604b75b1eb296375f0c7c526be7",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -289,7 +289,7 @@
         "packageManager": "npm@11.19.0",
         "engines.node": "24.21.0",
         "engines.npm": "11.19.0",
-        "dependencies.@sirloinbh/auth-client": "1.1.1",
+        "dependencies.@sirloinbh/auth-client": "1.2.0",
         "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.1.0",
         "dependencies.express": "5.3.0",
@@ -311,8 +311,8 @@
     },
     "backend/src/standard/auth.ts": {
       "mode": "full",
-      "sha256": "4eb8166a19400c990832e373ba7dcc49092d48b88ed58cd7dd132d077276d6d4",
-      "source": "templates/app/backend/src/standard/auth.ts"
+      "sha256": "2448969584b2246379a1474fea54fe69674637180e0ffc3675fe8312b7c73b35",
+      "source": "templates/app/backend/src/standard/auth.ts.tmpl"
     },
     "backend/src/standard/db.ts": {
       "mode": "full",
@@ -371,8 +371,13 @@
     },
     "backend/src/standard/tools.ts": {
       "mode": "full",
-      "sha256": "ebbb4ec89710d1f410ad274c617715f2cef21415c4ffd7fabdb400fc3e2c06c1",
+      "sha256": "4da3c0a447a5daee2b66e502a75d908b6f8f831d4199a0a6705033bb28f5011a",
       "source": "templates/app/backend/src/standard/tools.ts"
+    },
+    "backend/src/standard/user-data.ts": {
+      "mode": "full",
+      "sha256": "b381663ad03aae2651d4a3e640f68b9ea06981b46b2cdc102ccca14ec089377c",
+      "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
@@ -556,7 +561,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "4488f52beb6159e2a098c3ee1e711943f534342f7cfa622971cea199f9db58ec",
+      "sha256": "adb4a7b826595bfa5c72895e026783b0dc47dfa934cb094385b0ba032520516f",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
@@ -565,7 +570,7 @@
         "packageManager": "npm@11.19.0",
         "engines.node": "24.21.0",
         "engines.npm": "11.19.0",
-        "dependencies.@sirloinbh/auth-client": "1.1.1",
+        "dependencies.@sirloinbh/auth-client": "1.2.0",
         "dependencies.@sirloinbh/design-tokens": "1.1.1",
         "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.1.0",
@@ -606,7 +611,7 @@
     },
     "frontend/public/offline.html": {
       "mode": "full",
-      "sha256": "74c82722ed00a64e73884c355afe051739caf83167cec975066a97e2a876e94d",
+      "sha256": "1d16754b3efc9a94b754e66672022c8fc04c3d6e0804c2341da4d83b996576ed",
       "source": "templates/app/frontend/public/offline.html.tmpl"
     },
     "frontend/public/sw.js": {
@@ -2366,7 +2371,7 @@
     },
     "frontend/src/sign-in.tsx": {
       "mode": "full",
-      "sha256": "ec61994f2f10adbca90aad896c5f9014d80473a1ae32b4000acdcdd993d88412",
+      "sha256": "c83a65c8df6f6c8550cc0608729a69881cb57cb7d021e146779c7569a7048260",
       "source": "templates/ui/frontend/src/sign-in.tsx"
     },
     "frontend/src/test/standard-setup.ts": {
@@ -2550,7 +2555,7 @@
     "@sirloinbh/prettier-config": "1.0.0",
     "@sirloinbh/tsconfig": "1.1.0",
     "@sirloinbh/design-tokens": "1.1.1",
-    "@sirloinbh/auth-client": "1.1.1",
+    "@sirloinbh/auth-client": "1.2.0",
     "@sirloinbh/goal-levels": "1.0.0"
   },
   "registry": {
