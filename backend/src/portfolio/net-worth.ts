@@ -77,7 +77,7 @@ export async function saveNetWorth(pool: Pool, day: string) {
         const saved = await client.query<Row>(
           `INSERT INTO net_worth_snapshots (snapshot_date, assets_krw, debts_krw, net_krw, uncounted, by_type)
            VALUES ($1, $2, $3, $4, $5, $6::jsonb)
-           ON CONFLICT (snapshot_date) DO UPDATE SET
+           ON CONFLICT (user_id, snapshot_date) DO UPDATE SET
              assets_krw = excluded.assets_krw, debts_krw = excluded.debts_krw, net_krw = excluded.net_krw,
              uncounted = excluded.uncounted, by_type = excluded.by_type, saved_at = now()
            RETURNING ${columns}`,

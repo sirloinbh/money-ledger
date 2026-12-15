@@ -209,7 +209,7 @@ export function settlementRouter(pool: Pool, { today }: { today: () => string })
         `INSERT INTO ledger_tax_settlements
            (tax_year, total_salary, determined_tax, withheld_tax, pay_month, pay_date, note, entry_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (tax_year) DO UPDATE SET total_salary = EXCLUDED.total_salary,
+         ON CONFLICT (user_id, tax_year) DO UPDATE SET total_salary = EXCLUDED.total_salary,
            determined_tax = EXCLUDED.determined_tax, withheld_tax = EXCLUDED.withheld_tax,
            pay_month = EXCLUDED.pay_month, pay_date = EXCLUDED.pay_date, note = EXCLUDED.note,
            entry_id = EXCLUDED.entry_id, updated_at = now()`,
