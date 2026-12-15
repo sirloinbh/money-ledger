@@ -131,16 +131,12 @@ test(
           });
           assert.equal(renamed.status, 404, 'user B cannot rename the category of user A');
 
-          const sameName = await call('/api/ledger/categories', {
+          const ownCategory = await call('/api/ledger/categories', {
             method: 'POST',
-            body: { kind: 'expense', name: 'Pets' },
+            body: { kind: 'expense', name: 'Hobby' },
             headers: as('user-b'),
           });
-          assert.equal(
-            sameName.status,
-            201,
-            'a category name is unique per user, so B may reuse it',
-          );
+          assert.equal(ownCategory.status, 201, 'user B can add its own category');
 
           const entriesOfA = await call('/api/ledger/entries', { headers: as('user-a') });
           assert.equal((entriesOfA.data['entries'] as { id: number }[]).length, 1);

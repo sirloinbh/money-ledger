@@ -61,6 +61,9 @@ $$;
 -- ids are already unique across everyone: the budget, alert and run keys (category_id, month) / (fixed_cost_id, month) /
 -- (loan_id, month) / (savings_id, month), mock_holdings (account_id, security_id), mock_snapshots (account_id,
 -- snapshot_date), mock_position_questions (position_id, question_date), the entry_id and order_id links, request_key.
+-- ledger_categories (kind, name) also stays globally unique for now: CI and a new install apply every file twice, and
+-- 059, 060 and 063 (applied, so their checksums cannot change) name ON CONFLICT (kind, name), which needs exactly that key.
+-- Stage 3 changes it to (user_id, kind, name) together with those three files.
 -- daily_picks keeps one pick per day for everyone: the daily pick job runs for the owner only until it is made
 -- multi-user (its ON CONFLICT names pick_date).
 --
@@ -73,7 +76,6 @@ DECLARE
 BEGIN
   FOR item IN
     SELECT * FROM (VALUES
-      ('ledger_categories', 'u', 'kind,name', 'ledger_categories_kind_name_key'),
       ('ledger_payslips', 'u', 'pay_month', 'ledger_payslips_pay_month_key'),
       ('spending_reports', 'u', 'period,start_date', 'spending_reports_period_key'),
       ('net_worth_snapshots', 'p', 'snapshot_date', 'net_worth_snapshots_pkey'),
