@@ -54,6 +54,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { ObjectStorage } from './storage.js';
+import { scopedPool, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
@@ -95,7 +96,9 @@ type AppOptions = {
   supportPrograms?: SupportProgramSource | undefined;
 };
 
-export function createApp(pool: Pool, options: AppOptions = {}) {
+export function createApp(basePool: Pool, options: AppOptions = {}) {
+  // Every request's queries run as the signed-in user (#444); jobs started outside the app use the plain pool.
+  const pool = scopedPool(basePool);
   const today = options.today ?? (() => serviceDate());
   const now = options.now ?? (() => new Date());
   const app = express();
@@ -116,6 +119,7 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   // #149: the shared sign-in guards every other /api route; it is mounted before any of them registers.
   // After the rate limit, so a flood of unsigned requests does not reach the auth service.
   if (options.auth) app.use('/api', options.auth);
+  app.use('/api', userScope(options.auth !== undefined));
   app.get('/api/me', meHandler);
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   // Mounted before the app-wide JSON parser: an import of up to 2,000 rows has its own, larger limit (#44).
