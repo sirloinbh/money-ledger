@@ -106,6 +106,7 @@ const server = createApp(pool, {
   kakaoSkill: { config: skillConfigFromEnv() },
   access,
   skillUserId: ownerUserId,
+  meSummaryToken: process.env['ME_SUMMARY_TOKEN'],
 }).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));
 // #178: jobs start after the API listens; a start-up failure is logged and the API keeps serving.
 // #235: a failed start is retried with a new PgBoss a few times (runtime.ts START_RETRY_DELAYS_MS).
