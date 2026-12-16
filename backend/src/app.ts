@@ -51,6 +51,7 @@ import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { idempotent } from './standard/idempotency.js';
 import { registerLevelRoutes } from './standard/level.js';
+import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { ObjectStorage } from './storage.js';
@@ -94,6 +95,8 @@ type AppOptions = {
   kakaoSkill?: SkillOptions | undefined;
   /** Who may use the API while the database role skips row-level security (#444); none: everyone signed in. */
   access?: Access | undefined;
+  /** The token shared-auth sends to read a user's summary (#1600); none: only the signed-in route exists. */
+  meSummaryToken?: string | undefined;
   /** The user the public Kakao skill acts for (it has no sign-in): the owner's shared-auth id, or the local user. */
   skillUserId?: string | undefined;
   // #433 The government support program lookup (Gov24 on data.go.kr). None by default: the lookup answers 503.
@@ -125,6 +128,26 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   if (options.auth) app.use('/api', options.auth);
   app.use('/api', userScope(options.auth !== undefined, options.access));
   app.get('/api/me', meHandler);
+  // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.
+  registerMeSummary(app, {
+    app: 'money-ledger',
+    pool,
+    tables: [
+      ['ledger_entries', 'updated_at'],
+      ['ledger_categories', 'updated_at'],
+      ['ledger_budgets', 'updated_at'],
+      ['ledger_fixed_costs', 'updated_at'],
+      ['ledger_loans', 'updated_at'],
+      ['ledger_savings', 'updated_at'],
+      ['ledger_payslips', 'updated_at'],
+      ['savings_goals', 'updated_at'],
+      ['portfolio_assets', 'updated_at'],
+      ['portfolio_trades', 'updated_at'],
+      ['mock_accounts', 'created_at'],
+      ['mock_orders', 'created_at'],
+    ],
+    serviceToken: options.meSummaryToken,
+  });
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   // Mounted before the app-wide JSON parser: an import of up to 2,000 rows has its own, larger limit (#44).
   app.use('/api/ledger/entries/csv', entryCsvRouter(pool, { today }));
