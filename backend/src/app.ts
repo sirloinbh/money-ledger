@@ -15,6 +15,7 @@ import { cardDeductionRouter } from './ledger/card-deduction.js';
 import { cardImportRouter } from './ledger/card-import.js';
 import { readCardSheet } from './ledger/card-import-xls.js';
 import { categoriesRouter } from './ledger/categories.js';
+import { seedCategoriesOnFirstRequest } from './ledger/default-categories.js';
 import { entriesRouter } from './ledger/entries.js';
 import { entryCsvRouter } from './ledger/entry-csv.js';
 import { fixedCostsRouter } from './ledger/fixed-costs.js';
@@ -127,6 +128,8 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   // After the rate limit, so a flood of unsigned requests does not reach the auth service.
   if (options.auth) app.use('/api', options.auth);
   app.use('/api', userScope(options.auth !== undefined, options.access));
+  // #444 A person who signs in for the first time gets the default categories (a local run has one user, the owner's).
+  if (options.auth) app.use('/api', seedCategoriesOnFirstRequest(pool));
   app.get('/api/me', meHandler);
   // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.
   registerMeSummary(app, {
