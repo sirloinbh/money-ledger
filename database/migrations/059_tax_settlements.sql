@@ -23,4 +23,4 @@ FROM (
   ('income', U&'\C138\AE08 \D658\AE09'), -- Tax refund
   ('expense', U&'\B0A9\BD80 \C138\AE08') -- Tax paid
 ) AS added (kind, name)
-ON CONFLICT (kind, name) DO NOTHING;
+ON CONFLICT DO NOTHING;

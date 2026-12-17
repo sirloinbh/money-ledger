@@ -66,4 +66,4 @@ $$;
 -- Default category for the interest entries (a re-run keeps it; a renamed or hidden one stays as the user left it).
 INSERT INTO ledger_categories (kind, name)
 VALUES ('expense', U&'\B300\CD9C\C774\C790') -- Loan interest
-ON CONFLICT (kind, name) DO NOTHING;
+ON CONFLICT DO NOTHING;

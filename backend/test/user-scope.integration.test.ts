@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import type express from 'express';
 import { Client, Pool } from 'pg';
 
+import { defaultCategories } from '../src/ledger/default-categories.js';
 import { dbIsolated } from '../src/user-scope.js';
-import { resetDatabase, withApi } from './helpers.js';
+import { resetDatabase, runMigration, withApi } from './helpers.js';
 import { testDatabase } from './test-database.js';
 
 // #444, project-standards#1321: with the database role that row-level security applies to, one user cannot read,
@@ -109,7 +110,12 @@ test(
           const entryId = (created.data['entry'] as { id: number }).id;
 
           const categoriesOfB = await call('/api/ledger/categories', { headers: as('user-b') });
-          assert.deepEqual(categoriesOfB.data['categories'], [], 'user B sees no category');
+          // B starts with the default list (#444) and sees none of A's own categories.
+          const namesOfB = (categoriesOfB.data['categories'] as { id: number; name: string }[]).map(
+            (row) => row.name,
+          );
+          assert.equal(namesOfB.length, defaultCategories.length, 'user B has only the defaults');
+          assert.equal(namesOfB.includes('Pets'), false, 'user B sees no category of user A');
           const entriesOfB = await call('/api/ledger/entries', { headers: as('user-b') });
           assert.deepEqual(entriesOfB.data['entries'], [], 'user B sees no entry');
 
@@ -147,9 +153,83 @@ test(
           assert.equal(tables['ledger_entries']?.length, 0, 'user B’s file holds no entry of A');
           assert.equal(
             tables['ledger_categories']?.length,
-            1,
-            'user B’s file holds only B’s category',
+            defaultCategories.length + 1,
+            'user B’s file holds B’s defaults and B’s own category, none of A’s',
           );
+        },
+        { auth: asHeader },
+      );
+    });
+
+    // #444 Category names are unique per person, and a new person starts with the default list.
+    await t.test('category names are per person and a new person gets the defaults', async () => {
+      await withApi(
+        rolePool,
+        async (call) => {
+          const as = (user: string) => ({ 'x-test-user': user });
+          const list = async (user: string) =>
+            (
+              (await call('/api/ledger/categories', { headers: as(user) })).data['categories'] as {
+                name: string;
+                kind: string;
+              }[]
+            ).map((row) => `${row.kind}/${row.name}`);
+
+          const first = await list('name-user-c');
+          assert.equal(
+            first.length,
+            defaultCategories.length,
+            'a new person gets the default list',
+          );
+          assert.deepEqual(
+            [...first].sort(),
+            defaultCategories.map(([kind, name]) => `${kind}/${name}`).sort(),
+          );
+
+          const food = defaultCategories[0]![1];
+          const again = await call('/api/ledger/categories', {
+            method: 'POST',
+            body: { kind: 'expense', name: food },
+            headers: as('name-user-c'),
+          });
+          assert.equal(again.status, 409, 'the same person cannot repeat a name');
+
+          // Another person has their own "Food" and their own "Pets", even though C already has the same names.
+          const other = await call('/api/ledger/categories', {
+            method: 'POST',
+            body: { kind: 'expense', name: 'Pets' },
+            headers: as('name-user-d'),
+          });
+          assert.equal(other.status, 201);
+          const same = await call('/api/ledger/categories', {
+            method: 'POST',
+            body: { kind: 'expense', name: 'Pets' },
+            headers: as('name-user-c'),
+          });
+          assert.equal(same.status, 201, 'C may use a name D already uses');
+          assert.equal(
+            (await list('name-user-d')).filter((name) => name === `expense/${food}`).length,
+            1,
+            'D has one Food of their own',
+          );
+
+          // A renamed default does not come back on the next request.
+          const renamed = (await call('/api/ledger/categories', { headers: as('name-user-c') }))
+            .data['categories'] as { id: number; name: string }[];
+          const id = renamed.find((row) => row.name === food)!.id;
+          assert.equal(
+            (
+              await call(`/api/ledger/categories/${String(id)}`, {
+                method: 'PATCH',
+                body: { name: 'Meals' },
+                headers: as('name-user-c'),
+              })
+            ).status,
+            200,
+          );
+          assert.equal((await list('name-user-c')).includes(`expense/${food}`), false);
+          // The migration is safe to run again.
+          await runMigration(owner, '069_category_names_per_user.sql');
         },
         { auth: asHeader },
       );
