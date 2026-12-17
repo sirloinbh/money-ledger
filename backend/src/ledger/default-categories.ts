@@ -29,7 +29,7 @@ export const defaultCategories: readonly (readonly ['income' | 'expense', string
  * hidden default never comes back. Under row-level security the check sees the user's own rows only; a role that skips
  * it sees everyone's, so it never adds to the owner's list (only the owner reaches the API then).
  */
-export async function seedDefaultCategories(pool: Pick<Pool, 'query'>) {
+async function seedDefaultCategories(pool: Pick<Pool, 'query'>) {
   await pool.query(
     `INSERT INTO ledger_categories (kind, name)
      SELECT kind, name FROM unnest($1::text[], $2::text[]) AS defaults (kind, name)
