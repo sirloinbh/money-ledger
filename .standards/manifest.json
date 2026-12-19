@@ -1,5 +1,5 @@
 {
-  "centralSha": "74e34a0ed8df948e075d89e7602a5477fb82bcf3",
+  "centralSha": "706a11550f610cf8067b7d522472f73df5a945fd",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -381,7 +381,7 @@
     },
     "backend/src/standard/user-data.ts": {
       "mode": "full",
-      "sha256": "b381663ad03aae2651d4a3e640f68b9ea06981b46b2cdc102ccca14ec089377c",
+      "sha256": "e9263c5d581e3ce0c2bb68d0efac6a369b34520f1425f60521902dc1cd9b27cd",
       "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
     "backend/test/standard-api.test.ts": {
@@ -456,7 +456,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "2cb9d8834558e9bb0c669184bcbb2c6114c288e71f009ab6096b90d4924218f1",
+      "sha256": "3b8d13d526af1418121a4b8f158d01bb3a64ac9bc9d5245ad79fdab38f00ee29",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
@@ -506,7 +506,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "8c54e6909241eb963d291d5423c4497c6f33cb7ca861ea990aaa064e0cb74f21",
+      "sha256": "601d50e627024e98cc75ba00853ef47b3befc11670febe4858b500322df847a3",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
@@ -2459,7 +2459,7 @@
         "devDependencies.eslint": "10.15.0",
         "devDependencies.eslint-config-prettier": "10.1.8",
         "devDependencies.eslint-plugin-react-hooks": "7.1.1",
-        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.0",
+        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.1",
         "devDependencies.eslint-plugin-react-refresh": "0.5.7",
         "devDependencies.eslint-plugin-simple-import-sort": "14.0.0",
         "devDependencies.globals": "16.5.0",
