@@ -243,11 +243,16 @@ test(
       'a job runs once per person, and each person has their own pick (#539)',
       async () => {
         const jobPool = scopedPool(rolePool);
+        const {
+          rows: [security],
+        } = await owner.query<{ id: string }>(
+          "INSERT INTO securities (market, symbol, name, kind, currency) VALUES ('KOSPI', '005930', 'Samsung', 'stock', 'KRW') RETURNING id",
+        );
         const insertPick = (day: string) =>
           jobPool.query(
             `INSERT INTO daily_picks (pick_date, news_item_ids, story_title, story_summary, economic_effect, reasoning,
                                     security_id, model, raw_response)
-           VALUES ($1, ARRAY[1], 't', 's', 'e', 'r', 1, 'm', '{}') ON CONFLICT (user_id, pick_date) DO NOTHING`,
+           VALUES ($1, ARRAY[1], 't', 's', 'e', 'r', ${security?.id ?? 0}, 'm', '{}') ON CONFLICT (user_id, pick_date) DO NOTHING`,
             [day],
           );
         const logged: unknown[] = [];
