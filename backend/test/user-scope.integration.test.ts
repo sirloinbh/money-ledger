@@ -287,6 +287,8 @@ test(
           ['job-a', 'job-b'],
         );
         // The people list: the owner first, then everyone seen, once.
+        // The earlier requests in this file recorded their users; start from an empty list.
+        await owner.query('DELETE FROM app_people');
         await owner.query(
           "INSERT INTO app_people (user_id) VALUES ('job-a'), ('job-b'), ('owner-x')",
         );
