@@ -43,7 +43,7 @@ export async function savePick(pool: Pool, pick: NewPick) {
     `INSERT INTO daily_picks (pick_date, news_item_ids, story_title, story_summary, economic_effect, reasoning,
                               security_id, model, raw_response)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     ON CONFLICT (pick_date) DO NOTHING RETURNING id`,
+     ON CONFLICT (user_id, pick_date) DO NOTHING RETURNING id`,
     [
       pick.day,
       pick.newsItemIds,

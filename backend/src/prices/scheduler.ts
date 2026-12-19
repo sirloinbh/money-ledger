@@ -31,6 +31,7 @@ export async function runIfDue(
   now: Date,
   log: PriceLog,
   afterFetch?: AfterFetch,
+  heldByPeople?: () => Promise<number[]>,
 ) {
   const lock = await pool.connect();
   let released = false;
@@ -40,7 +41,7 @@ export async function runIfDue(
     );
     if (!onlyRow(rows).locked) return false;
     try {
-      return await runLocked(pool, sources, now, log, afterFetch);
+      return await runLocked(pool, sources, now, log, afterFetch, heldByPeople);
     } finally {
       try {
         await lock.query(`SELECT pg_advisory_unlock(${runLock})`);
@@ -61,6 +62,7 @@ async function runLocked(
   now: Date,
   log: PriceLog,
   afterFetch?: AfterFetch,
+  heldByPeople?: () => Promise<number[]>,
 ) {
   const today = serviceDate(now);
   const hour = seoulHour(now);
@@ -73,7 +75,7 @@ async function runLocked(
     if (seoulHour(last) === hour) return false; // once an hour
   }
   await markAttempt(pool, stateSources.job, 'all', now);
-  const { complete } = await runDailyFetch(pool, sources, now, log);
+  const { complete } = await runDailyFetch(pool, sources, now, log, heldByPeople);
   if (complete) await markChecked(pool, stateSources.job, 'all', today, now);
   log({ event: 'price_fetch_run', today, complete });
   // A failure here is logged on its own and does not count as a failed fetch.

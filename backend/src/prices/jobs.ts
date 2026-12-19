@@ -19,6 +19,7 @@ export function priceQueue(
   log: PriceLog,
   afterFetch?: AfterFetch,
   now: () => Date = () => new Date(),
+  heldByPeople?: () => Promise<number[]>,
 ): JobQueue {
   return {
     name: PRICE_QUEUE,
@@ -26,7 +27,7 @@ export function priceQueue(
     retryLimit: 0,
     schedule: '0 12-18 * * *',
     handler: async () => {
-      await runIfDue(pool, sources, now(), log, afterFetch);
+      await runIfDue(pool, sources, now(), log, afterFetch, heldByPeople);
     },
   };
 }

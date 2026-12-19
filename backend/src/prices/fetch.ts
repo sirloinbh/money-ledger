@@ -46,7 +46,13 @@ const messageOf = (error: unknown) =>
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Runs every source once. `complete` is false when something should be retried in an hour. */
-export async function runDailyFetch(pool: Pool, sources: PriceSources, now: Date, log: PriceLog) {
+export async function runDailyFetch(
+  pool: Pool,
+  sources: PriceSources,
+  now: Date,
+  log: PriceLog,
+  heldByPeople?: () => Promise<number[]>,
+) {
   const today = serviceDate(now);
   // Calls are recorded at the time they are made, not when the run started: a run slowed by timeouts must
   // not let its calls drop out of the hourly window early.
@@ -123,7 +129,7 @@ export async function runDailyFetch(pool: Pool, sources: PriceSources, now: Date
   }
   let tracked: UsSecurity[];
   try {
-    tracked = await trackedUsSecurities(pool, now);
+    tracked = await trackedUsSecurities(pool, now, await heldByPeople?.());
   } catch (error) {
     await failed(stateSources.tiingo, 'tracked', error);
     return { complete };

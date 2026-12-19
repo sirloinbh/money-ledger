@@ -281,12 +281,30 @@ export type UsSecurity = { id: number; symbol: string; name: string | null };
  * US securities the daily fetch covers: the ones opened in the last 30 days (#51), the ones a portfolio asset
  * holding a quantity is linked to (#47), and the ones the open mock trading account holds (#53).
  */
-export async function trackedUsSecurities(db: Db, now: Date): Promise<UsSecurity[]> {
+export async function trackedUsSecurities(
+  db: Db,
+  now: Date,
+  heldByPeople: readonly number[] = [],
+): Promise<UsSecurity[]> {
+  // #539 `heldByPeople` are the ids other people hold: row-level security hides their holdings from this connection.
   const { rows } = await db.query<{ id: number; symbol: string; name: string | null }>(
-    `SELECT id, symbol, name FROM securities s WHERE ${trackedUs} ORDER BY symbol`,
-    [now, trackedDays],
+    `SELECT id, symbol, name FROM securities s
+     WHERE ${trackedUs} OR (s.currency = 'USD' AND s.id = ANY($3::bigint[]))
+     ORDER BY symbol`,
+    [now, trackedDays, heldByPeople],
   );
   return rows.map((row) => ({ id: row.id, symbol: row.symbol, name: row.name }));
+}
+
+/** The US security ids the current person holds: portfolio assets with a quantity and the open mock account's holdings. */
+export async function heldUsSecurityIds(db: Db): Promise<number[]> {
+  const { rows } = await db.query<{ id: number }>(
+    `SELECT s.id FROM securities s WHERE s.currency = 'USD' AND (
+       s.id IN (SELECT security_id FROM portfolio_assets WHERE security_id IS NOT NULL AND quantity IS NOT NULL)
+       OR EXISTS (SELECT 1 FROM mock_holdings h JOIN mock_accounts a ON a.id = h.account_id
+                  WHERE h.security_id = s.id AND a.closed_at IS NULL))`,
+  );
+  return rows.map((row) => row.id);
 }
 
 // Alias `s` is a security; $1 is now and $2 the tracked days.

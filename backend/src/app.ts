@@ -41,6 +41,7 @@ import { mockAccountPositionsRouter, mockPositionsRouter } from './mock/position
 import { mockQuotesRouter } from './mock/quotes.js';
 import { mockSnapshotsRouter } from './mock/snapshots.js';
 import { type NewsLog, newsRouter, type NewsSource } from './news/index.js';
+import { recordPersonOnFirstRequest } from './people.js';
 import { type PickDeps, picksRouter } from './picks/index.js';
 import { assetsRouter } from './portfolio/assets.js';
 import { incomeRouter } from './portfolio/income.js';
@@ -130,6 +131,8 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   app.use('/api', userScope(options.auth !== undefined, options.access));
   // #444 A person who signs in for the first time gets the default categories (a local run has one user, the owner's).
   if (options.auth) app.use('/api', seedCategoriesOnFirstRequest(pool));
+  // #539 The background jobs run for every person the app has seen, so a person is recorded on their first request.
+  if (options.auth) app.use('/api', recordPersonOnFirstRequest(pool));
   app.get('/api/me', meHandler);
   // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.
   registerMeSummary(app, {

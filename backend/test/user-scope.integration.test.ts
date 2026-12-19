@@ -5,7 +5,9 @@ import type express from 'express';
 import { Client, Pool } from 'pg';
 
 import { defaultCategories } from '../src/ledger/default-categories.js';
-import { dbIsolated } from '../src/user-scope.js';
+import { listPeople } from '../src/people.js';
+import { forEachPerson } from '../src/per-person.js';
+import { dbIsolated, runAsUser, scopedPool } from '../src/user-scope.js';
 import { resetDatabase, runMigration, withApi } from './helpers.js';
 import { testDatabase } from './test-database.js';
 
@@ -43,10 +45,12 @@ const sharedTables = new Set([
   'plan_revisions',
   'sub_goals',
   'goal_links',
-  // Single-owner until stage 3.
+  // Owner-only: the KakaoTalk skill stays the owner's (#539, user choice C; #384 removes it).
   'kakao_connection',
   'kakao_login_states',
   'kakao_commands',
+  // #539 The people the jobs run for: only shared-auth user ids.
+  'app_people',
 ]);
 
 test(
@@ -234,6 +238,62 @@ test(
         { auth: asHeader },
       );
     });
+
+    await t.test(
+      'a job runs once per person, and each person has their own pick (#539)',
+      async () => {
+        const jobPool = scopedPool(rolePool);
+        const insertPick = (day: string) =>
+          jobPool.query(
+            `INSERT INTO daily_picks (pick_date, news_item_ids, story_title, story_summary, economic_effect, reasoning,
+                                    security_id, model, raw_response)
+           VALUES ($1, ARRAY[1], 't', 's', 'e', 'r', 1, 'm', '{}') ON CONFLICT (user_id, pick_date) DO NOTHING`,
+            [day],
+          );
+        const queue = forEachPerson(
+          {
+            name: 'test-queue',
+            handler: async () => {
+              await insertPick('2026-12-01');
+            },
+          },
+          () => Promise.resolve(['job-a', 'job-b']),
+          () => undefined,
+        );
+        const info = { id: 'j', queue: 'test-queue', attempt: 1, requestId: null };
+        await queue.handler({}, info);
+        // The same job again: one pick per person per day.
+        await insertPick('2026-12-01').catch(() => undefined);
+        const seen = async (userId: string, table: string) =>
+          (await runAsUser(userId, () => jobPool.query(`SELECT count(*)::int AS n FROM ${table}`)))
+            .rows[0].n as number;
+        for (const person of ['job-a', 'job-b']) {
+          assert.equal(await seen(person, 'daily_picks'), 1, `${person} has one pick`);
+        }
+        assert.equal(await seen('job-c', 'daily_picks'), 0, 'another person sees none');
+        const all = await owner.query(
+          "SELECT user_id FROM daily_picks WHERE pick_date = '2026-12-01' ORDER BY 1",
+        );
+        assert.deepEqual(
+          all.rows.map((row: { user_id: string }) => row.user_id),
+          ['job-a', 'job-b'],
+        );
+        // The people list: the owner first, then everyone seen, once.
+        await owner.query(
+          "INSERT INTO app_people (user_id) VALUES ('job-a'), ('job-b'), ('owner-x')",
+        );
+        assert.deepEqual(await listPeople(owner, { ownerUserId: 'owner-x', isolated: true }), [
+          'owner-x',
+          'job-a',
+          'job-b',
+        ]);
+        assert.deepEqual(await listPeople(owner, { ownerUserId: 'owner-x', isolated: false }), [
+          'owner-x',
+        ]);
+        await runMigration(owner, '070_people.sql');
+        await runMigration(owner, '071_daily_picks_per_person.sql');
+      },
+    );
 
     await t.test(
       'every table is shared on purpose or has user_id, a forced policy and a policy',
