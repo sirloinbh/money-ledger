@@ -250,6 +250,7 @@ test(
            VALUES ($1, ARRAY[1], 't', 's', 'e', 'r', 1, 'm', '{}') ON CONFLICT (user_id, pick_date) DO NOTHING`,
             [day],
           );
+        const logged: unknown[] = [];
         const queue = forEachPerson(
           {
             name: 'test-queue',
@@ -258,10 +259,12 @@ test(
             },
           },
           () => Promise.resolve(['job-a', 'job-b']),
-          () => undefined,
+          (line) => logged.push(line),
         );
         const info = { id: 'j', queue: 'test-queue', attempt: 1, requestId: null };
-        await queue.handler({}, info);
+        await queue.handler({}, info).catch((error: unknown) => {
+          throw new Error(`${String(error)} ${JSON.stringify(logged)}`);
+        });
         // The same job again: one pick per person per day.
         await insertPick('2026-12-01').catch(() => undefined);
         const seen = async (userId: string, table: string) =>
