@@ -62,6 +62,8 @@ const enteredTables = [
   'portfolio_trades',
   'savings_goals',
   'sub_goals',
+  // #1327: the time zone and currency each person chose.
+  'user_settings',
 ] as const;
 
 /**

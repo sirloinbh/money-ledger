@@ -23,6 +23,8 @@ test('a word from a saved record shows the record in the search and opens its sc
     'fetch',
     vi.fn((url: string) => {
       asked.push(url);
+      if (url === '/api/settings')
+        return Promise.resolve(new Response(JSON.stringify({ settings: {}, saved: true })));
       if (url === '/api/health')
         return Promise.resolve(new Response(JSON.stringify({ today: '2026-11-10' })));
       if (url.startsWith('/api/search?')) {

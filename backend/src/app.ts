@@ -57,6 +57,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { settingsHandlers } from './standard/user-settings.js';
 import type { ObjectStorage } from './storage.js';
 import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
@@ -180,6 +181,10 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
       }),
     );
   app.use(express.json({ limit: '256kb' }));
+  // #1327, #543: per-user time zone and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   app.use('/api/ledger/budgets', budgetsRouter(pool));
   app.use('/api/ledger/categories', categoriesRouter(pool));
   // The create routes take an Idempotency-Key (#446): a repeated key answers with the first result.
