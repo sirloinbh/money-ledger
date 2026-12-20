@@ -50,6 +50,7 @@ import { type PriceLog, type PriceSources, pricesRouter } from './prices/index.j
 import type { KisSource } from './prices/kis.js';
 import { searchRouter } from './search.js';
 import { setInt8Parser } from './standard/db.js';
+import { appCommit } from './standard/health.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { idempotent } from './standard/idempotency.js';
 import { registerLevelRoutes } from './standard/level.js';
@@ -124,7 +125,7 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   // Public on purpose and registered before the sign-in, so the health check never depends on it (#178).
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');
-    res.json({ ok: true, service: 'money-ledger', today: today() });
+    res.json({ ok: true, service: 'money-ledger', today: today(), commit: appCommit() });
   });
   // #149: the shared sign-in guards every other /api route; it is mounted before any of them registers.
   // After the rate limit, so a flood of unsigned requests does not reach the auth service.

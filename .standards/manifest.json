@@ -1,5 +1,5 @@
 {
-  "centralSha": "c03ae6f527aee72d79b662fbe6d9ba17b0f5ef1f",
+  "centralSha": "f6219117aad8b742926e500f9f40b5bee506eb1e",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -2441,7 +2441,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "dab257dc75f97bf1013dbe10718caee8ed83569ac0de86e4a5b2e18cd5017ec0",
+      "sha256": "0c9a1a7053292b71874debb066a8f8b5370bc4a5c639c396ac460dfc7c72831d",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {
