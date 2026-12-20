@@ -59,7 +59,7 @@ test(
         });
         assert.equal(bad.status, 400);
       },
-      { auth: asHeader, access: { ownerUserId: 'owner', isolated: false } },
+      { auth: asHeader, access: { ownerUserId: 'owner', isolated: true } },
     );
   },
 );
