@@ -46,6 +46,7 @@ test('/api/health answers 200 even when the sign-in rejects every request', asyn
       ok: true,
       service: 'money-ledger',
       today: '2026-11-22',
+      commit: null,
     });
     assert.equal((await fetch(`${base}/me`)).status, 401);
     assert.equal((await fetch(`${base}/ledger/categories`)).status, 401);

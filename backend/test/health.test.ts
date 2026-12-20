@@ -15,7 +15,12 @@ test('health reports the service and the injected service date when the DB answe
     async (call) => {
       const { status, data } = await call('/api/health');
       assert.equal(status, 200);
-      assert.deepEqual(data, { ok: true, service: 'money-ledger', today: '2026-10-19' });
+      assert.deepEqual(data, {
+        ok: true,
+        service: 'money-ledger',
+        today: '2026-10-19',
+        commit: null,
+      });
     },
     { today: () => '2026-10-19' },
   );
