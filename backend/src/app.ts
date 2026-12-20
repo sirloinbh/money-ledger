@@ -155,10 +155,6 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
     ],
     serviceToken: options.meSummaryToken,
   });
-  // #1327, #543: per-user time zone and currency; `saved: false` tells the first-run guide to show.
-  const settings = settingsHandlers(pool);
-  app.get('/api/settings', settings.get);
-  app.put('/api/settings', settings.put);
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   // Mounted before the app-wide JSON parser: an import of up to 2,000 rows has its own, larger limit (#44).
   app.use('/api/ledger/entries/csv', entryCsvRouter(pool, { today }));
@@ -184,6 +180,10 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
       }),
     );
   app.use(express.json({ limit: '256kb' }));
+  // #1327, #543: per-user time zone and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   app.use('/api/ledger/budgets', budgetsRouter(pool));
   app.use('/api/ledger/categories', categoriesRouter(pool));
   // The create routes take an Idempotency-Key (#446): a repeated key answers with the first result.
