@@ -1,5 +1,5 @@
 {
-  "centralSha": "f6219117aad8b742926e500f9f40b5bee506eb1e",
+  "centralSha": "1d4123920ee22d92d73229232e0b80a421329e53",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -451,12 +451,12 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "0db80b8304ad409614314d2adc6527726bff630838683d273f0c0479c5dd4ea5",
+      "sha256": "3c0c70a56e2b5428dee5350600d6ff5ae8c61a7e375abd2b659f996b946fe40f",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
       "mode": "full",
-      "sha256": "7f1cc991afc800b76d22bcf0b2a731f522bd739b1863ef52c2220e42dd98f04a",
+      "sha256": "3860ae969a405adf86a24b8719208525eacdfe8db83bdfcf23b057790f891cee",
       "source": "templates/deploy/deploy/autodeploy.timer.tmpl"
     },
     "deploy/backup.service": {
