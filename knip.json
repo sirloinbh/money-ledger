@@ -102,8 +102,7 @@
     "frontend/src/service-worker.ts",
     "frontend/src/session-watch.test.ts",
     "frontend/src/session-watch.ts",
-    "frontend/src/sign-in.tsx",
-    "frontend/src/lib/user-settings.ts"
+    "frontend/src/sign-in.tsx"
   ],
   "ignoreBinaries": ["tsc", "tsx"],
   "ignoreDependencies": ["@lhci/cli", "@sirloinbh/goal-levels", "@vitest/coverage-v8", "zod"],
