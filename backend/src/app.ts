@@ -56,6 +56,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { settingsHandlers } from './standard/user-settings.js';
 import type { ObjectStorage } from './storage.js';
 import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
@@ -154,6 +155,10 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
     ],
     serviceToken: options.meSummaryToken,
   });
+  // #1327, #543: per-user time zone and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   // Mounted before the app-wide JSON parser: an import of up to 2,000 rows has its own, larger limit (#44).
   app.use('/api/ledger/entries/csv', entryCsvRouter(pool, { today }));

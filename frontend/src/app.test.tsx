@@ -85,6 +85,17 @@ const health = (body: object, status = 200) =>
       if (url === '/api/health') {
         return Promise.resolve(new Response(JSON.stringify(body), { status }));
       }
+      // #1327: a user who has saved their settings goes straight to the app.
+      if (url === '/api/settings') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+              saved: true,
+            }),
+          ),
+        );
+      }
       return answered.has(`${method} ${url.split('?')[0]}`)
         ? Promise.resolve(new Response(JSON.stringify(empty)))
         : unexpectedRequest(method, url);

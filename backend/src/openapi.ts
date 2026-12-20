@@ -55,6 +55,14 @@ const idempotencyKey = {
 // A month path parameter is YYYY-MM.
 const monthParam = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
+// #1327: per-user settings (backend/src/standard/user-settings.ts).
+const settingsInput = z.object({
+  timeZone: z.string(),
+  weightUnit: z.enum(['kg', 'lb']),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
+const settingsResponse = z.object({ settings: settingsInput, saved: z.boolean() });
+
 // Every registered route must appear here exactly once (checked when building).
 const table: Record<string, Operation> = {
   'GET /api/health': {
@@ -68,6 +76,17 @@ const table: Record<string, Operation> = {
     status: [200, 401, 503],
   },
   'GET /api/me': { summary: 'Get the signed-in user', status: [200] },
+  'GET /api/settings': {
+    summary: "Read the signed-in user's time zone and currency (saved: false until they save)",
+    response: ['Settings', settingsResponse],
+    status: [200],
+  },
+  'PUT /api/settings': {
+    summary: "Save the signed-in user's time zone and currency",
+    body: ['SettingsInput', settingsInput],
+    response: ['Settings', settingsResponse],
+    status: [200, 400],
+  },
   'GET /api/jobs/status': {
     summary: 'Get the background job queues, recent and failed jobs, and schedules',
     // 503 also when background jobs are off, still starting, or failed to start (#178).

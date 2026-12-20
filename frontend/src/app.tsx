@@ -7,6 +7,7 @@ import { AppShell, type NavItem } from './components/layout/app-shell';
 import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
 import { DayLogPage } from './day-log';
+import { FirstRunGuide } from './first-run-guide';
 import { addDueOnce } from './fixed-costs-api';
 import type { Health } from './health';
 import { DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
@@ -160,7 +161,9 @@ export function App({ queryClient: given }: { queryClient?: QueryClient } = {}) 
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <SignInGate>
-          <Workspace />
+          <FirstRunGuide>
+            <Workspace />
+          </FirstRunGuide>
         </SignInGate>
       </BrowserRouter>
     </QueryClientProvider>
