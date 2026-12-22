@@ -1,5 +1,5 @@
 {
-  "centralSha": "33663bb7bc81cec636414ca462cbff3d03c58f5c",
+  "centralSha": "409f232d97021e51b0c2719640713aa02d68e103",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -130,7 +130,7 @@
     },
     ".github/dependabot.yml": {
       "mode": "full",
-      "sha256": "48e27a53380589ad09d8aa10c92b3c0028b9e34487daa7779c4f7ed6d86c83bc",
+      "sha256": "1c5cd595477f7a4d3134fd03b66894f09db160772e75128f75a37a833dc06b2f",
       "source": "templates/app/.github/dependabot.yml"
     },
     ".github/ISSUE_TEMPLATE/task.md": {
@@ -147,6 +147,11 @@
       "mode": "full",
       "sha256": "e8f91f73c0b68a80dbb4250f5defdd222abe73004c8cff424579cfa65c60eca5",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
+    },
+    ".github/workflows/dependabot-auto-merge.yml": {
+      "mode": "full",
+      "sha256": "0d4b0a2f41c355798a0a26a8fadde48abbb5190a437dfe3a23b7f508fd760216",
+      "source": "templates/app/.github/workflows/dependabot-auto-merge.yml"
     },
     ".gitignore": {
       "mode": "section",
@@ -170,7 +175,7 @@
     },
     ".prettierignore": {
       "mode": "section",
-      "sha256": "66dcb4525d1413a62e5179b7aac883c0ff2586960c4a70eece2f0d2dd57a82f3",
+      "sha256": "31bd1624c300068711904e19bdc56b897af681443971ace611fd2d60696834ec",
       "source": "templates/app/.prettierignore.tmpl"
     },
     ".standards/blocked-packages.json": {
@@ -319,6 +324,11 @@
       "sha256": "14c9830c0d4fa071016c5e2ac134f331bad410f31e109e607a57ad8814e55a51",
       "source": "templates/app/backend/src/standard/db.ts"
     },
+    "backend/src/standard/files.ts": {
+      "mode": "full",
+      "sha256": "9083fe36dc335cda2e44a068cbc368a322805151a1484bddf828ca7a40768cfe",
+      "source": "templates/app/backend/src/standard/files.ts"
+    },
     "backend/src/standard/health.ts": {
       "mode": "full",
       "sha256": "033b913bc09cad18d90dffc2e86055490075b2e41d71cc7de564ed87919c9544",
@@ -466,7 +476,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "3b8d13d526af1418121a4b8f158d01bb3a64ac9bc9d5245ad79fdab38f00ee29",
+      "sha256": "a05b3b943296a6c5d90ea8d3be24135f826471bd890bb9f849ef560f2095c85a",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
