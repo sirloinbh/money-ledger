@@ -13,12 +13,12 @@
     "db:migrate": "tsx --env-file-if-exists=../.env src/migrate.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1178.0",
+    "@aws-sdk/client-s3": "3.1189.0",
     "@sirloinbh/auth-client": "1.2.0",
     "express": "5.3.0",
     "express-rate-limit": "8.7.2",
     "pg": "8.23.1",
-    "pg-boss": "12.38.0",
+    "pg-boss": "12.41.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "4.6.7",
     "@sirloinbh/goal-levels": "1.0.0"
