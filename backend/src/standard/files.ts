@@ -111,7 +111,7 @@ export function checkUpload(bytes: Uint8Array, rule: UploadRule): UploadCheck {
   const accepted = kind && (rule.allow.includes(kind) || (kind === 'text' && rule.allow.includes('csv')));
   if (!kind || !accepted) return { ok: false, reason: 'type_not_allowed', status: 415, message: `This file type is not allowed. Allowed: ${rule.allow.join(', ')}.` };
   if (rule.declared) {
-    const declared = rule.declared.split(';')[0]!.trim().toLowerCase();
+    const declared = rule.declared.split(';', 1).join('').trim().toLowerCase();
     const known = declared && declared !== 'application/octet-stream';
     const names = [MIME[kind], ...(SAME[kind] ?? []), ...(kind === 'text' ? SAME.csv ?? [] : [])];
     if (known && !names.includes(declared)) return { ok: false, reason: 'type_mismatch', status: 415, message: 'The file content does not match its declared type.' };
