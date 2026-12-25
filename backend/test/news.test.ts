@@ -68,8 +68,11 @@ test('the Naver source sends the keys as headers and never leaks them in an erro
   });
   const source = naverNewsSource('the-id', 'the-secret');
   assert.equal((await source.search('증시')).length, 1);
-  assert.equal(seen?.headers['X-Naver-Client-Id'], 'the-id');
-  assert.equal(seen?.headers['X-Naver-Client-Secret'], 'the-secret');
+  assert.equal(seen?.headers['X-NCP-APIGW-API-KEY-ID'], 'the-id');
+  assert.equal(seen?.headers['X-NCP-APIGW-API-KEY'], 'the-secret');
+  assert.ok(seen?.url.startsWith('https://naverapihub.apigw.ntruss.com/search/v1/news?'));
+  assert.ok(seen?.url.includes('format=json'));
+  assert.equal(seen?.headers['X-Naver-Client-Id'], undefined);
   assert.ok(seen?.url.includes('sort=date'));
   assert.ok(!seen?.url.includes('the-secret'));
 
