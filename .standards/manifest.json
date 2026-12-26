@@ -1,5 +1,5 @@
 {
-  "centralSha": "4a522a7cbe7bcc77362a29c43e8fbacb9c188af3",
+  "centralSha": "9d93baf2219f2568ce36f11dc2897a65378524e4",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -476,7 +476,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "01a0a5fa029987760a1a2c4d4a8c0686ec7eb462eff89d0722e09fd30ea3882d",
+      "sha256": "4245f432e8538a6919d6814cf574c57249ed3148afd56c33179f7cedfcfcb3f4",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
