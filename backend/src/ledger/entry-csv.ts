@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT, serviceDate as date, WON_DIGITS_PATTERN } from '../contract.js';
 import { inTransaction } from '../db.js';
+import { csvCell } from '../standard/files.js';
 import { listFilter, listQuery } from './entries.js';
 import { merchantText, ruleCategorySql } from './rules.js';
 
@@ -17,13 +18,7 @@ const maxImportRows = 2000;
 const maxLine = 2_147_483_647;
 const header = ['date', 'kind', 'amount', 'category', 'merchant', 'memo'];
 
-/** One CSV field: quoted when it has a comma, quote or line break, and never read as a formula by Excel. */
-function csvField(value: string) {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
-
-/** Undoes csvField's guard, so an exported file imports back as the same text. */
+/** Undoes the shared csvCell's formula guard (standard/files.ts), so an exported file imports back as the same text. */
 const unguarded = (value: string) => (/^'[=+\-@\t\r]/.test(value) ? value.slice(1) : value);
 
 const rowInput = z.object({
@@ -186,7 +181,7 @@ export function entryCsvRouter(pool: Pool, { today }: { today: () => string }) {
       header.join(','),
       ...rows.map((row) =>
         [row.entry_date, row.kind, row.amount, row.category_name ?? '', row.merchant, row.memo]
-          .map(csvField)
+          .map(csvCell)
           .join(','),
       ),
     ];
