@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { inTransaction } from '../db.js';
+import { type FileKind, sniffFileKind } from '../standard/files.js';
 import type { ObjectStorage } from '../storage.js';
 import { type CardPayment, parseCardSheet } from './card-import-parse.js';
 import { photoKeysOf, removeStoredFiles } from './photos.js';
@@ -16,6 +17,11 @@ import { ruleCategorySql } from './rules.js';
 const source = 'woori-card';
 const maxFileBytes = 5_000_000;
 const maxPayments = 2000;
+// The bank's file is not held to one format (it may be a page saved as .xls), so only bytes that are clearly something
+// else are refused before the reader (#558, standard/files.ts).
+const notSheets: readonly (FileKind | null)[] = ['png', 'jpeg', 'webp', 'gif', 'heic', 'pdf'];
+const unreadable =
+  'The file could not be read. Use the .xls file downloaded from the Woori Card website';
 
 export const importQuery = z.object(
   {
@@ -102,13 +108,12 @@ function read(
     return { error: parsedQuery.error.issues[0]?.message ?? 'The query is not valid' };
   if (!Buffer.isBuffer(body) || body.length === 0)
     return { error: 'Choose the usage history file to import' };
+  if (notSheets.includes(sniffFileKind(body))) return { error: unreadable };
   let sheet: string[][];
   try {
     sheet = readSheet(body);
   } catch {
-    return {
-      error: 'The file could not be read. Use the .xls file downloaded from the Woori Card website',
-    };
+    return { error: unreadable };
   }
   const parsed = parseCardSheet(parsedQuery.data.kind, sheet);
   if ('error' in parsed) return parsed;

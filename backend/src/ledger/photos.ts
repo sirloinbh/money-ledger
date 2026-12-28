@@ -5,9 +5,10 @@ import type { Pool } from 'pg';
 
 import { onlyRow, requireRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
+import { checkUpload } from '../standard/files.js';
 import { HttpError, parseId } from '../standard/http.js';
 import type { ObjectStorage } from '../storage.js';
-import { PhotoFormatError, sniffPhotoType, stripPhotoMetadata } from './photo-strip.js';
+import { PhotoFormatError, stripPhotoMetadata } from './photo-strip.js';
 
 // #300 Receipt photos on an entry. The bytes go to the private object storage (never served from a public URL: every
 // view goes through this API behind the sign-in); the table keeps the key. Upload is the raw image body.
@@ -100,7 +101,10 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
         throw new HttpError(400, 'Send a photo');
       // A fresh Buffer of known type: nothing below can see an array or a string.
       const body = Buffer.from(sent);
-      if (!sniffPhotoType(body)) throw new HttpError(400, 'Upload a JPEG or PNG photo');
+      // The type comes from the bytes (#558, standard/files.ts).
+      if (!checkUpload(body, { maxBytes: maxPhotoBytes, allow: ['jpeg', 'png'] }).ok) {
+        throw new HttpError(400, 'Upload a JPEG or PNG photo');
+      }
       let clean;
       try {
         clean = stripPhotoMetadata(body);
