@@ -98,11 +98,24 @@ function orientationSegment(orientation: number) {
   return Buffer.concat([head, body]);
 }
 
+/** Where the entropy-coded data that starts at `from` ends: at the next real marker, or at the end of the file. */
+function scanDataEnd(input: Buffer, from: number) {
+  let at = input.indexOf(0xff, from);
+  while (at !== -1 && at + 1 < input.length) {
+    const next = input[at + 1] ?? 0;
+    // A stuffed 0xff00, a restart marker or a fill byte belongs to the data.
+    const inData = next === 0x00 || next === 0xff || (next >= 0xd0 && next <= 0xd7);
+    if (!inData) return at;
+    at = input.indexOf(0xff, next === 0xff ? at + 1 : at + 2);
+  }
+  return input.length;
+}
+
 function stripJpeg(input: Buffer) {
   const kept: Buffer[] = [];
   let orientation = 1;
   let position = 2;
-  let scan: Buffer | null = null;
+  let scanned = false;
   while (position < input.length) {
     if (input[position] !== 0xff) throw new PhotoFormatError(damaged);
     let marker = input[position + 1];
@@ -112,7 +125,11 @@ function stripJpeg(input: Buffer) {
       marker = input[position + 1];
     }
     if (marker === undefined) throw new PhotoFormatError(damaged);
-    if (marker === 0xd9) break; // EOI
+    if (marker === 0xd9) {
+      // End of image. Whatever follows (a motion photo's video, more pictures with their own EXIF) is dropped (#569).
+      if (scanned) kept.push(input.subarray(position, position + 2));
+      break;
+    }
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
       position += 2; // standalone marker without a length
       continue;
@@ -123,21 +140,25 @@ function stripJpeg(input: Buffer) {
     if (length < 2 || end > input.length) throw new PhotoFormatError(damaged);
     const data = input.subarray(position + 4, end);
     if (marker === 0xda) {
-      // Start of scan: the entropy-coded data runs to the end of the file and is kept as it is (no metadata there).
-      scan = input.subarray(position);
-      break;
+      // A scan: its image data is kept as it is. A progressive JPEG has several, with segments between them that go
+      // through the same filter as the ones before the first scan.
+      scanned = true;
+      const dataEnd = scanDataEnd(input, end);
+      kept.push(input.subarray(position, dataEnd));
+      position = dataEnd;
+      continue;
     }
-    if (marker === 0xe1 && orientation === 1) orientation = exifOrientation(data);
+    if (marker === 0xe1 && orientation === 1 && !scanned) orientation = exifOrientation(data);
     if (keepJpegSegment(marker, data)) kept.push(input.subarray(position, end));
     position = end;
   }
-  if (!scan) throw new PhotoFormatError(damaged);
+  if (!scanned) throw new PhotoFormatError(damaged);
   const parts: Buffer[] = [Buffer.from([0xff, 0xd8])];
   const first = kept[0];
   const hasJfif = first !== undefined && first[1] === 0xe0;
   if (hasJfif) parts.push(first);
   if (orientation !== 1) parts.push(orientationSegment(orientation));
-  parts.push(...kept.slice(hasJfif ? 1 : 0), scan);
+  parts.push(...kept.slice(hasJfif ? 1 : 0));
   return Buffer.concat(parts);
 }
 
