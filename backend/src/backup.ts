@@ -6,7 +6,7 @@ import { onlyRow } from './data/rows.js';
 import { sniffPhotoType } from './ledger/photo-strip.js';
 import { HttpError } from './standard/http.js';
 import type { ObjectStorage } from './storage.js';
-import { currentUserId } from './user-scope.js';
+import { currentIsOwner, currentUserId } from './user-scope.js';
 
 // #298 Back up and restore all data. One versioned JSON file holds every user table; it is built in one read-only
 // REPEATABLE READ transaction (one consistent snapshot), and restore runs in one transaction that either restores
@@ -103,6 +103,17 @@ export const excludedTables = [
   'kakao_login_states',
   'schema_migrations',
 ] as const;
+
+/** The Level menu tables have no user_id and are the owner's (#570): another user's file leaves them out. */
+const ownerTables = new Set<string>([
+  'goal_links',
+  'goal_metrics',
+  'goal_settings',
+  'level_plans',
+  'level_results',
+  'plan_revisions',
+  'sub_goals',
+]);
 
 const entered = new Set<string>(enteredTables);
 const replaceable = new Set<string>(replaceableTables);
@@ -222,7 +233,9 @@ export async function exportBackup(
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     await refuseUnclassified(client);
-    const names = (await userTables(client)).filter(backedUp);
+    const names = (await userTables(client)).filter(
+      (name) => backedUp(name) && (currentIsOwner() || !ownerTables.has(name)),
+    );
     const tables: Backup['tables'] = {};
     for (const name of names) {
       const columns = await columnsOf(client, name);
