@@ -59,7 +59,7 @@ import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { settingsHandlers } from './standard/user-settings.js';
 import type { ObjectStorage } from './storage.js';
-import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
+import { type Access, ownerOnly, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
@@ -167,7 +167,9 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   // #300 A photo is sent as raw bytes, so its router reads the body itself; deleting an entry also removes its files.
   app.use('/api/ledger/entries/:id', deleteEntryPhotos(pool, options.photoStorage));
   app.use('/api/ledger/entries/:entryId/photos', photosRouter(pool, options.photoStorage));
-  // #298 A restore carries the whole database, so it has its own, larger body limit.
+  // #298 A restore carries the whole database, so it has its own, larger body limit. It is the owner's alone (#570):
+  // it replaces the shared tables too.
+  app.use('/api/backup/restore', ownerOnly(options.access));
   app.use('/api/backup', backupRouter(pool, { today, storage: options.photoStorage }));
   // #312 Public webhook: before the app-wide JSON parser, so nothing is parsed before the secret is checked.
   if (options.kakaoSkill)
@@ -220,6 +222,8 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   app.use('/api/portfolio/net-worth', netWorthRouter(pool, { today }));
   app.use('/api/portfolio/income', incomeRouter(pool, today));
   app.use('/api/search', searchRouter(pool));
+  // #570 One KakaoTalk connection, the owner's.
+  app.use('/api/kakao', ownerOnly(options.access));
   if (options.kakao)
     app.use('/api/kakao', kakaoRouter(options.kakao.service, { appUrl: options.kakao.appUrl }));
   app.use('/api/mock/accounts/:accountId/orders', mockOrdersRouter(pool, today));
@@ -256,7 +260,8 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
     }),
   );
   app.use('/api/picks', picksRouter(pool, { deps: options.pick, today, now }));
-  // #425: the Level menu (central module, project-standards#1268).
+  // #425: the Level menu (central module, project-standards#1268). Its tables have no user_id: the owner's alone (#570).
+  app.use('/api/level', ownerOnly(options.access));
   registerLevelRoutes(app, pool);
   // AI tools for shared-ai on /internal/tools: outside /api, so nginx never forwards them and the signed call
   // token, not the session, is the check. shared-ai signs the tool and jti claims, so the app requires them.

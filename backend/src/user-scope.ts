@@ -14,7 +14,7 @@ const USER_SETTING = 'app.user_id';
 /** The user of a local run with no sign-in (NODE_ENV=development or test). */
 export const LOCAL_USER_ID = 'local';
 
-const current = new AsyncLocalStorage<{ userId: string }>();
+const current = new AsyncLocalStorage<{ userId: string; owner?: boolean }>();
 
 /**
  * Who may use the API (#444). `ownerUserId` is the shared-auth id of the one user who has data today (OWNER_USER_ID).
@@ -23,8 +23,25 @@ const current = new AsyncLocalStorage<{ userId: string }>();
  */
 export type Access = { ownerUserId: string | undefined; isolated: boolean };
 
-// Paths that still hold single-owner data (no user_id yet): the one KakaoTalk connection.
-const ownerOnlyPaths = ['/kakao'];
+/** True when the running request is the owner's (or when no access rule is set, as in tests and local runs). */
+export function currentIsOwner(): boolean {
+  return current.getStore()?.owner ?? true;
+}
+
+/**
+ * For the mount of a route that holds single-owner data (no user_id yet): the KakaoTalk connection, the Level tables
+ * and the whole-database restore (#570). Mounted with the route's own path, so the check and the route match the same
+ * requests. Register it after `userScope`.
+ */
+export function ownerOnly(access?: Access): RequestHandler {
+  return (_req, res, next) => {
+    if (access && currentUserId() !== access.ownerUserId) {
+      res.status(403).json({ error: 'This account has no access to this yet' });
+      return;
+    }
+    next();
+  };
+}
 
 /** Whether the connection's role is subject to row-level security: not a superuser and without BYPASSRLS. */
 export async function dbIsolated(pool: Pick<Pool, 'query'>): Promise<boolean> {
@@ -85,16 +102,13 @@ export function userScope(authEnabled: boolean, access?: Access): RequestHandler
       res.status(401).json({ error: 'Sign in required' });
       return;
     }
-    // While the role skips row-level security only the owner is let in; the single-owner paths are the owner's always.
-    if (
-      access &&
-      userId !== access.ownerUserId &&
-      (!access.isolated || ownerOnlyPaths.some((path) => req.path.startsWith(path)))
-    ) {
+    // While the role skips row-level security only the owner is let in; the single-owner routes use `ownerOnly`.
+    const owner = access === undefined || userId === access.ownerUserId;
+    if (!owner && !access?.isolated) {
       res.status(403).json({ error: 'This account has no access to this yet' });
       return;
     }
-    current.run({ userId }, next);
+    current.run({ userId, owner }, next);
   };
 }
 
@@ -173,8 +187,9 @@ export function toolsAsCaller<
         throw new HttpError(403, 'This account has no access to this yet');
       }
       const run = tool.run as unknown as (i: unknown, c: unknown) => Promise<unknown>;
+      const isOwner = access === undefined || owner === access.ownerUserId;
       return tool.access === 'read'
-        ? current.run({ userId: owner }, () => run(input, context))
+        ? current.run({ userId: owner, owner: isOwner }, () => run(input, context))
         : run(input, context);
     },
   }));

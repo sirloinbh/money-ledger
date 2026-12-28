@@ -11,8 +11,10 @@ import { dbIsolated, runAsUser, scopedPool } from '../src/user-scope.js';
 import { resetDatabase, runMigration, withApi } from './helpers.js';
 import { testDatabase } from './test-database.js';
 
-// #444, project-standards#1321: with the database role that row-level security applies to, one user cannot read,
-// change or restore into another user's rows. Needs a test DB where this role may create roles.
+// #444, project-standards#1321: with the database role that row-level security applies to, one user cannot read or
+// change another user's rows, the backup download holds only the caller's rows, and the KakaoTalk, Level and restore
+// routes are the owner's alone (#570). Restore itself is not exercised here (backup.integration.test.ts).
+// Needs a test DB where this role may create roles.
 const url = await testDatabase();
 
 // The sign-in stand-in: the test names the user in a header.
@@ -162,6 +164,39 @@ test(
           );
         },
         { auth: asHeader },
+      );
+    });
+
+    // #570 The single-owner routes, and the Level tables in the backup file.
+    await t.test('only the owner reaches KakaoTalk, Level and restore', async () => {
+      await withApi(
+        rolePool,
+        async (call) => {
+          const as = (user: string) => ({ 'x-test-user': user });
+          for (const [path, method] of [
+            ['/api/Kakao/connection', 'GET'],
+            ['/api/level', 'GET'],
+            ['/api/backup/restore', 'POST'],
+          ] as const) {
+            const other = await call(path, { method, headers: as('user-b') });
+            assert.equal(other.status, 403, `${method} ${path}`);
+          }
+          assert.equal((await call('/api/level', { headers: as('user-a') })).status, 200);
+          const owner = await call('/api/backup/restore', {
+            method: 'POST',
+            body: {},
+            headers: as('user-a'),
+          });
+          assert.notEqual(owner.status, 403);
+          const tablesOf = async (user: string) =>
+            Object.keys(
+              (await call('/api/backup', { headers: as(user) })).data['tables'] as object,
+            );
+          assert.ok((await tablesOf('user-a')).includes('goal_settings'));
+          assert.equal((await tablesOf('user-b')).includes('goal_settings'), false);
+          assert.equal((await tablesOf('user-b')).includes('level_plans'), false);
+        },
+        { auth: asHeader, access: { ownerUserId: 'user-a', isolated: true } },
       );
     });
 
