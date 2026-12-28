@@ -65,6 +65,35 @@ test('an upright JPEG gets no EXIF segment at all', () => {
   assert.ok(!out.bytes.includes(Buffer.from('Exif')));
 });
 
+test('data after the end of a JPEG is dropped', () => {
+  const clean = stripPhotoMetadata(jpeg(6)).bytes;
+  const trailing = Buffer.concat([jpeg(6), Buffer.from('ftypmp42 GPS+37.56'), jpeg(3)]);
+  assert.deepEqual(stripPhotoMetadata(trailing).bytes, clean);
+});
+
+test('segments between the scans of a progressive JPEG are filtered and its image data is untouched', () => {
+  const sos = segment(0xda, Buffer.from([0, 1]));
+  const tables = segment(0xc4, Buffer.from([9, 8, 7]));
+  // Stuffed 0xff, a restart marker and a fill byte are data, not the end of the scan.
+  const data = Buffer.from([0x11, 0xff, 0x00, 0x22, 0xff, 0xd3, 0x33, 0xff, 0xff, 0x00, 0x44]);
+  const start = [Buffer.from([0xff, 0xd8]), segment(0xdb, Buffer.from([1, 2]))];
+  const eoi = Buffer.from([0xff, 0xd9]);
+  const out = stripPhotoMetadata(
+    Buffer.concat([
+      ...start,
+      sos,
+      data,
+      segment(0xfe, Buffer.from('between scans')),
+      segment(0xe1, exif(6)),
+      tables,
+      sos,
+      data,
+      eoi,
+    ]),
+  );
+  assert.deepEqual(out.bytes, Buffer.concat([...start, sos, data, tables, sos, data, eoi]));
+});
+
 const chunk = (name: string, data: Buffer) => {
   const head = Buffer.alloc(8);
   head.writeUInt32BE(data.length, 0);
