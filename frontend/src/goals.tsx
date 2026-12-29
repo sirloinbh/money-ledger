@@ -85,20 +85,25 @@ export function GoalsPage({ health }: { health: Health }) {
   };
 
   const list = goals.data?.goals;
+  const failed = goals.isError && !goals.isFetching;
   return (
     <Page title="Goals" health={health}>
       <section aria-labelledby="goals-title" className="flex flex-col gap-4">
         <h2 id="goals-title">Savings goals</h2>
         <Notice id="goals-notice" notice={notice.notice} />
-        {goals.isError && !goals.isFetching ? (
+        {/* #582 A failed background refresh keeps the goals and an open form; the error goes above them. */}
+        {failed ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-body-sm text-muted-foreground">Could not load the goals.</p>
             <Button type="button" variant="outline" size="sm" onClick={() => void goals.refetch()}>
               Try again
             </Button>
           </div>
-        ) : list === undefined ? (
-          <p className="text-body-sm text-muted-foreground">Loading goals</p>
+        ) : null}
+        {list === undefined ? (
+          failed ? null : (
+            <p className="text-body-sm text-muted-foreground">Loading goals</p>
+          )
         ) : (
           <>
             {list.length === 0 && form !== 'new' ? (
