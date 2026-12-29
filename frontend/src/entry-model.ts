@@ -60,6 +60,9 @@ export const emptyDraft = (): Draft => ({
   splits: [],
 });
 
+/** Whether two drafts hold the same values (#583: a changed draft is not dropped without asking). */
+export const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
+
 /** The form draft for editing an entry. */
 export const draftFromEntry = (entry: Entry): Draft => ({
   date: entry.date,

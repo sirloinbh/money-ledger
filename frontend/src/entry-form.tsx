@@ -152,6 +152,7 @@ export function EntryForm({
   onClearInvalid,
   onSubmit,
   onCancel,
+  onClose,
 }: {
   /** `sheet` is the modal bottom sheet (open while this is rendered); `page` is the inline card. */
   presentation?: 'page' | 'sheet';
@@ -175,6 +176,8 @@ export function EntryForm({
   onClearInvalid: (field: EntryField) => void;
   onSubmit: (event: FormEvent) => void;
   onCancel: () => void;
+  /** The sheet was closed with Escape, an outside press or its close button (#583). Left out: the same as Cancel. */
+  onClose?: () => void;
 }) {
   const sheet = presentation === 'sheet';
   const noticeId = sheet ? 'entry-sheet-notice' : 'entries-notice';
@@ -414,7 +417,7 @@ export function EntryForm({
       open
       title={title}
       onOpenChange={(open) => {
-        if (!open) onCancel();
+        if (!open) (onClose ?? onCancel)();
       }}
       // The footer is a direct child of the scrolling sheet, so it sticks to the bottom edge: Save stays in view.
       className="[&>[data-slot=dialog-footer]]:sticky [&>[data-slot=dialog-footer]]:bottom-0 [&>[data-slot=dialog-footer]]:z-10 [&>[data-slot=dialog-footer]]:-mx-6 [&>[data-slot=dialog-footer]]:-mb-6 [&>[data-slot=dialog-footer]]:border-t [&>[data-slot=dialog-footer]]:bg-background [&>[data-slot=dialog-footer]]:px-6 [&>[data-slot=dialog-footer]]:py-3"

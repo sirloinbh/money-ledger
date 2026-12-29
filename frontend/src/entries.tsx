@@ -4,6 +4,8 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { CardImport } from './card-import';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { EntryCsv } from './entry-csv';
 import { EntryFilters } from './entry-filters';
 import { apiQuery, kindLabel, writeFilters } from './entry-filters-state';
@@ -26,6 +28,7 @@ import {
   entryRequest,
   pageSize,
   recentCategories,
+  sameDraft,
 } from './entry-model';
 import { formatWon } from './format';
 import { ledgerKeys, refreshLedger, useLedgerReload } from './ledger-query';
@@ -62,6 +65,12 @@ export function EntryManager({ day }: { day?: string } = {}) {
   const entries = listing?.entries;
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editing, setEditing] = useState<Entry | undefined>(undefined);
+  // #583 What the open sheet started with. Escape, an outside press and the close button ask before a draft that
+  // differs from it is dropped; Cancel says so itself and does not ask.
+  const [started, setStarted] = useState<Draft | undefined>(undefined);
+  const { guard, dialogProps } = useUnsavedChanges({
+    dirty: started !== undefined && !sameDraft(draft, started),
+  });
   // A save in flight: the ref blocks a second submit and edit/cancel, `busy` tells the user.
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -96,6 +105,7 @@ export function EntryManager({ day }: { day?: string } = {}) {
     setDraft((current) =>
       current.categoryId === before ? { ...current, categoryId: after } : current,
     );
+    setStarted((current) => current && { ...current, categoryId: after });
     showStatus('The category of the entry being edited was changed elsewhere and has been applied');
   }, [entries, editing, showStatus]);
 
@@ -118,6 +128,7 @@ export function EntryManager({ day }: { day?: string } = {}) {
     setInvalid(undefined);
     setEditing(entry);
     setDraft(draftFromEntry(entry));
+    setStarted(draftFromEntry(entry));
     notice.clear();
   };
 
@@ -129,6 +140,7 @@ export function EntryManager({ day }: { day?: string } = {}) {
 
   const stopEdit = () => {
     setAdding(false);
+    setStarted(undefined);
     setInvalid(undefined);
     setEditing(undefined);
     // The effect above does not run after a cancelled add: neither the day nor `editing` changed (#584).
@@ -166,6 +178,7 @@ export function EntryManager({ day }: { day?: string } = {}) {
       } else {
         // The sheet closes after a save; "Add entry" opens it again.
         setAdding(false);
+        setStarted(undefined);
         // Keep the date and kind for the next entry of the same day.
         // Clear only what was sent: anything typed while saving stays.
         setDraft((current) =>
@@ -237,6 +250,8 @@ export function EntryManager({ day }: { day?: string } = {}) {
           type="button"
           onClick={() => {
             setAdding(true);
+            // A saved entry leaves its date, kind, category and payment method for the next one: those are not typed.
+            setStarted({ ...draft, amount: '', merchant: '', memo: '', splits: [] });
             notice.clear();
           }}
         >
@@ -265,8 +280,12 @@ export function EntryManager({ day }: { day?: string } = {}) {
           onCancel={() => {
             if (!saving.current) stopEdit();
           }}
+          onClose={() => {
+            if (!saving.current) guard(stopEdit);
+          }}
         />
       ) : null}
+      <UnsavedChangesDialog {...dialogProps} />
       {day ? null : (
         <>
           <EntryFilters
