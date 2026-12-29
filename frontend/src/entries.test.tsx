@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -812,4 +812,67 @@ test('on the ledger page a new entry after a cancelled one starts on today (#584
   fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
   expect(today).not.toBe('2026-10-05');
   expect(await screen.findByLabelText('Date')).toHaveValue(today);
+});
+
+// #583 Closing the sheet by accident must not drop what was typed.
+const pressOutside = async () => {
+  // Radix starts to listen for outside presses one tick after the sheet opens.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  // A whole press: the sheet closes on the click that ends it, not on the pointer down.
+  const outside = document.querySelector('[data-slot="dialog-overlay"]')!;
+  fireEvent.pointerDown(outside);
+  fireEvent.pointerUp(outside);
+  fireEvent.click(outside);
+};
+const closings: [string, () => void | Promise<void>][] = [
+  ['Escape', () => void fireEvent.keyDown(document.activeElement!, { key: 'Escape' })],
+  ['an outside press', pressOutside],
+  ['the close button', () => void fireEvent.click(screen.getByRole('button', { name: 'Close' }))],
+];
+
+test.each(closings)('closing a typed entry with %s asks and keeps it (#583)', async (_, close) => {
+  await ready();
+  await openForm();
+  fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '12,000' } });
+  await close();
+  const question = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+  fireEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: /Discard/ })).toBeNull());
+  expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('12,000');
+
+  await close();
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Income and expense entries' })).toHaveFocus(),
+  );
+  await openForm();
+  expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('');
+});
+
+test.each(closings)('an untouched entry closes at once with %s (#583)', async (_, close) => {
+  await ready();
+  await openForm();
+  await close();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+test('after a save the next entry is untouched, and a changed edit asks before it closes (#583)', async () => {
+  const escape = () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  await ready();
+  await openForm();
+  fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '3,000' } });
+  fireEvent.change(screen.getByLabelText('Category', { selector: '#entry-category' }), {
+    target: { value: '1' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await openForm();
+  escape();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit 2026-11-01 Leisure ₩5,000' }));
+  fireEvent.change(await screen.findByLabelText('Note'), { target: { value: 'Concert' } });
+  escape();
+  expect(await screen.findByRole('dialog', { name: 'Discard unsaved changes?' })).toBeVisible();
 });
