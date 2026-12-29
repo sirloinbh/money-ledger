@@ -4,12 +4,14 @@ import { useSearchParams } from 'react-router';
 
 import { MAX_WON_TEXT } from '../../shared/contract';
 import { BudgetBullet } from './budget-bullet';
+import { CategoryEntriesLink } from './category-entries-link';
 import { categoryLabel } from './category-label';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
+import { monthRange } from './entry-filters-state';
 import { formatWon, withoutThousands, wonFromDigits } from './format';
 import { ledgerKeys, refreshLedger, usePagedRead } from './ledger-query';
 import { serviceToday } from './lib/format';
@@ -279,7 +281,11 @@ function BudgetRow({
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 text-body-sm font-medium break-words">{name}</p>
+        <p className="min-w-0 text-body-sm font-medium break-words">
+          <CategoryEntriesLink categoryId={budget.categoryId} period={monthRange(month)}>
+            {name}
+          </CategoryEntriesLink>
+        </p>
         <div className="flex shrink-0 items-center gap-2">
           <p className="text-body-sm tabular-nums">
             {budget.budget === null ? (
@@ -370,7 +376,14 @@ function SpendingReview({
                 <li key={budget.categoryId} className="flex items-start gap-2 text-body-sm">
                   <ErrorIcon aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
                   <p className="min-w-0 break-words">
-                    <span className="font-medium">{shownName(budget)}</span>
+                    <span className="font-medium">
+                      <CategoryEntriesLink
+                        categoryId={budget.categoryId}
+                        period={monthRange(month)}
+                      >
+                        {shownName(budget)}
+                      </CategoryEntriesLink>
+                    </span>
                     {': '}
                     {budget.status === 'over'
                       ? `spent ${formatWon(budget.spent)} of a ${formatWon(budget.budget ?? 0)} budget, ${formatWon(budget.over ?? 0)} more (${budget.percent}%)`

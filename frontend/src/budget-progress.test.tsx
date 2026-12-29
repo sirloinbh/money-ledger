@@ -551,3 +551,15 @@ test('an error about a form goes away with the form when the month changes', asy
     screen.queryByText('Enter the budget as a whole number of won, from 0 to ₩1 trillion'),
   ).not.toBeInTheDocument();
 });
+
+test('the names in the review and in the rows open the entries of the month shown (#589)', async () => {
+  show('/ledger?month=2026-11');
+  const review = await screen.findByRole('list', { name: 'Overspending' });
+  const address = '/ledger?tab=entries&month=2026-11&from=2026-11-01&to=2026-11-30&category=';
+  expect(within(review).getByRole('link', { name: 'Food' })).toHaveAttribute('href', `${address}1`);
+  expect(within(row('Food')).getByRole('link', { name: 'Food' })).toHaveAttribute(
+    'href',
+    `${address}1`,
+  );
+  expect(within(row('Leisure')).getByRole('link')).toHaveAttribute('href', `${address}7`);
+});
