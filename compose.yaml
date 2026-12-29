@@ -36,6 +36,20 @@ services:
       KRX_API_KEY: ${KRX_API_KEY:-}
       TIINGO_API_KEY: ${TIINGO_API_KEY:-}
       KOREAEXIM_API_KEY: ${KOREAEXIM_API_KEY:-}
+      # off pauses the background jobs from the server .env (PRICE_JOBS is the old switch); send only queues them.
+      PRICE_JOBS: ${PRICE_JOBS:-}
+      JOBS_MODE: ${JOBS_MODE:-}
+      # Live Korean prices (#305) and the Bank of Korea base rate (#294). If empty, that feature says it is not set up.
+      KIS_APP_KEY: ${KIS_APP_KEY:-}
+      KIS_APP_SECRET: ${KIS_APP_SECRET:-}
+      ECOS_API_KEY: ${ECOS_API_KEY:-}
+      # Gov24 support program lookup (#433).
+      DATA_GO_KR_SERVICE_KEY: ${DATA_GO_KR_SERVICE_KEY:-}
+      # Receipt photos (#300). The AWS pair may only read and write the photo bucket; the S3 client reads it by these names.
+      PHOTO_BUCKET: ${PHOTO_BUCKET:-}
+      AWS_REGION: ${AWS_REGION:-ap-northeast-2}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-}
       NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-}
       NEWS_SOURCE: ${NEWS_SOURCE:-}
@@ -50,6 +64,12 @@ services:
       OWNER_USER_ID: ${OWNER_USER_ID:-}
       # shared-auth's token for GET /internal/users/:id/summary (#1600); empty: only the signed-in /api/me/summary exists.
       ME_SUMMARY_TOKEN: ${ME_SUMMARY_TOKEN:-}
+      # KakaoTalk "send to me" (#311). Without the key, the redirect URI and the token key the card says it is not set up.
+      KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
+      KAKAO_REDIRECT_URI: ${KAKAO_REDIRECT_URI:-}
+      KAKAO_TOKEN_KEY: ${KAKAO_TOKEN_KEY:-}
+      KAKAO_APP_URL: ${KAKAO_APP_URL:-}
       # Kakao chatbot webhook (#312, #314). Both empty: POST /kakao/skill refuses every request (fail closed).
       KAKAO_SKILL_SECRET: ${KAKAO_SKILL_SECRET:-}
       KAKAO_ALLOWED_USER_IDS: ${KAKAO_ALLOWED_USER_IDS:-}
