@@ -5,6 +5,7 @@ Checked on 2026-11-26. The estimate on the Asset portfolio page is a guide, not 
 ## Overseas stock capital gains (what the estimate computes)
 
 - The gains and losses of one calendar year (by settlement date) on overseas stocks are added up. A loss on one stock offsets a gain on another, across countries. Domestic stocks are not mixed in.
+- Only assets of the type stock count. Gains on other assets with trades, such as a coin, show on the screen as a separate figure and change neither the deduction nor the tax (#576).
 - A basic deduction of ₩2,500,000 a year comes off the net gain. The rest is taxed at 22% (20% income tax + 2% local income tax), whatever the size.
 - The return for a year is filed and paid in May of the next year.
 - A net loss, or a gain under the deduction, owes nothing. The estimate shows ₩0 and does not carry a loss to another year (the law does not either).
@@ -31,6 +32,10 @@ Sources:
 The realized gain of a sale uses the **moving average** cost basis, the method already used for asset trades (#46, migration 013): a sale takes `round(cost × quantity sold ÷ quantity held)` of the won cost. Fees and taxes on a buy go into the cost; those on a sale come off the gain. A dollar sale is converted at the rate entered on each trade, so exchange-rate moves count.
 
 Known difference: a broker's overseas capital gains statement may use another method (for example first-in-first-out), so its number can differ from this estimate. The user chose the moving average; the screen says so.
+
+## Trade date, not settlement date (#576)
+
+Known difference: the law puts a sale in the year it settles, but the app stores only the trade date and uses that. A sale in the last trading days of December usually settles in January, so it counts for the next year in the return and for the old year here. The screen says so. Check those sales against the broker's statement.
 
 ## Not covered
 

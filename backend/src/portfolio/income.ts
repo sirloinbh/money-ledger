@@ -143,25 +143,28 @@ export function incomeRouter(pool: Pool, today: () => string) {
               t.currency, p.realized_krw ${salesOfYear} ORDER BY t.traded_on DESC, t.id DESC`,
       [from, to],
     );
-    // All sums and the tax in numeric, in one place.
+    // All sums and the tax in numeric, in one place. Only stocks count for the tax: another asset with trades (a coin,
+    // for example) can be in dollars too, and its gain or loss must not change the estimate (#576).
     const sums = await pool.query<{
       overseas: string;
       domestic: string;
+      other: string;
       taxable: string;
       tax: string;
       dividend: string;
       interest: string;
       withheld: string;
     }>(
-      `WITH s AS (SELECT t.currency, p.realized_krw ${salesOfYear}),
+      `WITH s AS (SELECT t.currency, a.asset_type = 'stock' AS stock, p.realized_krw ${salesOfYear}),
        g AS (
-         SELECT coalesce(sum(realized_krw) FILTER (WHERE currency <> 'KRW'), 0) AS overseas,
-                coalesce(sum(realized_krw) FILTER (WHERE currency = 'KRW'), 0) AS domestic
+         SELECT coalesce(sum(realized_krw) FILTER (WHERE stock AND currency <> 'KRW'), 0) AS overseas,
+                coalesce(sum(realized_krw) FILTER (WHERE stock AND currency = 'KRW'), 0) AS domestic,
+                coalesce(sum(realized_krw) FILTER (WHERE NOT stock), 0) AS other
          FROM s
        ), t AS (
-         SELECT overseas, domestic, greatest(overseas - $3::numeric, 0) AS taxable FROM g
+         SELECT overseas, domestic, other, greatest(overseas - $3::numeric, 0) AS taxable FROM g
        )
-       SELECT overseas::text, domestic::text, taxable::text, round(taxable * $4::numeric / 100)::text AS tax,
+       SELECT overseas::text, domestic::text, other::text, taxable::text, round(taxable * $4::numeric / 100)::text AS tax,
               (SELECT coalesce(sum(amount_krw), 0)::text FROM portfolio_income
                 WHERE kind = 'dividend' AND received_on >= $1 AND received_on < $2) AS dividend,
               (SELECT coalesce(sum(amount_krw), 0)::text FROM portfolio_income
@@ -196,6 +199,7 @@ export function incomeRouter(pool: Pool, today: () => string) {
       gains: {
         overseasKrw: won(sum.overseas),
         domesticKrw: won(sum.domestic),
+        otherKrw: won(sum.other),
         sales: sales.rows.map((row) => ({
           tradeId: row.trade_id,
           assetId: row.asset_id,
