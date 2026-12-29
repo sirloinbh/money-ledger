@@ -11958,6 +11958,19 @@
             "items": {
               "type": "object",
               "properties": {
+                "id": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "key": {
                   "type": "string",
                   "pattern": "^[a-z][a-z0-9_]{0,39}$"
@@ -12097,6 +12110,16 @@
                 "label",
                 "kind"
               ]
+            }
+          },
+          "confirmRemoved": {
+            "default": [],
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
             }
           }
         },
