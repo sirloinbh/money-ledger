@@ -5,7 +5,7 @@ import { z } from 'zod/v4';
 import { inTransaction } from '../db.js';
 import { type FileKind, sniffFileKind } from '../standard/files.js';
 import type { ObjectStorage } from '../storage.js';
-import { type CardPayment, parseCardSheet } from './card-import-parse.js';
+import { type CardPayment, isGeneratedMemo, parseCardSheet } from './card-import-parse.js';
 import { photoKeysOf, removeStoredFiles } from './photos.js';
 import { ruleCategorySql } from './rules.js';
 
@@ -80,8 +80,10 @@ async function plan(db: Pool | PoolClient, payments: CardPayment[], lock = false
     if (found) {
       if (found.split) return { ...base, action: 'split' };
       if (payment.amount === 0) return { ...base, action: 'remove' };
-      const same = Number(found.amount) === payment.amount && found.memo === payment.memo;
-      return { ...base, action: same ? 'unchanged' : 'update' };
+      // A note the person typed stays, and is no reason to update (#575).
+      const memo = isGeneratedMemo(found.memo) ? payment.memo : found.memo;
+      const same = Number(found.amount) === payment.amount && found.memo === memo;
+      return { ...base, memo, action: same ? 'unchanged' : 'update' };
     }
     if (payment.amount === 0) return { ...base, action: 'skipped' };
     return {

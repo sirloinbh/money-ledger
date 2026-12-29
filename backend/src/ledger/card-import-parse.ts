@@ -85,6 +85,13 @@ function installmentMemo(type: string, months: string) {
   return '';
 }
 
+// What installmentMemo and foreignRows write, and the Korean texts they wrote before #360.
+const generatedMemo =
+  /^(?:(?:Installment(?: \d+ months)?|할부(?: \d+개월)?)|(?:Foreign|해외)(?: [A-Z]{3} ?[\d,.]+)?)$/;
+
+/** True for an empty memo or one an import wrote. Anything else was typed by the person, so an import keeps it (#575). */
+export const isGeneratedMemo = (memo: string) => memo === '' || generatedMemo.test(memo);
+
 function domesticRows(rows: string[][], period: Period): CardParse {
   const out: CardParse = { payments: [], authorizations: 0, problems: [] };
   rows.forEach((row, index) => {
