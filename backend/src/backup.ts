@@ -62,15 +62,14 @@ const enteredTables = [
   'portfolio_trades',
   'savings_goals',
   'sub_goals',
-  // #1327: the time zone and currency each person chose.
-  'user_settings',
 ] as const;
 
 /**
  * Seeded by migrations or written by the app on its own (prices, rates, news, logs, the daily net worth and report
  * saves, the daily pick). They are in the backup too, but a restore clears them first, because a freshly migrated
  * database already holds some rows (the default categories, the market calendar) and opening the app once saves
- * today's net worth and the finished reports: an app that was only opened is still an empty database.
+ * today's net worth and the finished reports: an app that was only opened is still an empty database. The same goes for
+ * user_settings (#571): the first-run guide saves that row before the Settings page, and so the restore, can be reached.
  */
 const replaceableTables = [
   'audit_log',
@@ -90,6 +89,8 @@ const replaceableTables = [
   'security_prices',
   'spending_report_changes',
   'spending_reports',
+  // #1327: the time zone and currency each person chose.
+  'user_settings',
 ] as const;
 
 /**
@@ -383,6 +384,8 @@ async function restoreBackup(
     for (const name of ordered)
       await client.query(`ALTER TABLE public.${quote(name)} DISABLE TRIGGER USER`);
     for (const name of [...ordered].reverse().filter((table) => replaceable.has(table))) {
+      // #571 A file without settings (made before that table, or by a person who saved none) keeps the ones just chosen.
+      if (name === 'user_settings' && !input.tables[name]?.length) continue;
       await client.query(`DELETE FROM public.${quote(name)}`);
     }
 
@@ -408,11 +411,17 @@ async function restoreBackup(
           );
         }
       }
+      // #571 Only the columns the file has: a column a later migration added takes its default instead of an explicit NULL.
+      const inFile = new Set(rows.flatMap((row) => Object.keys(row)));
+      const list = columns
+        .filter((column) => inFile.size === 0 || inFile.has(column.name))
+        .map((column) => quote(column.name))
+        .join(', ');
       for (let start = 0; start < rows.length; start += chunk) {
         try {
           await client.query(
-            `INSERT INTO public.${quote(name)} OVERRIDING SYSTEM VALUE
-             SELECT * FROM json_populate_recordset(null::public.${quote(name)}, $1::json)`,
+            `INSERT INTO public.${quote(name)} (${list}) OVERRIDING SYSTEM VALUE
+             SELECT ${list} FROM json_populate_recordset(null::public.${quote(name)}, $1::json)`,
             [JSON.stringify(rows.slice(start, start + chunk))],
           );
         } catch (error) {

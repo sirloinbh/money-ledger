@@ -18,7 +18,9 @@ Settings gets a "Backup and restore" card. **Download backup** saves one version
 
 ## Restore
 
-One transaction: lock the tables, check the schema version, check the entered tables are empty, switch off the row triggers (the report-change log and the prepaid balance check must not run again on valid data), clear the replaceable tables, insert tables parents first (foreign key order) with `json_populate_recordset`, move the identity counters past the restored ids, switch the triggers back on. Any refusal or database error rolls everything back. Unknown tables, unknown columns and rows the database rejects answer 422.
+One transaction: lock the tables, check the schema version, check the entered tables are empty, switch off the row triggers (the report-change log and the prepaid balance check must not run again on valid data), clear the replaceable tables, insert tables parents first (foreign key order) with `json_populate_recordset`, naming only the columns the file has (a column a later migration added takes its default, #571), move the identity counters past the restored ids, switch the triggers back on. Any refusal or database error rolls everything back. Unknown tables, unknown columns and rows the database rejects answer 422.
+
+`user_settings` is replaceable, not entered (#571): the first-run guide saves that row before the Settings page can be reached. The file's row replaces it; a file without settings leaves the chosen ones as they are.
 
 ## Changes
 

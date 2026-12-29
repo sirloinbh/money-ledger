@@ -3,6 +3,7 @@ import { readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import type express from 'express';
 import { Pool } from 'pg';
 
 import { backupFormat, excludedTables, exportBackup, unclassifiedTables } from '../src/backup.js';
@@ -203,6 +204,72 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     assert.equal(Number(must(next.rows[0]).id), 3);
     // The secret table was not touched by the restore: it stays empty in the new database.
     assert.equal(await rowCount('kakao_connection'), 0);
+  });
+
+  // #571 by_type (067) is NOT NULL with a default, and a file made before it has no such key.
+  await t.test(
+    'a file from before a NOT NULL DEFAULT column restores with the default',
+    async () => {
+      await reset();
+      await seed();
+      await pool.query(`UPDATE net_worth_snapshots SET by_type = '{"cash": 2500000}'`);
+      const file = JSON.parse(JSON.stringify(await exportBackup(pool))) as Awaited<
+        ReturnType<typeof exportBackup>
+      >;
+      file.schemaMigration = '066_older.sql';
+      const saved = must(file.tables['net_worth_snapshots']);
+      assert.equal(saved.length, 1);
+      for (const row of saved) delete row['by_type'];
+
+      await reset();
+      await withApi(pool, async (api) => {
+        const response = await api('/api/backup/restore', { method: 'POST', body: file });
+        assert.equal(response.status, 200, JSON.stringify(response.data));
+      });
+      const { rows } = await pool.query(
+        'SELECT snapshot_date::text AS date, net_krw::text AS net, by_type FROM net_worth_snapshots',
+      );
+      assert.deepEqual(rows, [{ date: '2026-11-25', net: '-5500000', by_type: {} }]);
+    },
+  );
+
+  // #571 The first-run guide saves the settings before the Settings page (and its restore) can be reached.
+  await t.test('settings saved by the first-run guide do not block a restore', async () => {
+    const auth: express.RequestHandler = (req, _res, next) => {
+      (req as { user?: unknown }).user = { id: 'local' };
+      next();
+    };
+    const old = { timeZone: 'America/New_York', weightUnit: 'lb', currency: 'USD' };
+    const guide = { timeZone: 'Asia/Tokyo', weightUnit: 'kg', currency: 'JPY' };
+    await reset();
+    await seed();
+    await withApi(
+      pool,
+      async (api) => {
+        const put = async (body: unknown) =>
+          assert.equal((await api('/api/settings', { method: 'PUT', body })).status, 200);
+        const restore = async (body: unknown) => {
+          const response = await api('/api/backup/restore', { method: 'POST', body });
+          assert.equal(response.status, 200, JSON.stringify(response.data));
+        };
+        await put(old);
+        const file = (await api('/api/backup')).data as Awaited<ReturnType<typeof exportBackup>>;
+
+        await reset();
+        await put(guide);
+        await restore(file);
+        assert.deepEqual((await api('/api/settings')).data, { settings: old, saved: true });
+        assert.equal(await rowCount('ledger_entries'), 2);
+
+        // A file from before the settings table has none: the ones just chosen stay.
+        delete file.tables['user_settings'];
+        await reset();
+        await put(guide);
+        await restore(file);
+        assert.deepEqual((await api('/api/settings')).data, { settings: guide, saved: true });
+      },
+      { auth },
+    );
   });
 
   await t.test('the download is one JSON file with a name and a version', async () => {
