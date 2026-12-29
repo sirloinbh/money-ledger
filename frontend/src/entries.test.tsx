@@ -787,3 +787,29 @@ test('on the day log the list is one day, the form opens with "Add entry" and st
   expect(screen.queryByLabelText('Date')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add entry' })).toBeInTheDocument();
 });
+
+test('a new entry after a cancelled one starts on the shown day again (#584)', async () => {
+  renderWithQuery(<EntryManager day="2026-11-01" />, { wrapper: Router });
+  await screen.findByRole('list', { name: 'Entry list' });
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  fireEvent.change(await screen.findByLabelText('Amount (KRW)'), { target: { value: '3,000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByLabelText('Date')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  expect(await screen.findByLabelText('Date')).toHaveValue('2026-11-01');
+  expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('');
+});
+
+test('on the ledger page a new entry after a cancelled one starts on today (#584)', async () => {
+  renderWithQuery(<EntryManager />, { wrapper: Router });
+  await screen.findByRole('list', { name: 'Entry list' });
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  const today = (await screen.findByLabelText<HTMLInputElement>('Date')).value;
+  fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-10-05' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  expect(today).not.toBe('2026-10-05');
+  expect(await screen.findByLabelText('Date')).toHaveValue(today);
+});

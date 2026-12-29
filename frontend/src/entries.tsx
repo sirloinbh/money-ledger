@@ -133,7 +133,8 @@ export function EntryManager({ day }: { day?: string } = {}) {
     setAdding(false);
     setInvalid(undefined);
     setEditing(undefined);
-    setDraft(emptyDraft());
+    // The effect above does not run after a cancelled add: neither the day nor `editing` changed (#584).
+    setDraft({ ...emptyDraft(), ...(day ? { date: day } : {}) });
   };
 
   const submit = async (event: FormEvent) => {
