@@ -95,6 +95,8 @@ If you want to use the candidates above from the very start of a new project, ge
 
 ### 4.1 Umbrella monorepo + deploy sub-repositories
 
+> **Not used in money-ledger.** This repository is the only source and the only deploy repository (ADR-0022): there are no sub-repositories and no subtree sync, and a merge to `main` is deployed by `deploy/autodeploy.sh`. This guide keeps the setup of workout-memo as it was on the reference date.
+
 - Develop all source in **one umbrella monorepo `<owner>/<app>`.** Issues, branches, PRs, and reviews all happen here.
 - The 4 per-area repositories are synced with `git subtree split` **only for deployment and sharing.** During everyday PR work, do not push directly to a sub-repository or to `main`.
 

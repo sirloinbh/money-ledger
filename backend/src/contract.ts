@@ -1,7 +1,8 @@
 // #75 Source of truth for input schemas shared by the API and the screens.
-// `npm run contract:sync` copies this file to backend/src and frontend/src; never edit the copies.
+// `npm run contract:sync` copies this file to backend/src/contract.ts; never edit the copy. The frontend imports this
+// file directly (project-standards#784).
 // The server validates with these schemas (400 with the same messages) and the screens validate with them
-// before sending, so both report the same rules. Export only what both sides use (knip checks each copy).
+// before sending, so both report the same rules. Export only what both sides use (knip checks the copy).
 // It uses zod/mini, the same zod with functions instead of chained methods: the browser then loads only the checks used
 // here. The API's own schemas stay on zod/v4 and take these as fields, for example `z.optional(serviceDate)`.
 import * as z from 'zod/mini';
