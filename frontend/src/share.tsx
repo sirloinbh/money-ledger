@@ -5,7 +5,7 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
 import { type EntryField, EntryForm } from './entry-form';
-import { useEntryCategories } from './entry-hooks';
+import { useEntryCategories, useRecentEntries } from './entry-hooks';
 import {
   categoryChoice,
   type Draft,
@@ -13,6 +13,8 @@ import {
   entriesPath,
   type Entry,
   entryRequest,
+  merchantsOf,
+  recentCategories,
 } from './entry-model';
 import { formatWon } from './format';
 import type { Health } from './health';
@@ -92,6 +94,8 @@ function SharedEntry({ share }: { share: Share }) {
   });
   const { categories, loaded } = useEntryCategories(showError);
   const { choices, stale, categoryId } = categoryChoice(categories, loaded, draft, undefined);
+  // #587 The same suggestions as on the day log and the ledger.
+  const newest = useRecentEntries();
 
   // The preview address lives as long as the photo shows.
   const [preview, setPreview] = useState<string | undefined>(undefined);
@@ -213,7 +217,8 @@ function SharedEntry({ share }: { share: Share }) {
         choices={choices}
         stale={stale}
         categoryId={categoryId}
-        merchants={[]}
+        merchants={merchantsOf(newest)}
+        recent={recentCategories(newest, choices)}
         dateRef={dateRef}
         onChange={change}
         onClearInvalid={(field) => {

@@ -1,7 +1,9 @@
+import { readSummaryMonth } from './summary-month';
 import { monthLabel } from './trend-series';
 
 // #39 Filters for the entry list. They live in the address (`?from=…&to=…&kind=…&category=…&q=…&page=…`)
-// so a reload or a shared link shows the same list. Without `from` and `to` the list is this month in Seoul;
+// so a reload or a shared link shows the same list. Without `from` and `to` the list is the month
+// chosen on the other ledger tabs (`?month=`, #588), or this month in Seoul;
 // `from=&to=` (both empty) is every date.
 
 export type Kind = 'income' | 'expense';
@@ -42,17 +44,18 @@ function validDate(text: string | null) {
 }
 
 /**
- * The filters in the address; `today` (YYYY-MM-DD in Seoul) picks the default month. Values the server
+ * The filters in the address; `today` (YYYY-MM-DD in Seoul) picks the default month
+ * when `?month=` does not name one (#588). Values the server
  * would refuse (a hand-edited or old link) are dropped instead, so the list never gets stuck on an error;
- * a start after the end falls back to this month.
+ * a start after the end falls back to that default month.
  */
 export function readFilters(params: URLSearchParams, today: string): Filters {
-  const thisMonth = monthRange(today.slice(0, 7));
-  let period = thisMonth;
+  const defaultMonth = monthRange(readSummaryMonth(params, today));
+  let period = defaultMonth;
   if (params.has('from') || params.has('to')) {
     const from = validDate(params.get('from'));
     const to = validDate(params.get('to'));
-    period = from && to && from > to ? thisMonth : { from, to };
+    period = from && to && from > to ? defaultMonth : { from, to };
   }
   const kind = params.get('kind');
   const category = params.get('category') ?? '';

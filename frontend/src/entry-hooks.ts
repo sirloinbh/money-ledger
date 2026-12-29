@@ -49,6 +49,24 @@ export function useEntryListing(query: string) {
   };
 }
 
+/**
+ * #587 The newest entries of any date: the merchants and recent categories the entry form offers. Loaded when a form
+ * is open (`enabled`). They are only suggestions, so a failed load leaves them out without a message.
+ */
+export function useRecentEntries(enabled = true) {
+  const { data } = useQuery<{ entries: Entry[] }, RequestError>({
+    queryKey: ledgerKeys.recentEntries(),
+    queryFn: ({ signal }) =>
+      requestJson<{ entries: Entry[] }>(`${entriesPath}?page=1&size=${recentSize}`, { signal }),
+    enabled,
+  });
+  return data?.entries ?? noEntries;
+}
+
+const noEntries: Entry[] = [];
+/** The most the server gives in one page. */
+const recentSize = 100;
+
 /** The categories, hidden ones too; they reload with every ledger change (`ledgerKey`, #213). */
 export function useEntryCategories(showError: (cause: unknown, fallback?: string) => void) {
   const { data } = useLedgerList<{ categories: Category[] }>(

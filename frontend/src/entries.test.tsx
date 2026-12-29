@@ -473,9 +473,10 @@ test('a category change reloads the list, and a chosen category hidden meanwhile
   fireEvent.change(screen.getByLabelText('Category', { selector: '#entry-category' }), {
     target: { value: '1' },
   });
+  // The list only: the open form also reads the newest entries of any date (#587).
   const listLoads = () =>
     requests.filter(
-      (request) => request.method === 'GET' && request.url.startsWith('/api/ledger/entries?'),
+      (request) => request.method === 'GET' && request.url.startsWith('/api/ledger/entries?from='),
     ).length;
   const before = listLoads();
 
