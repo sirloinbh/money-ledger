@@ -9,9 +9,11 @@ import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { formatUsd, formatWon, realDate, withoutThousands, wonFromDigits } from './format';
+import { usePagedRead } from './ledger-query';
 import { serviceToday } from './lib/format';
 import { type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
+import { cn } from './lib/utils';
 import { portfolioKeys } from './portfolio-query';
 
 // #295 Dividends and interest per holding, realized gains of the year, and an estimate of the tax on overseas stock
@@ -72,7 +74,18 @@ const kindLabel = { dividend: 'Dividend', interest: 'Interest' } as const;
 export function InvestmentIncome() {
   const [year, setYear] = useState<number | undefined>(undefined);
   const key = portfolioKeys.income(year);
-  const summary = useApiQuery<Summary>(key, `${incomePath}${year ? `?year=${year}` : ''}`);
+  const {
+    query: summary,
+    data,
+    failed,
+  } = usePagedRead<Summary>(key, `${incomePath}${year ? `?year=${year}` : ''}`);
+  // The figures of the year before stay (dimmed) until the chosen year has loaded.
+  const loading = summary.isPlaceholderData;
+  // The years of the last answer stay on offer when a year fails to load, so another one can be chosen.
+  const [years, setYears] = useState<number[]>([]);
+  if (data && data.years !== years) setYears(data.years);
+  const shownYear = year ?? data?.year ?? Number(serviceToday().slice(0, 4));
+  const yearChoices = years.includes(shownYear) ? years : [shownYear, ...years];
   const assets = useApiQuery<{ assets: Asset[] }>(portfolioKeys.assets(), '/api/portfolio/assets');
   const notice = useNotice();
   // Focus goes here when a delete question closes: the row that held the button may be gone.
@@ -97,38 +110,44 @@ export function InvestmentIncome() {
     return true;
   };
 
-  const data = summary.data;
   return (
     <section aria-labelledby="income-title" className="flex flex-col gap-4">
       <h2 id="income-title" ref={sectionTitle} tabIndex={-1} className="outline-none">
         Dividends, interest and gains
       </h2>
       <Notice id="income-notice" notice={notice.notice} />
-      {summary.isError && !summary.isFetching ? (
+      {/* #582 The year and the form stay mounted while the figures load, fail or change year: focus and input hold. */}
+      <div className="flex flex-col gap-2 sm:max-w-40">
+        <Label htmlFor="income-year">Year</Label>
+        <NativeSelect
+          id="income-year"
+          value={shownYear}
+          onChange={(event) => setYear(Number(event.target.value))}
+        >
+          {yearChoices.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+      {failed ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-body-sm text-muted-foreground">Could not load the income.</p>
           <Button type="button" variant="outline" size="sm" onClick={() => void summary.refetch()}>
             Try again
           </Button>
         </div>
-      ) : data === undefined ? (
-        <p className="text-body-sm text-muted-foreground">Loading income</p>
+      ) : null}
+      {data === undefined ? (
+        failed ? null : (
+          <p className="text-body-sm text-muted-foreground">Loading income</p>
+        )
       ) : (
-        <>
-          <div className="flex flex-col gap-2 sm:max-w-40">
-            <Label htmlFor="income-year">Year</Label>
-            <NativeSelect
-              id="income-year"
-              value={data.year}
-              onChange={(event) => setYear(Number(event.target.value))}
-            >
-              {data.years.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
+        <div
+          aria-busy={loading || undefined}
+          className={cn('flex flex-col gap-4', loading && 'opacity-60')}
+        >
           <Card>
             <CardHeader>
               <CardTitle asHeading="h3">Overseas stock tax estimate for {data.year}</CardTitle>
@@ -245,26 +264,26 @@ export function InvestmentIncome() {
                   ))}
                 </ul>
               )}
-              {adding ? (
-                <IncomeForm
-                  holdings={holdings}
-                  onCancel={() => setAdding(false)}
-                  onInvalid={(message) => showError(message)}
-                  onSave={async (body) => {
-                    const saved = await run({ path: incomePath, body }, 'Income recorded');
-                    if (saved) setAdding(false);
-                  }}
-                />
-              ) : (
-                <div>
-                  <Button type="button" variant="outline" onClick={() => setAdding(true)}>
-                    Add dividend or interest
-                  </Button>
-                </div>
-              )}
             </CardContent>
           </Card>
-        </>
+        </div>
+      )}
+      {adding ? (
+        <IncomeForm
+          holdings={holdings}
+          onCancel={() => setAdding(false)}
+          onInvalid={(message) => showError(message)}
+          onSave={async (body) => {
+            const saved = await run({ path: incomePath, body }, 'Income recorded');
+            if (saved) setAdding(false);
+          }}
+        />
+      ) : (
+        <div>
+          <Button type="button" variant="outline" onClick={() => setAdding(true)}>
+            Add dividend or interest
+          </Button>
+        </div>
       )}
     </section>
   );

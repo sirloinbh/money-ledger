@@ -23,6 +23,7 @@ import {
   selectPage,
   selectUncategorized,
   suggestionsForUncategorized,
+  uncategorized,
   updateCategorized,
   updateRuled,
 } from './entries-store.js';
@@ -126,7 +127,7 @@ export function listFilter(query: ListQuery) {
   if (query.from) add((n) => `e.entry_date >= ${n}::date`, query.from);
   if (query.to) add((n) => `e.entry_date <= ${n}::date`, query.to);
   if (query.kind) add((n) => `e.kind = ${n}::text`, query.kind);
-  if (query.category === 'none') conditions.push('e.category_id IS NULL');
+  if (query.category === 'none') conditions.push(uncategorized);
   else if (query.category !== undefined)
     add(
       (n) =>

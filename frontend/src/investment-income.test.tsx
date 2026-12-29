@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { InvestmentIncome } from './investment-income';
-import { renderWithQuery } from './test/query';
+import { renderWithQuery, testQueryClient } from './test/query';
 
 const makeSummary = (over: Record<string, unknown> = {}) => ({
   year: 2026,
@@ -100,7 +100,7 @@ test('shows the tax estimate, the realized gains and the recorded income', async
 
 test('a year change loads that year', async () => {
   show();
-  await screen.findByLabelText('Year');
+  await screen.findByRole('option', { name: '2025' });
   fireEvent.change(screen.getByLabelText('Year'), { target: { value: '2025' } });
   await waitFor(() =>
     expect(requests.some((request) => request.url === '/api/portfolio/income?year=2025')).toBe(
@@ -209,4 +209,55 @@ test('deleting a record asks first and then sends a DELETE (#585)', async () => 
   await waitFor(() =>
     expect(screen.getByRole('heading', { name: 'Dividends, interest and gains' })).toHaveFocus(),
   );
+});
+
+test('a failed background refresh keeps the open form and what was typed (#582)', async () => {
+  show();
+  await screen.findByRole('list', { name: 'Sales' });
+  fireEvent.click(screen.getByRole('button', { name: 'Add dividend or interest' }));
+  const note = screen.getByLabelText('Note (optional)');
+  fireEvent.change(note, { target: { value: 'Q2 dividend' } });
+  vi.mocked(fetch).mockImplementation(() => json({ error: 'Down' }, 500));
+  void testQueryClient().refetchQueries({ queryKey: ['/api/portfolio', 'income'] });
+  expect(await screen.findByText('Could not load the income.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Note (optional)')).toBe(note);
+  expect(note).toHaveValue('Q2 dividend');
+  expect(screen.getByRole('list', { name: 'Sales' })).toBeInTheDocument();
+});
+
+test('changing the year keeps the year select, its focus and an open form, also when it fails (#582)', async () => {
+  show();
+  await screen.findByRole('list', { name: 'Sales' });
+  fireEvent.click(screen.getByRole('button', { name: 'Add dividend or interest' }));
+  const note = screen.getByLabelText('Note (optional)');
+  fireEvent.change(note, { target: { value: 'Q2 dividend' } });
+  const select = screen.getByLabelText('Year');
+  select.focus();
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  let finish = () => {};
+  vi.mocked(fetch).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = () => void json({ error: 'Down' }, 500).then(resolve);
+      }),
+  );
+  fireEvent.change(select, { target: { value: '2025' } });
+  // While 2025 loads, the figures of 2026 stay and say which year they are.
+  expect(select).toHaveValue('2025');
+  expect(screen.getByRole('heading', { name: 'Realized gains for 2026' })).toBeInTheDocument();
+  await waitFor(() => expect(vi.mocked(fetch).mock.lastCall?.[0]).toContain('year=2025'));
+  finish();
+  expect(await screen.findByText('Could not load the income.')).toBeInTheDocument();
+  // A year that failed shows no figures of another one, and another year can still be chosen.
+  expect(screen.queryByRole('heading', { name: 'Realized gains for 2026' })).toBeNull();
+  expect(screen.getByLabelText('Year')).toBe(select);
+  expect(select).toHaveFocus();
+  expect(note).toHaveValue('Q2 dividend');
+
+  vi.mocked(fetch).mockImplementation(answer);
+  fireEvent.change(select, { target: { value: '2026' } });
+  expect(
+    await screen.findByRole('heading', { name: 'Realized gains for 2026' }),
+  ).toBeInTheDocument();
+  expect(select).toHaveFocus();
 });
