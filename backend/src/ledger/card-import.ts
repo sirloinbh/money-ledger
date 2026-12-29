@@ -43,7 +43,10 @@ export const importQuery = z.object(
 type Action = 'new' | 'update' | 'remove' | 'unchanged' | 'skipped' | 'split';
 type PlanRow = CardPayment & {
   action: Action;
-  /** A hand-entered expense with the same date and amount exists, so this may be a duplicate (decision of #56). */
+  /**
+   * A hand-entered expense with the same date and amount exists, so this may be a duplicate (decision of #56). Each such
+   * entry flags one new payment, not every equal one (#573).
+   */
   candidate: boolean;
   entryId: number | null;
 };
@@ -68,12 +71,14 @@ async function plan(db: Pool | PoolClient, payments: CardPayment[], lock = false
     [source, payments.map((p) => p.card), payments.map((p) => p.approval)],
   );
   const known = new Map(existing.map((row) => [`${row.card}/${row.ref}`, row]));
-  const { rows: manual } = await db.query<{ entry_date: string; amount: string }>(
-    `SELECT DISTINCT entry_date::text, amount::text FROM ledger_entries
-     WHERE source IS NULL AND kind = 'expense' AND entry_date = ANY($1::date[])`,
+  const { rows: manual } = await db.query<{ entry_date: string; amount: string; n: number }>(
+    `SELECT entry_date::text, amount::text, count(*)::int AS n FROM ledger_entries
+     WHERE source IS NULL AND kind = 'expense' AND entry_date = ANY($1::date[])
+     GROUP BY entry_date, amount`,
     [payments.map((p) => p.date)],
   );
-  const manualKeys = new Set(manual.map((row) => `${row.entry_date}/${row.amount}`));
+  // How many hand-entered expenses of each day and amount are not matched to a payment yet.
+  const unmatched = new Map(manual.map((row) => [`${row.entry_date}/${row.amount}`, row.n]));
   return payments.map<PlanRow>((payment) => {
     const found = known.get(`${payment.card}/${payment.approval}`);
     const base = { ...payment, candidate: false, entryId: found?.id ?? null };
@@ -84,11 +89,10 @@ async function plan(db: Pool | PoolClient, payments: CardPayment[], lock = false
       return { ...base, action: same ? 'unchanged' : 'update' };
     }
     if (payment.amount === 0) return { ...base, action: 'skipped' };
-    return {
-      ...base,
-      action: 'new',
-      candidate: manualKeys.has(`${payment.date}/${payment.amount}`),
-    };
+    const key = `${payment.date}/${payment.amount}`;
+    const left = unmatched.get(key) ?? 0;
+    if (left > 0) unmatched.set(key, left - 1);
+    return { ...base, action: 'new', candidate: left > 0 };
   });
 }
 
