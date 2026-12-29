@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { MAX_WON, MAX_WON_TEXT, serviceDate as date } from '../contract.js';
+import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
 import {
@@ -12,6 +13,7 @@ import {
   deleteEntry,
   insertCategorized,
   insertRuled,
+  lockEntry,
   maxClassify,
   type Row,
   selectCategory,
@@ -187,11 +189,11 @@ async function present(db: Pick<Pool, 'query'>, rows: Row[]) {
  * repeats the same conditions so a category hidden in between cannot slip through.
  */
 async function checkCategory(
-  pool: Pool,
+  db: Pool | PoolClient,
   body: { categoryId: number; kind: string },
   keep?: number | null,
 ) {
-  const category = await selectCategory(pool, body.categoryId);
+  const category = await selectCategory(db, body.categoryId);
   if (!category) throw new HttpError(400, 'Category not found');
   if (category.kind !== body.kind) {
     throw new HttpError(400, "The category's kind does not match the entry's kind");
@@ -216,8 +218,8 @@ async function writing<T>(run: () => Promise<T>) {
 
 const changedMeanwhile = 'The category just changed. Try again';
 
-async function findEntry(pool: Pool, id: number) {
-  const row = await selectEntry(pool, id);
+async function findEntry(db: Pool | PoolClient, id: number) {
+  const row = await selectEntry(db, id);
   if (!row) throw new HttpError(404, 'Entry not found');
   return row;
 }
@@ -308,32 +310,30 @@ export function entriesRouter(pool: Pool) {
       res.json({ entry: (await present(pool, [await findEntry(pool, id)]))[0] });
       return;
     }
-    if (body.splits === undefined) {
+    // #567 One transaction with the entry row locked: a refused save leaves the parts of a split as they were.
+    await inTransaction(pool, async (client) => {
+      if (!(await lockEntry(client, id))) throw new HttpError(404, 'Entry not found');
       // A split entry is edited with its parts, so its amount and category can never drift from them.
-      if (await isSplit(pool, id)) {
+      if (body.splits === undefined && (await isSplit(client, id))) {
         throw new HttpError(
           400,
           'This payment is split. Send its parts, or splits: null to undo the split',
         );
       }
-    } else {
-      await clearSplits(pool, id);
-    }
-    if (!chosen(body)) {
-      if ((await updateRuled(pool, id, body)) === undefined) {
-        throw new HttpError(404, 'Entry not found');
+      if (chosen(body)) {
+        const { category_id: keep } = await findEntry(client, id);
+        await checkCategory(client, body, keep);
+        const updated = await writing(() => updateCategorized(client, id, body));
+        if (updated === undefined) {
+          // The entry is locked, so its category was hidden or deleted after the check.
+          await checkCategory(client, body, keep);
+          throw new HttpError(409, changedMeanwhile);
+        }
+      } else {
+        await updateRuled(client, id, body);
       }
-      res.json({ entry: (await present(pool, [await findEntry(pool, id)]))[0] });
-      return;
-    }
-    const current = await findEntry(pool, id);
-    await checkCategory(pool, body, current.category_id === null ? null : current.category_id);
-    const updated = await writing(() => updateCategorized(pool, id, body));
-    if (updated === undefined) {
-      const latest = await findEntry(pool, id); // 404 if it was deleted meanwhile
-      await checkCategory(pool, body, latest.category_id === null ? null : latest.category_id);
-      throw new HttpError(409, changedMeanwhile);
-    }
+      if (body.splits !== undefined) await clearSplits(client, id);
+    });
     res.json({ entry: (await present(pool, [await findEntry(pool, id)]))[0] });
   });
 
