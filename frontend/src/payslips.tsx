@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
@@ -98,6 +99,8 @@ export function Payslips() {
     onSuccess: createKey.done,
   });
   const notice = useNotice();
+  // Focus goes here when a delete question closes: the row that held the button may be gone.
+  const sectionTitle = useRef<HTMLHeadingElement>(null);
   const { error: showError, status: showStatus } = notice;
   useLoadError(read.error, showError, 'Could not load the payslips');
   const data = read.data;
@@ -189,7 +192,7 @@ export function Payslips() {
       showStatus(`Saved the ${form.payMonth} payslip`);
       setYear(Number(form.payMonth.slice(0, 4)));
       reset();
-      await refreshLedger(client, key);
+      await refreshLedger(client);
     } catch (cause) {
       showError(cause, 'Could not save the payslip');
     } finally {
@@ -204,7 +207,7 @@ export function Payslips() {
       await write.mutateAsync({ path: `${basePath}/${payslip.id}`, method: 'DELETE' });
       showStatus(`Deleted the ${payslip.payMonth} payslip and its salary entry`);
       if (form.id === payslip.id) reset();
-      await refreshLedger(client, key);
+      await refreshLedger(client);
     } catch (cause) {
       showError(cause, 'Could not delete the payslip');
     } finally {
@@ -217,7 +220,13 @@ export function Payslips() {
     <section aria-labelledby="payslips-title" className="flex flex-col gap-4">
       <Card>
         <CardHeader>
-          <CardTitle asHeading="h2" id="payslips-title">
+          <CardTitle
+            asHeading="h2"
+            id="payslips-title"
+            ref={sectionTitle}
+            tabIndex={-1}
+            className="outline-none"
+          >
             Payslips
           </CardTitle>
         </CardHeader>
@@ -291,14 +300,21 @@ export function Payslips() {
                         >
                           Edit
                         </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => void remove(payslip)}
-                          aria-label={`Delete the ${payslip.payMonth} payslip`}
-                        >
-                          Delete
-                        </Button>
+                        <ConfirmDialog
+                          title={`Delete the ${payslip.payMonth} payslip?`}
+                          description="The salary entry it added to the ledger is deleted too."
+                          onConfirm={() => remove(payslip)}
+                          returnFocusRef={sectionTitle}
+                          trigger={
+                            <Button
+                              type="button"
+                              variant="outline"
+                              aria-label={`Delete the ${payslip.payMonth} payslip`}
+                            >
+                              Delete
+                            </Button>
+                          }
+                        />
                       </div>
                     </li>
                   ))}

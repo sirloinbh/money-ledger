@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { renderWithQuery } from './test/query';
+import { ledgerKeys } from './ledger-query';
+import { renderWithQuery, testQueryClient } from './test/query';
 import { YearEndSettlement } from './year-end';
 
 // #392 Year-end settlement section: the record, the comparison, the January to March reminder.
@@ -80,7 +81,9 @@ test('shows the saved result next to the payslip figures', async () => {
   expect(screen.queryByText(/is saved for 2026/)).toBeNull();
 });
 
-test('saving sends the figures, the month and the note', async () => {
+test('saving sends the figures, the month and the note, and makes the entries stale', async () => {
+  const entries = ledgerKeys.entries('page=1');
+  testQueryClient().setQueryData(entries, { entries: [], total: 0 });
   renderWithQuery(<YearEndSettlement />);
   await screen.findByText('No settlement saved for 2026.');
   fireEvent.change(screen.getByLabelText('Total salary'), { target: { value: '40,000,000' } });
@@ -103,6 +106,8 @@ test('saving sends the figures, the month and the note', async () => {
       note: 'Medical',
     },
   });
+  // #581 The settlement posts an entry, so the entry list must load again.
+  await waitFor(() => expect(testQueryClient().getQueryState(entries)?.isInvalidated).toBe(true));
 });
 
 test('a figure that is not a whole number of won is refused before it is sent', async () => {
@@ -114,15 +119,22 @@ test('a figure that is not a whole number of won is refused before it is sent', 
   expect(calls.some((call) => call.method === 'PUT')).toBe(false);
 });
 
-test('edit loads the record and delete calls DELETE for the year', async () => {
+test('edit loads the record, and delete asks first and then calls DELETE for the year', async () => {
   settlement = saved;
   renderWithQuery(<YearEndSettlement />);
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
   expect(screen.getByLabelText<HTMLInputElement>('Determined tax').value).toBe('900000');
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  const question = await screen.findByRole('dialog', { name: 'Delete the 2026 settlement?' });
+  expect(question).toHaveAccessibleDescription('The entry it added to the ledger is deleted too.');
+  expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+  fireEvent.click(within(question).getByRole('button', { name: 'Delete' }));
   await waitFor(() =>
     expect(
       calls.some((c) => c.method === 'DELETE' && c.url === '/api/ledger/settlements/2026'),
     ).toBe(true),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Year-end settlement' })).toHaveFocus(),
   );
 });

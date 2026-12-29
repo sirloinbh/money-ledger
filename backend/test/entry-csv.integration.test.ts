@@ -106,6 +106,62 @@ test('entry CSV export and import against the real database', { skip: !url }, as
     assert.equal(income.text.slice(1).split('\r\n').length, 3);
   });
 
+  await t.test(
+    'importing the export of a month with a split payment adds nothing (#573)',
+    async () => {
+      await reset();
+      const food = must(ids['expense/식비']);
+      const other = must(ids['expense/기타']);
+      await add('2026-11-02', 'expense', 9000, food, 'Cafe');
+      const split = await pool.query<{ id: number }>(
+        `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, merchant)
+       VALUES ('2026-11-02', 'expense', 50000, $1, 'Mart') RETURNING id`,
+        [food],
+      );
+      await pool.query(
+        `INSERT INTO ledger_entry_splits (entry_id, position, category_id, amount)
+       VALUES ($1, 1, $2, 30000), ($1, 2, $3, 20000)`,
+        [must(split.rows[0]).id, food, other],
+      );
+      const { text } = await exported();
+      const rows = text
+        .slice(1)
+        .trimEnd()
+        .split('\r\n')
+        .slice(1)
+        .map((line, index) => {
+          const [date, kind, amount, category, merchant, memo] = line.split(',') as string[];
+          return { line: index + 2, date, kind, amount, category, merchant, memo };
+        });
+      assert.equal(rows.length, 3);
+      assert.deepEqual((await call('/preview', { rows })).data['duplicates'], [2, 3, 4]);
+      assert.deepEqual((await call('/import', { rows })).data, { imported: 0, skipped: 3 });
+      // The bank's file has the payment as one row: its total is known too.
+      const whole = {
+        line: 2,
+        date: '2026-11-02',
+        kind: 'expense',
+        amount: '50000',
+        merchant: 'Mart',
+      };
+      assert.deepEqual((await call('/preview', { rows: [whole] })).data['duplicates'], [2]);
+    },
+  );
+
+  await t.test('one existing entry flags one of two equal rows (#573)', async () => {
+    await reset();
+    await add('2026-11-02', 'expense', 4500, null, 'Cafe');
+    const coffee = { date: '2026-11-02', kind: 'expense', amount: '4500', merchant: 'Cafe' };
+    const rows = [
+      { line: 7, ...coffee },
+      { line: 3, ...coffee },
+    ];
+    assert.deepEqual((await call('/preview', { rows })).data['duplicates'], [3]);
+    assert.deepEqual((await call('/import', { rows })).data, { imported: 1, skipped: 1 });
+    // Both are there now, so the same file adds nothing.
+    assert.deepEqual((await call('/import', { rows })).data, { imported: 0, skipped: 2 });
+  });
+
   await t.test('preview: every bad row with its line, and likely duplicates', async () => {
     await reset();
     await add('2026-11-02', 'expense', 12500, must(ids['expense/식비']), '스타벅스');

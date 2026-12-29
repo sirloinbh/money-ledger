@@ -193,13 +193,20 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   const once = idempotent(pool);
   app.use('/api/ledger/entries', once, entriesRouter(pool));
   app.use('/api/ledger/fixed-costs', fixedCostsRouter(pool, { today }));
-  app.use('/api/ledger/loans', once, loansRouter(pool, { today }));
+  app.use('/api/ledger/loans', once, loansRouter(pool, { today, storage: options.photoStorage }));
   app.use('/api/ledger/savings', once, savingsRouter(pool, { today }));
   app.use('/api/goals', goalsRouter(pool, { today }));
   app.use('/api/ledger/recurring', recurringRouter(pool, today));
   app.use('/api/ledger/tax', cardDeductionRouter(pool, { today }));
-  app.use('/api/ledger/payslips', once, payslipsRouter(pool, { today }));
-  app.use('/api/ledger/settlements', settlementRouter(pool, { today }));
+  app.use(
+    '/api/ledger/payslips',
+    once,
+    payslipsRouter(pool, { today, storage: options.photoStorage }),
+  );
+  app.use(
+    '/api/ledger/settlements',
+    settlementRouter(pool, { today, storage: options.photoStorage }),
+  );
   app.use('/api/ledger/support/programs', supportProgramsRouter(options.supportPrograms));
   app.use('/api/ledger/support/reminders', supportRemindersRouter(pool, { today }));
   app.use('/api/ledger/support', supportRouter(pool, { today }));

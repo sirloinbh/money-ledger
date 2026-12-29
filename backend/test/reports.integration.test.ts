@@ -262,6 +262,71 @@ test('spending reports against the real database', { skip: !url }, async (t) => 
     },
   );
 
+  await t.test('a report is rebuilt when a payment is split differently (#574)', async () => {
+    await reset();
+    await spend('2026-11-09', 'expense/식비', 50000);
+    const weekId = (await generate('2026-11-16')).find((item) => item.period === 'week')!.id;
+    const entryId = must(
+      (
+        await pool.query<{ id: number }>(
+          "SELECT id FROM ledger_entries WHERE entry_date = '2026-11-09'",
+        )
+      ).rows[0],
+    ).id;
+    const save = (body: Record<string, unknown>) =>
+      withApi(pool, async (api) => {
+        const saved = await api(`/api/ledger/entries/${entryId}`, {
+          method: 'PUT',
+          body: {
+            date: '2026-11-09',
+            kind: 'expense',
+            amount: 50000,
+            merchant: '',
+            memo: '',
+            ...body,
+          },
+        });
+        assert.equal(saved.status, 200, JSON.stringify(saved.data));
+      });
+    const parts = (...amounts: [string, number][]) => ({
+      splits: amounts.map(([category, amount]) => ({ categoryId: ids[category], amount })),
+    });
+    const top = async () => {
+      const logged = await pool.query('SELECT 1 FROM spending_report_changes');
+      assert.notEqual(logged.rowCount, 0, 'the change is logged');
+      return (await report(weekId)).topCategories.map((item) => [item.name, item.amount]);
+    };
+    const updatedOn = async () => (await report(weekId)).updatedOn;
+
+    // Split: the largest part keeps the entry's own category, so its row does not change.
+    await save(parts(['expense/식비', 30000], ['expense/교통', 20000]));
+    assert.deepEqual(await top(), [
+      ['식비', 30000],
+      ['교통', 20000],
+    ]);
+    assert.notEqual(await updatedOn(), null);
+
+    // Only the smaller parts change.
+    await save(parts(['expense/식비', 30000], ['expense/교통', 15000], ['expense/주거', 5000]));
+    assert.deepEqual(await top(), [
+      ['식비', 30000],
+      ['교통', 15000],
+      ['주거', 5000],
+    ]);
+
+    // A new note alone changes no number, so the report is not marked as updated.
+    await pool.query('UPDATE spending_reports SET rebuilt_at = NULL');
+    await save({
+      memo: 'Weekly shopping',
+      ...parts(['expense/식비', 30000], ['expense/교통', 15000], ['expense/주거', 5000]),
+    });
+    assert.equal(await updatedOn(), null);
+
+    // The split is undone, with the same category as before.
+    await save({ categoryId: ids['expense/식비'], splits: null });
+    assert.deepEqual(await top(), [['식비', 50000]]);
+  });
+
   await t.test(
     'two transactions changing entries of the same reports never wait on each other',
     async () => {

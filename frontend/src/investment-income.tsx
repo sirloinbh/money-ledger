@@ -1,8 +1,9 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 
 import { FOREIGN_AMOUNT_PATTERN, FX_RATE_PATTERN } from '../../shared/contract';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
@@ -74,6 +75,8 @@ export function InvestmentIncome() {
   const summary = useApiQuery<Summary>(key, `${incomePath}${year ? `?year=${year}` : ''}`);
   const assets = useApiQuery<{ assets: Asset[] }>(portfolioKeys.assets(), '/api/portfolio/assets');
   const notice = useNotice();
+  // Focus goes here when a delete question closes: the row that held the button may be gone.
+  const sectionTitle = useRef<HTMLHeadingElement>(null);
   const { error: showError, status: showStatus } = notice;
   const [adding, setAdding] = useState(false);
   const write = useApiMutation<unknown, ApiRequest>((request) => request, {
@@ -97,7 +100,9 @@ export function InvestmentIncome() {
   const data = summary.data;
   return (
     <section aria-labelledby="income-title" className="flex flex-col gap-4">
-      <h2 id="income-title">Dividends, interest and gains</h2>
+      <h2 id="income-title" ref={sectionTitle} tabIndex={-1} className="outline-none">
+        Dividends, interest and gains
+      </h2>
       <Notice id="income-notice" notice={notice.notice} />
       {summary.isError && !summary.isFetching ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -213,21 +218,28 @@ export function InvestmentIncome() {
                       </span>
                       <span className="flex items-center gap-2">
                         <span className="tabular-nums">{formatWon(item.amountKrw)}</span>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Delete ${kindLabel[item.kind]} ${item.assetName} ${item.receivedOn}`}
-                          disabled={write.isPending}
-                          onClick={() =>
-                            void run(
+                        <ConfirmDialog
+                          title={`Delete this ${kindLabel[item.kind].toLowerCase()}?`}
+                          description={`${item.receivedOn} ${item.assetName}, ${formatWon(item.amountKrw)}`}
+                          onConfirm={() =>
+                            run(
                               { path: `${incomePath}/${item.id}`, method: 'DELETE' },
                               'Income deleted',
                             )
                           }
-                        >
-                          Delete
-                        </Button>
+                          returnFocusRef={sectionTitle}
+                          trigger={
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Delete ${kindLabel[item.kind]} ${item.assetName} ${item.receivedOn}`}
+                              disabled={write.isPending}
+                            >
+                              Delete
+                            </Button>
+                          }
+                        />
                       </span>
                     </li>
                   ))}

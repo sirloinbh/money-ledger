@@ -53,9 +53,9 @@ const prepaid = z.object(
     }),
     amountKrw: wonAmount('amount paid'),
     // A period pass only; a stored-value one has no start.
-    startsOn: date.nullable().default(null),
+    startsOn: z.nullable(date).default(null),
     // Required for a period pass, optional for a stored-value one (decision 2026-11-08).
-    expiresOn: date.nullable().default(null),
+    expiresOn: z.nullable(date).default(null),
   },
   { error: 'Send the prepaid info as an object' },
 );
@@ -226,7 +226,7 @@ export const assetBody = z
     }
   });
 
-export const listQuery = z.object({ asOf: date.optional() });
+export const listQuery = z.object({ asOf: z.optional(date) });
 
 /**
  * A plain asset needs a quantity or a value. Checked outside the schema because an asset whose quantity

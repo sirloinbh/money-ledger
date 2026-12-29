@@ -109,8 +109,8 @@ export const previewQuery = z.object({
 const historyPage = 50;
 export const historyQuery = z
   .object({
-    from: date.optional(),
-    to: date.optional(),
+    from: z.optional(date),
+    to: z.optional(date),
     securityId: securityField.optional(),
     before: z
       .string({ error: 'The continuation position is not valid' })

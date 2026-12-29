@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
@@ -67,6 +68,8 @@ export function YearEndSettlement() {
   );
   const write = useApiMutation<unknown, ApiRequest>((request) => request);
   const notice = useNotice();
+  // Focus goes here when a delete question closes: the row that held the button may be gone.
+  const sectionTitle = useRef<HTMLHeadingElement>(null);
   const { error: showError, status: showStatus } = notice;
   useLoadError(read.error, showError, 'Could not load the year-end settlement');
   const data = read.data;
@@ -114,7 +117,7 @@ export function YearEndSettlement() {
         },
       });
       showStatus(`Saved the ${year} settlement`);
-      await refreshLedger(client, key);
+      await refreshLedger(client);
     } catch (cause) {
       showError(cause, 'Could not save the settlement');
     } finally {
@@ -128,7 +131,7 @@ export function YearEndSettlement() {
     try {
       await write.mutateAsync({ path: `${basePath}/${year}`, method: 'DELETE' });
       showStatus(`Deleted the ${year} settlement and its entry`);
-      await refreshLedger(client, key);
+      await refreshLedger(client);
     } catch (cause) {
       showError(cause, 'Could not delete the settlement');
     } finally {
@@ -148,7 +151,13 @@ export function YearEndSettlement() {
     <section aria-labelledby="year-end-title" className="flex flex-col gap-4">
       <Card>
         <CardHeader>
-          <CardTitle asHeading="h2" id="year-end-title">
+          <CardTitle
+            asHeading="h2"
+            id="year-end-title"
+            ref={sectionTitle}
+            tabIndex={-1}
+            className="outline-none"
+          >
             Year-end settlement
           </CardTitle>
         </CardHeader>
@@ -212,9 +221,21 @@ export function YearEndSettlement() {
                     <Button type="button" variant="outline" onClick={edit}>
                       Edit
                     </Button>
-                    <Button type="button" variant="outline" onClick={() => void remove()}>
-                      Delete
-                    </Button>
+                    <ConfirmDialog
+                      title={`Delete the ${saved.year} settlement?`}
+                      description={
+                        saved.kind === 'none'
+                          ? undefined
+                          : 'The entry it added to the ledger is deleted too.'
+                      }
+                      onConfirm={remove}
+                      returnFocusRef={sectionTitle}
+                      trigger={
+                        <Button type="button" variant="outline">
+                          Delete
+                        </Button>
+                      }
+                    />
                   </div>
                 </dl>
               ) : (

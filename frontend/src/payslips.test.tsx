@@ -1,8 +1,10 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { CardDeductionEstimate } from './card-deduction';
+import { ledgerKeys } from './ledger-query';
 import { Payslips } from './payslips';
-import { renderWithQuery } from './test/query';
+import { renderWithQuery, testQueryClient } from './test/query';
 
 // #391 Payslips section: year-to-date totals, the live net pay, save and edit.
 const month = new Date().toISOString().slice(0, 7);
@@ -102,12 +104,88 @@ test('editing loads the payslip and saves with PUT to the same id', async () => 
   expect((put.body as { netPay: number }).netPay).toBe(2_661_000);
 });
 
-test('deleting a payslip calls DELETE', async () => {
+test('deleting a payslip asks first, and focus returns to the section title (#585)', async () => {
   renderWithQuery(<Payslips />);
-  fireEvent.click(await screen.findByRole('button', { name: `Delete the ${month} payslip` }));
+  const open = async () =>
+    fireEvent.click(await screen.findByRole('button', { name: `Delete the ${month} payslip` }));
+  const title = () => screen.getByRole('heading', { name: 'Payslips' });
+  await open();
+  const question = await screen.findByRole('dialog', { name: `Delete the ${month} payslip?` });
+  expect(question).toHaveAccessibleDescription(
+    'The salary entry it added to the ledger is deleted too.',
+  );
+  fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(title()).toHaveFocus());
+  expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+
+  await open();
+  // The row is gone from the list that loads after the delete.
+  payslips = [];
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+  );
   await waitFor(() =>
     expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/ledger/payslips/7')).toBe(
       true,
     ),
   );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(title()).toHaveFocus());
+});
+
+// #581 A payslip also changes the salary entry and the card deduction total, so every ledger read loads again.
+test('after a save the card deduction shows the new payslip total and the entries are stale', async () => {
+  let total = 1_000_000;
+  const payslipFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation((url, init) => {
+    if (String(url).startsWith('/api/ledger/tax/')) {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            year: Number(month.slice(0, 4)),
+            totalSalary: null,
+            payslipTotal: total,
+            spending: { creditCard: 0, debitCard: 0, cash: 0, unknown: 0 },
+            estimate: null,
+            rules: { thresholdPercent: 25, creditPercent: 15, debitCashPercent: 30 },
+          }),
+        ),
+      );
+    }
+    if (init?.method === 'POST') total = 4_000_000;
+    return payslipFetch(url, init);
+  });
+  const entries = ledgerKeys.entries('page=1');
+  testQueryClient().setQueryData(entries, { entries: [], total: 0 });
+  renderWithQuery(
+    <>
+      <Payslips />
+      <CardDeductionEstimate />
+    </>,
+  );
+  expect(await screen.findByRole('button', { name: 'Use payslips: ₩1,000,000' })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Gross pay'), { target: { value: '3,000,000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save payslip' }));
+  expect(await screen.findByRole('button', { name: 'Use payslips: ₩4,000,000' })).toBeTruthy();
+  expect(testQueryClient().getQueryState(entries)?.isInvalidated).toBe(true);
+});
+
+test('saving a payslip for another year shows the fresh list of that year (#581)', async () => {
+  const lastYear = String(Number(month.slice(0, 4)) - 1);
+  const saved = `${lastYear}-12`;
+  renderWithQuery(<Payslips />);
+  await screen.findByText('Tax to date');
+  // Last year's list is already loaded, so without a reload it would be shown as it was.
+  const thisYear = payslips;
+  payslips = [];
+  fireEvent.change(screen.getByLabelText('Year'), { target: { value: lastYear } });
+  await screen.findByText(`No payslips for ${lastYear}.`);
+  fireEvent.change(screen.getByLabelText('Year'), { target: { value: month.slice(0, 4) } });
+  await screen.findByRole('button', { name: `Edit the ${month} payslip` });
+
+  payslips = [{ ...(thisYear[0] as object), id: 8, payMonth: saved }];
+  fireEvent.change(screen.getByLabelText('Pay month'), { target: { value: saved } });
+  fireEvent.change(screen.getByLabelText('Gross pay'), { target: { value: '3,000,000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save payslip' }));
+  expect(await screen.findByRole('button', { name: `Edit the ${saved} payslip` })).toBeTruthy();
 });
