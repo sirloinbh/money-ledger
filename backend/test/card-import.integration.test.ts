@@ -5,6 +5,7 @@ import express from 'express';
 import { Pool } from 'pg';
 
 import { cardImportRouter } from '../src/ledger/card-import.js';
+import { isGeneratedMemo } from '../src/ledger/card-import-parse.js';
 import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
@@ -291,4 +292,59 @@ test('bad requests are refused with a message', { skip: !url }, async (t) => {
   assert.equal((await send('import', '[]', 'kind=other')).status, 422);
   assert.equal((await send('import', 'not json')).status, 422);
   assert.equal((await send('import', JSON.stringify([['x']]))).status, 422);
+});
+
+test('a memo is generated when it is empty or written by an import (#575)', () => {
+  for (const memo of [
+    '',
+    'Installment',
+    'Installment 3 months',
+    '할부',
+    '할부 3개월',
+    'Foreign',
+    'Foreign USD12.34',
+    '해외 JPY1,200',
+  ])
+    assert.equal(isGeneratedMemo(memo), true, memo);
+  for (const memo of ['dinner with parents', 'Installment 3 months, for Mom', 'Foreign trip'])
+    assert.equal(isGeneratedMemo(memo), false, memo);
+});
+
+test('importing again keeps a note the person typed (#575)', { skip: !url }, async (t) => {
+  const pool = new Pool({ connectionString: url });
+  t.after(() => pool.end());
+  await pool.query('TRUNCATE ledger_entries RESTART IDENTITY CASCADE');
+  const send = await start(pool, t);
+  const file = (cancel = '') =>
+    JSON.stringify(
+      sheet(
+        row('01.05 10:00:00', '111', '식당', '30,000', cancel),
+        row('01.06 10:00:00', '222', '마트', '20,000'),
+      ),
+    );
+  const memos = async () =>
+    (await pool.query('SELECT source_ref, amount::text, memo FROM ledger_entries ORDER BY id'))
+      .rows as unknown[];
+  assert.equal((await send('import', file())).data['added'], 2);
+  await pool.query(
+    "UPDATE ledger_entries SET memo = 'dinner with parents, reimbursed' WHERE source_ref = '111'",
+  );
+  // An older import wrote this one: it follows the file.
+  await pool.query("UPDATE ledger_entries SET memo = '할부 3개월' WHERE source_ref = '222'");
+
+  const again = await send('import', file());
+  assert.equal(again.data['unchanged'], 1);
+  assert.equal(again.data['updated'], 1);
+  assert.deepEqual(await memos(), [
+    { source_ref: '111', amount: '30000', memo: 'dinner with parents, reimbursed' },
+    { source_ref: '222', amount: '20000', memo: '' },
+  ]);
+
+  // A newer file changes the amount; the note stays.
+  assert.equal((await send('import', file('5,000'))).data['updated'], 1);
+  assert.deepEqual((await memos())[0], {
+    source_ref: '111',
+    amount: '25000',
+    memo: 'dinner with parents, reimbursed',
+  });
 });
