@@ -281,7 +281,12 @@ export function EntryManager({ day }: { day?: string } = {}) {
             if (!saving.current) stopEdit();
           }}
           onClose={() => {
-            if (!saving.current) guard(stopEdit);
+            if (saving.current) return;
+            guard(() => {
+              // The field that had focus goes away with the sheet, so focus lands on the title, as after a delete.
+              dialogProps.returnFocusRef.current = sectionTitle.current;
+              stopEdit();
+            });
           }}
         />
       ) : null}

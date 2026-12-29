@@ -843,6 +843,9 @@ test.each(closings)('closing a typed entry with %s asks and keeps it (#583)', as
   await close();
   fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Income and expense entries' })).toHaveFocus(),
+  );
   await openForm();
   expect(screen.getByLabelText('Amount (KRW)')).toHaveValue('');
 });
