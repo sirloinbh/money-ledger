@@ -56,7 +56,7 @@ export async function removeStoredFiles(storage: ObjectStorage, keys: string[]) 
 }
 
 /** The stored keys of the photos of these entries. Read before the entries are deleted: the rows go with them. */
-export async function photoKeysOf(db: Pick<Pool, 'query'>, entryIds: number[]) {
+async function photoKeysOf(db: Pick<Pool, 'query'>, entryIds: number[]) {
   if (entryIds.length === 0) return [];
   const { rows } = await db.query<{ storage_key: string }>(
     'SELECT storage_key FROM ledger_entry_photos WHERE entry_id = ANY($1::bigint[])',
