@@ -206,6 +206,85 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     assert.equal(await rowCount('kakao_connection'), 0);
   });
 
+  // #572 The daily fetch stores the close of every Korean security: only the ones this data points at are in the file.
+  await t.test('closes nothing points at stay out of the file, and the file restores', async () => {
+    await reset();
+    await seed();
+    // Security 1 is in the mock account. 2 is only an asset, 3 is only opened on a screen, 4 to 23 are never used.
+    await pool.query(
+      `INSERT INTO securities (market, symbol, name, kind, currency, viewed_at) VALUES
+         ('NASDAQ', 'AAPL', 'Apple', 'stock', 'USD', now()), ('NASDAQ', 'MSFT', 'Microsoft', 'stock', 'USD', now())`,
+    );
+    await pool.query(
+      `INSERT INTO securities (market, symbol, name, kind, currency)
+       SELECT 'KOSPI', lpad(n::text, 6, '0'), 'Unused ' || n, 'stock', 'KRW' FROM generate_series(1, 20) n`,
+    );
+    await pool.query(
+      "INSERT INTO portfolio_assets (name, asset_type, currency, quantity, security_id) VALUES ('Apple', 'stock', 'USD', 1, 2)",
+    );
+    // A year of closes for every security.
+    await pool.query(
+      `INSERT INTO security_prices (security_id, trade_date, close, currency, source, fetched_at)
+       SELECT s.id, day::date, 1000, s.currency, 'test', now()
+       FROM securities s, generate_series('2025-11-24'::date, '2026-11-23'::date, '1 day') day`,
+    );
+    await pool.query(
+      `INSERT INTO price_fetch_state (source, scope, checked_through) VALUES
+         ('KRX', 'KOSPI', '2026-11-24'), ('DAILY_JOB', 'all', '2026-11-25'), ('KOREAEXIM', 'USD', '2026-11-24'),
+         ('TIINGO', 'tickers', '2026-11-24'), ('TIINGO', 'AAPL', '2026-11-24'), ('TIINGO', 'MSFT', '2026-11-24')`,
+    );
+    const allCloses = await rowCount('security_prices');
+    assert.equal(allCloses, 23 * 365 + 1);
+
+    const file = JSON.parse(JSON.stringify(await exportBackup(pool))) as Awaited<
+      ReturnType<typeof exportBackup>
+    >;
+    const closes = must(file.tables['security_prices']);
+    assert.deepEqual([...new Set(closes.map((row) => row['security_id']))].sort(), ['1', '2']);
+    assert.equal(closes.length, 2 * 365 + 1);
+    assert.equal(must(file.tables['securities']).length, 23, 'every security stays in the file');
+    // The days of the closes left out are not marked as fetched, so the next daily fetch asks for them again.
+    const scopes = must(file.tables['price_fetch_state']).map(
+      (row) => `${String(row['source'])} ${String(row['scope'])}`,
+    );
+    assert.deepEqual(scopes.sort(), ['KOREAEXIM USD', 'TIINGO AAPL', 'TIINGO tickers']);
+
+    // What a file made before #572 holds: every close and all of the bookkeeping.
+    const older = structuredClone(file);
+    const every = async (table: string) =>
+      (
+        await pool.query<{ row: Record<string, unknown> }>(
+          `SELECT row_to_json(t) AS row FROM ${table} t`,
+        )
+      ).rows.map(({ row }) => row);
+    older.tables['security_prices'] = await every('security_prices');
+    older.tables['price_fetch_state'] = await every('price_fetch_state');
+    // And one without the price tables at all.
+    const without = structuredClone(file);
+    delete without.tables['security_prices'];
+    delete without.tables['price_fetch_state'];
+
+    for (const [body, prices, states] of [
+      [file, 2 * 365 + 1, 3],
+      [older, allCloses, 6],
+      [without, 0, 0],
+    ] as const) {
+      await reset();
+      await withApi(pool, async (api) => {
+        const response = await api('/api/backup/restore', { method: 'POST', body });
+        assert.equal(response.status, 200, JSON.stringify(response.data));
+      });
+      assert.equal(await rowCount('security_prices'), prices);
+      assert.equal(await rowCount('price_fetch_state'), states);
+      assert.equal(await rowCount('mock_orders'), 1);
+      // A new export of any of them holds the referenced closes only.
+      assert.equal(
+        must((await exportBackup(pool)).tables['security_prices']).length,
+        Math.min(prices, 2 * 365 + 1),
+      );
+    }
+  });
+
   // #571 by_type (067) is NOT NULL with a default, and a file made before it has no such key.
   await t.test(
     'a file from before a NOT NULL DEFAULT column restores with the default',

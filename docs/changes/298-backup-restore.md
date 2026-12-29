@@ -13,7 +13,7 @@ Settings gets a "Backup and restore" card. **Download backup** saves one version
 | Group       | Tables                                                                                                                                                                                           | Behavior on restore                                |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | entered     | entries, rules, budgets, fixed costs and runs, recurring dismissals, assets, prepaid usages, trades, mock accounts/cash flows/holdings/orders/positions/questions/snapshots, goals, app settings | must all be empty, else 409 and nothing changes    |
-| replaceable | default categories, market calendar, prices, rates, news, logs, daily net worth and report saves, daily picks, report change log                                                                 | cleared, then filled from the file                 |
+| replaceable | default categories, market calendar, prices (since #572 only the closes the data points at), rates, news, logs, daily net worth and report saves, daily picks, report change log                 | cleared, then filled from the file                 |
 | excluded    | `kakao_connection`, `kakao_login_states` (encrypted tokens, secrets), `schema_migrations` (the runner's history)                                                                                 | never in the file; a file that has them is refused |
 
 ## Restore
