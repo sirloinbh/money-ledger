@@ -3,7 +3,7 @@
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { serviceDate as date } from './contract.js';
+import { serviceDate } from './contract.js';
 import { listEntries } from './ledger/entries.js';
 import { serviceDate as today } from './standard/http.js';
 import { defineTool } from './standard/tools.js';
@@ -15,6 +15,12 @@ type Db = Pick<Pool, 'query'>;
 // return the whole ledger.
 const MAX_DAYS = 366;
 const MAX_LIMIT = 100;
+// The tool list describes each input as JSON Schema, which a zod/mini schema (the shared contract) cannot do by itself:
+// the string in front carries the description, and the shared rule still decides (#616).
+const date = z
+  .string({ error: 'Enter the date as YYYY-MM-DD' })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the date as YYYY-MM-DD')
+  .pipe(serviceDate);
 const listInput = z
   .object({
     from: date,

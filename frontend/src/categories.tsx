@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import type { z } from 'zod/v4';
+import type * as z from 'zod/mini';
 
-import { categoryKind, categoryName } from '../../shared/contract';
+import { CATEGORY_NAME_MAX, categoryKind, categoryName } from '../../shared/contract';
 import { categoryLabel } from './category-label';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
@@ -19,7 +19,6 @@ type CategoryKind = z.infer<typeof categoryKind>;
 
 // #75 The server's own rules (shared/contract.ts): the field stops at the same length, and a name the server
 // would refuse is refused here with the same message, before anything is sent.
-const nameMax = categoryName.maxLength ?? undefined;
 const checkedName = (value: string) => {
   const parsed = categoryName.safeParse(value);
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Enter a valid name');
@@ -146,7 +145,7 @@ function KindCard({
             <Input
               id={inputId}
               value={name}
-              maxLength={nameMax}
+              maxLength={CATEGORY_NAME_MAX}
               onChange={(event) => setName(event.target.value)}
             />
             <Button type="submit" disabled={!name.trim()}>
@@ -226,7 +225,7 @@ function CategoryRow({ category, save }: { category: Category; save: Save }) {
             <Input
               id={inputId}
               value={name}
-              maxLength={nameMax}
+              maxLength={CATEGORY_NAME_MAX}
               ref={nameInput}
               className="min-w-0 flex-1"
               onChange={(event) => setName(event.target.value)}

@@ -46,7 +46,7 @@ export const settlementBody = z
         .string({ error: 'Enter the payment month as YYYY-MM' })
         .regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'Enter the payment month as YYYY-MM'),
       // The day the refund arrives or the tax is paid. Left out: the 25th of the payment month.
-      payDate: serviceDate.optional(),
+      payDate: z.optional(serviceDate),
       note: z
         .string({ error: 'The note must be text' })
         .trim()

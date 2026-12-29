@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 // #75 The source, not a copy: `npm run contract:check` keeps the copies equal to it.
 import {
+  CATEGORY_NAME_MAX,
   categoryKind,
   categoryName,
   FOREIGN_AMOUNT_PATTERN,
@@ -26,7 +27,7 @@ test('a category name is trimmed and NFC, 1 to 30 characters', () => {
   assert.equal(message('   '), 'Enter a category name');
   assert.equal(message(undefined), 'Enter a category name');
   assert.equal(message('a'.repeat(31)), 'Enter a category name of 30 characters or fewer');
-  assert.equal(categoryName.maxLength, 30, 'the screen reads its field limit from here');
+  assert.equal(CATEGORY_NAME_MAX, 30, 'the screen reads its field limit from here');
 });
 
 test('"Uncategorized" and "미분류" are reserved, whatever the case and spaces', () => {

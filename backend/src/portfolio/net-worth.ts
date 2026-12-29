@@ -25,7 +25,7 @@ type Row = {
 };
 
 export const listQuery = z.object({
-  from: date.optional(),
+  from: z.optional(date),
   // Only the latest saved day (the dashboard card), instead of the whole list.
   latest: z.enum(['true'], { error: 'latest must be true when it is sent' }).optional(),
 });

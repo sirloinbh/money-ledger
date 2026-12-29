@@ -85,8 +85,8 @@ export const listQuery = z
   .object({
     // `uncategorized=true` lists only entries without a category: the bulk classification list.
     uncategorized: z.enum(['true'], { error: 'uncategorized can only be true' }).optional(),
-    from: date.optional(),
-    to: date.optional(),
+    from: z.optional(date),
+    to: z.optional(date),
     kind: z
       .enum(['income', 'expense'], { error: 'Choose income or expense as the kind' })
       .optional(),

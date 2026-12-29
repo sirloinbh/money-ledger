@@ -28,7 +28,7 @@ const date = z
   );
 
 export const returnQuery = z
-  .object({ from: date.optional(), to: date.optional() })
+  .object({ from: z.optional(date), to: z.optional(date) })
   .refine((query) => !query.from || !query.to || query.from <= query.to, {
     error: 'The start date cannot be after the end date',
     path: ['from'],

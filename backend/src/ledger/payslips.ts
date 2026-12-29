@@ -67,7 +67,7 @@ export const payslipBody = z.object(
       .string({ error: 'Enter the pay month as YYYY-MM' })
       .regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'Enter the pay month as YYYY-MM'),
     // The day the pay arrives; the salary entry takes this date. Left out: the 25th of the pay month.
-    payDate: serviceDate.optional(),
+    payDate: z.optional(serviceDate),
     grossPay: wholeWon('the gross pay').min(0, 'The gross pay must be ₩0 or more'),
     netPay: wholeWon('the net pay').min(1, 'The net pay must be more than ₩0'),
     lines: z
