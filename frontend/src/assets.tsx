@@ -53,6 +53,8 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
   const afterDelete = useRef<HTMLElement | null>(null);
   const notice = useNotice();
   const { error: showError, status: showStatus } = notice;
+  // #590 What a save answers shows in the form, next to its button; the notice above is for the list. One at a time.
+  const saveNotice = useNotice();
 
   // #278 The list, its totals and the allocation are one read under `portfolioKey`: a save here, a trade or a use
   // loads it again (it replaced the load loop, whose stale-answer guard (#189) the query layer gives now).
@@ -109,6 +111,7 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
     setEditing(asset);
     setDraft(draftFromAsset(asset));
     notice.clear();
+    saveNotice.clear();
   };
 
   const stopEdit = () => {
@@ -118,8 +121,8 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
   };
 
   // The change is saved even when the reload fails, so this is a note, not an error (#203).
-  const reload = async (done: string) => {
-    showStatus(
+  const reload = async (done: string, show: (text: string) => void) => {
+    show(
       (await reloadAssets()).ok
         ? done
         : `${done}. The list could not be reloaded; reload the page to see it`,
@@ -129,10 +132,11 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving.current) return;
+    notice.clear();
     const result = toBody(draft, tradeManaged);
     if ('field' in result) {
       setInvalid(result.field);
-      showError(result.message);
+      saveNotice.error(result.message);
       return;
     }
     setInvalid(undefined);
@@ -149,13 +153,13 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
             }));
         key.done();
       } catch (cause) {
-        showError(cause);
+        saveNotice.error(cause);
         return;
       }
       const done = editing ? `${draft.name.trim()} updated` : `${draft.name.trim()} added`;
       if (editing) stopEdit();
       else setDraft(emptyDraft());
-      await reload(done);
+      await reload(done, saveNotice.status);
     } finally {
       saving.current = false;
       setBusy(false);
@@ -167,6 +171,7 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
       showError('Saving in progress. Try again in a moment');
       throw new Error('saving'); // keeps the dialog open
     }
+    saveNotice.clear();
     // #189 A delete holds the same guard as a save, so the form cannot submit while it runs.
     saving.current = true;
     setBusy(true);
@@ -179,7 +184,7 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
       }
       afterDelete.current = listTitle.current;
       if (editing?.id === asset.id) stopEdit();
-      await reload(`${asset.name} deleted`);
+      await reload(`${asset.name} deleted`, showStatus);
     } finally {
       saving.current = false;
       setBusy(false);
@@ -197,6 +202,7 @@ export function AssetManager({ afterAllocation }: { afterAllocation?: ReactNode 
         editing={editing}
         invalid={invalid}
         busy={busy}
+        notice={saveNotice.notice}
         nameRef={nameInput}
         onChange={change}
         onClearInvalid={clearInvalid}

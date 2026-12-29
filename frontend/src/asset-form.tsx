@@ -1,4 +1,11 @@
-import type { ChangeEvent, FormEvent, RefObject } from 'react';
+import {
+  type ChangeEvent,
+  type ComponentProps,
+  type FormEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+} from 'react';
 
 import {
   type Asset,
@@ -17,6 +24,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './com
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
+import { Notice } from './components/ui/notice';
+import type { NoticeValue } from './lib/use-notice';
 import { SecurityPicker } from './security-picker';
 
 // #190 The new and edit asset form. The draft, the wrong field, and saving stay with AssetManager.
@@ -27,6 +36,8 @@ type Bind = (field: Field) => {
   'aria-invalid': true | undefined;
   'aria-describedby': string | undefined;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  /** Why the field was refused. */
+  reason: string | undefined;
 };
 
 type FieldsProps = {
@@ -40,6 +51,7 @@ export function AssetForm({
   editing,
   invalid,
   busy,
+  notice,
   nameRef,
   onChange,
   onClearInvalid,
@@ -50,16 +62,25 @@ export function AssetForm({
   editing: Asset | undefined;
   invalid: Field | undefined;
   busy: boolean;
+  /** The result of the last save, shown next to the button that was pressed (#590). */
+  notice: NoticeValue | undefined;
   nameRef: RefObject<HTMLInputElement | null>;
   onChange: (patch: Partial<Draft>) => void;
   onClearInvalid: (field: Field) => void;
   onSubmit: (event: FormEvent) => void;
   onCancel: () => void;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  // A refused save goes to the field it is about, which may be scrolled out of view.
+  useEffect(() => {
+    if (notice?.kind !== 'error') return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [notice]);
   const bind: Bind = (field) => ({
     value: draft[field],
     'aria-invalid': invalid === field || undefined,
-    'aria-describedby': invalid === field ? 'assets-notice' : undefined,
+    'aria-describedby': invalid === field ? `asset-${field}-reason` : undefined,
+    reason: invalid === field && notice?.kind === 'error' ? notice.text : undefined,
     onChange: (event) => {
       onClearInvalid(field);
       onChange({ [field]: event.target.value });
@@ -80,13 +101,14 @@ export function AssetForm({
       </CardHeader>
       <CardContent>
         <form
+          ref={formRef}
           aria-label={editing ? 'Edit asset' : 'New asset'}
           onSubmit={onSubmit}
           className="grid gap-4 md:grid-cols-2"
         >
           <div className="flex flex-col gap-2">
             <Label htmlFor="asset-name">Name</Label>
-            <Input id="asset-name" ref={nameRef} maxLength={50} {...bind('name')} />
+            <FieldInput bind={bind} field="name" id="asset-name" ref={nameRef} maxLength={50} />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="asset-type">Type</Label>
@@ -123,7 +145,7 @@ export function AssetForm({
               onChange={(event) => onChange({ memo: event.target.value })}
             />
           </div>
-          <div className="flex gap-2 md:col-span-2">
+          <div className="flex flex-wrap items-center gap-2 md:col-span-2">
             {/* Stays enabled while saving so focus is kept; the ref ignores a second press. */}
             <Button type="submit" aria-busy={busy || undefined}>
               {busy ? 'Saving…' : editing ? 'Save changes' : 'Add'}
@@ -133,10 +155,30 @@ export function AssetForm({
                 Cancel edit
               </Button>
             ) : null}
+            <Notice id="asset-form-notice" notice={notice} />
           </div>
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+/** An input of the draft. The reason it was refused shows right below it: on a phone the Save button is off screen (#590). */
+function FieldInput({
+  bind,
+  field,
+  ...props
+}: Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> & { bind: Bind; field: Field }) {
+  const { reason, ...bound } = bind(field);
+  return (
+    <>
+      <Input {...bound} {...props} />
+      {reason ? (
+        <p id={`asset-${field}-reason`} className="text-body-sm text-destructive">
+          {reason}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -172,22 +214,24 @@ function PrepaidFields({ draft, bind, onChange }: FieldsProps) {
         <Label htmlFor="asset-prepaid-amount">
           {draft.prepaidKind === 'amount' ? 'Amount loaded (KRW)' : 'Amount paid (KRW)'}
         </Label>
-        <Input
+        <FieldInput
+          bind={bind}
+          field="prepaidAmount"
           id="asset-prepaid-amount"
           inputMode="numeric"
           autoComplete="off"
-          {...bind('prepaidAmount')}
         />
       </div>
       {draft.prepaidKind === 'period' ? (
         <div className="flex flex-col gap-2">
           <Label htmlFor="asset-starts-on">Start date</Label>
-          <Input
+          <FieldInput
+            bind={bind}
+            field="startsOn"
             id="asset-starts-on"
             type="date"
             min={minDate}
             max={maxDate}
-            {...bind('startsOn')}
           />
         </div>
       ) : null}
@@ -197,12 +241,13 @@ function PrepaidFields({ draft, bind, onChange }: FieldsProps) {
             ? 'Expiry date (usable through this day)'
             : 'Expiry date (optional)'}
         </Label>
-        <Input
+        <FieldInput
+          bind={bind}
+          field="expiresOn"
           id="asset-expires-on"
           type="date"
           min={minDate}
           max={maxDate}
-          {...bind('expiresOn')}
         />
       </div>
     </>
@@ -220,21 +265,23 @@ function DepreciationFields({
     <>
       <div className="flex flex-col gap-2">
         <Label htmlFor="asset-purchase-price">Purchase price (KRW)</Label>
-        <Input
+        <FieldInput
+          bind={bind}
+          field="purchasePrice"
           id="asset-purchase-price"
           inputMode="numeric"
           autoComplete="off"
-          {...bind('purchasePrice')}
         />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="asset-purchased-on">Purchase date</Label>
-        <Input
+        <FieldInput
+          bind={bind}
+          field="purchasedOn"
           id="asset-purchased-on"
           type="date"
           min={minDate}
           max={maxDate}
-          {...bind('purchasedOn')}
         />
       </div>
       <div className="flex flex-col gap-2">
@@ -260,16 +307,23 @@ function DepreciationFields({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="asset-life-months">Useful life (months)</Label>
-        <Input
+        <FieldInput
+          bind={bind}
+          field="lifeMonths"
           id="asset-life-months"
           inputMode="numeric"
           autoComplete="off"
-          {...bind('lifeMonths')}
         />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="asset-salvage">Salvage value (KRW)</Label>
-        <Input id="asset-salvage" inputMode="numeric" autoComplete="off" {...bind('salvage')} />
+        <FieldInput
+          bind={bind}
+          field="salvage"
+          id="asset-salvage"
+          inputMode="numeric"
+          autoComplete="off"
+        />
       </div>
     </>
   );
@@ -324,16 +378,15 @@ function ValueFields({
           <Label htmlFor="asset-quantity">
             {tradeManaged ? 'Quantity (trade total)' : 'Quantity (optional)'}
           </Label>
-          <Input
+          <FieldInput
+            bind={bind}
+            field="quantity"
             id="asset-quantity"
             inputMode="decimal"
             autoComplete="off"
             // #46 Decision: an asset with trades takes its quantity from them.
             readOnly={tradeManaged}
-            {...bind('quantity')}
-            aria-describedby={
-              tradeManaged ? 'asset-quantity-hint' : bind('quantity')['aria-describedby']
-            }
+            {...(tradeManaged ? { 'aria-describedby': 'asset-quantity-hint' } : {})}
           />
           {tradeManaged ? (
             <p id="asset-quantity-hint" className="text-caption text-muted-foreground">
@@ -348,11 +401,12 @@ function ValueFields({
             {draft.type === 'debt' ? 'Remaining amount' : 'Valuation'} (
             {draft.currency === 'KRW' ? 'KRW' : 'USD'})
           </Label>
-          <Input
+          <FieldInput
+            bind={bind}
+            field="value"
             id="asset-value"
             inputMode={draft.currency === 'KRW' ? 'numeric' : 'decimal'}
             autoComplete="off"
-            {...bind('value')}
           />
         </div>
       )}
@@ -362,21 +416,23 @@ function ValueFields({
             <Label htmlFor="asset-manual-price">
               Current price (per unit, {draft.currency === 'KRW' ? 'KRW' : 'USD'}, optional)
             </Label>
-            <Input
+            <FieldInput
+              bind={bind}
+              field="manualPrice"
               id="asset-manual-price"
               inputMode={draft.currency === 'KRW' ? 'numeric' : 'decimal'}
               autoComplete="off"
-              {...bind('manualPrice')}
             />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="asset-manual-priced-on">Current-price date (today if empty)</Label>
-            <Input
+            <FieldInput
+              bind={bind}
+              field="manualPricedOn"
               id="asset-manual-priced-on"
               type="date"
               min={minDate}
               max={maxDate}
-              {...bind('manualPricedOn')}
             />
           </div>
         </>

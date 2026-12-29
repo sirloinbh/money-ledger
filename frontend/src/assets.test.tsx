@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { AssetManager } from './assets';
 import { type AssetFake, assetsAnswer, fakeAssetApi } from './test/asset-api';
-import { findLive, getLive } from './test/live';
+import { findLive, getLive, queryLive } from './test/live';
 import { must } from './test/must';
 import { renderWithQuery } from './test/query';
 
@@ -167,6 +167,35 @@ test.each([
   expect(getLive('alert')).toHaveTextContent(message);
   expect(screen.getByLabelText(field)).toHaveAttribute('aria-invalid', 'true');
   expect(api.requests.some((request) => request.method === 'POST')).toBe(false);
+});
+
+test('a refused save shows its message in the form and focuses the field (#590)', async () => {
+  await ready();
+  const form = screen.getByRole('form', { name: 'New asset' });
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Cash' } });
+  fireEvent.change(screen.getByLabelText('Valuation (KRW)'), { target: { value: '10.5' } });
+  const add = screen.getByRole('button', { name: 'Add' });
+  add.focus();
+  fireEvent.click(add);
+  const alert = getLive('alert', form);
+  expect(alert).toHaveTextContent(/won/);
+  const value = screen.getByLabelText('Valuation (KRW)');
+  expect(value).toHaveFocus();
+  expect(value).toHaveAccessibleDescription(alert.textContent ?? '');
+
+  // The server refuses it: no field is known, so the message shows beside the button, which keeps focus.
+  fireEvent.change(value, { target: { value: '10' } });
+  vi.mocked(fetch).mockImplementationOnce(() => json({ error: 'The server is busy' }, 503));
+  add.focus();
+  fireEvent.click(add);
+  await vi.waitFor(() => expect(getLive('alert', form)).toHaveTextContent('The server is busy'));
+  expect(add).toHaveFocus();
+  expect(value).toHaveValue('10');
+
+  // The answer to the next save replaces it, in the same place.
+  fireEvent.click(add);
+  expect(await findLive('status', form)).toHaveTextContent('Cash added');
+  expect(queryLive('alert')).toBeNull();
 });
 
 test('a debt has no quantity field and asks for the amount still owed', async () => {
