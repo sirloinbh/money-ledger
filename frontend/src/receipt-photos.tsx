@@ -6,7 +6,7 @@ import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import { requestJson } from './lib/api';
 import { useNotice } from './lib/use-notice';
-import { maxPhotoBytes, photoTypes, requestBytes } from './receipt-photo-api';
+import { attachReceipt, photoTypes } from './receipt-photo-api';
 
 // #300 Receipt photos of one entry: a "Receipts" button under the row opens the photos, with attach and delete. The
 // server removes location and other metadata from every photo and keeps the files in a private bucket; they are shown
@@ -42,10 +42,9 @@ export function ReceiptPhotos({ entryId, label }: { entryId: number; label: stri
     if (!file) return;
     clear();
     if (!photoTypes.includes(file.type)) return error('Choose a JPEG or PNG photo');
-    if (file.size > maxPhotoBytes) return error('The photo is larger than 8 MB');
     setBusy(true);
     try {
-      await requestBytes(base, file);
+      await attachReceipt(entryId, file);
       status('Photo attached');
       await load();
     } catch (cause) {

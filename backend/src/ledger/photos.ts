@@ -174,7 +174,10 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
     const found = rows[0] ? await store.get(rows[0].storage_key) : null;
     if (!rows[0] || !found) throw new HttpError(404, 'Photo not found');
     res.setHeader('Content-Type', rows[0].content_type);
-    res.setHeader('Cache-Control', 'private, no-store');
+    // #591 A photo never changes under its id, so the browser keeps it for 7 days instead of downloading it on every
+    // view. `private` keeps it out of shared caches. The server checks the sign-in before it sends a photo, but a copy
+    // this browser already has is shown without asking (docs/changes/300-receipt-photos.md).
+    res.setHeader('Cache-Control', 'private, max-age=604800, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(found.bytes);
   });

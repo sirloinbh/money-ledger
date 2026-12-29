@@ -82,10 +82,17 @@ test('receipt photos against the real database', { skip: !url }, async (t) => {
     const view = await fetch(`${base}/api/ledger/entries/${entryId}/photos/${photoId}`);
     assert.equal(view.status, 200);
     assert.equal(view.headers.get('content-type'), 'image/jpeg');
-    assert.equal(view.headers.get('cache-control'), 'private, no-store');
+    // #591 Kept by the browser, never by a shared cache.
+    assert.equal(view.headers.get('cache-control'), 'private, max-age=604800, immutable');
     assert.deepEqual(Buffer.from(await view.arrayBuffer()), stored!.bytes);
     // Another entry cannot read it by guessing the id.
-    assert.equal((await json(`/api/ledger/entries/${entryId + 1}/photos/${photoId}`)).status, 404);
+    const wrong = await fetch(`${base}/api/ledger/entries/${entryId + 1}/photos/${photoId}`);
+    assert.equal(wrong.status, 404);
+    assert.doesNotMatch(
+      wrong.headers.get('cache-control') ?? '',
+      /max-age/,
+      'a refusal is not kept',
+    );
     const del = await fetch(`${base}/api/ledger/entries/${entryId}/photos/${photoId}`, {
       method: 'DELETE',
     });
