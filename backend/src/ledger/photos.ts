@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import express, { type NextFunction, Router } from 'express';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 import { onlyRow, requireRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
@@ -56,13 +56,25 @@ export async function removeStoredFiles(storage: ObjectStorage, keys: string[]) 
 }
 
 /** The stored keys of the photos of these entries. Read before the entries are deleted: the rows go with them. */
-export async function photoKeysOf(db: Pick<Pool, 'query'>, entryIds: number[]) {
+async function photoKeysOf(db: Pick<Pool, 'query'>, entryIds: number[]) {
   if (entryIds.length === 0) return [];
   const { rows } = await db.query<{ storage_key: string }>(
     'SELECT storage_key FROM ledger_entry_photos WHERE entry_id = ANY($1::bigint[])',
     [entryIds],
   );
   return rows.map((row) => row.storage_key);
+}
+
+/**
+ * Deletes an entry inside the caller's transaction and returns the keys of its stored photos (#568). Pass them to
+ * `removeStoredFiles` after the commit, so a rolled-back request keeps its files. The entry row is locked first: an
+ * upload locks it too, so no photo can be added between reading the keys and the delete.
+ */
+export async function deleteEntryRow(client: PoolClient, entryId: number) {
+  await client.query('SELECT 1 FROM ledger_entries WHERE id = $1 FOR UPDATE', [entryId]);
+  const keys = await photoKeysOf(client, [entryId]);
+  await client.query('DELETE FROM ledger_entries WHERE id = $1', [entryId]);
+  return keys;
 }
 
 const notSetUp = 'Photo storage is not set up on this server';

@@ -7,6 +7,8 @@ import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
+import type { ObjectStorage } from '../storage.js';
+import { deleteEntryRow, removeStoredFiles } from './photos.js';
 
 // #391 Monthly payslips. A payslip keeps the gross pay, the deduction and bonus lines and the net pay; the lines must
 // add up (gross + bonuses - deductions = net, whole won). Saving one posts the net pay as one salary income entry for
@@ -240,7 +242,10 @@ function check(body: PayslipBody) {
   return body.payDate ?? `${body.payMonth}-25`;
 }
 
-export function payslipsRouter(pool: Pool, { today }: { today: () => string }) {
+export function payslipsRouter(
+  pool: Pool,
+  { today, storage }: { today: () => string; storage?: ObjectStorage | undefined },
+) {
   const router = Router();
   const one = async (payMonth: string, id: number) =>
     (await payslipsOfYear(pool, Number(payMonth.slice(0, 4)))).payslips.find((p) => p.id === id);
@@ -300,15 +305,16 @@ export function payslipsRouter(pool: Pool, { today }: { today: () => string }) {
   // Deleting a payslip deletes the salary entry it posted.
   router.delete('/:id', async (req, res) => {
     const id = parseId(req.params.id, 'payslip');
-    await inTransaction(pool, async (client) => {
+    const photoKeys = await inTransaction(pool, async (client) => {
       const found = await client.query<{ entry_id: number | null }>(
         'DELETE FROM ledger_payslips WHERE id = $1 RETURNING entry_id',
         [id],
       );
       if (!found.rows[0]) throw new HttpError(404, 'Payslip not found');
-      if (found.rows[0].entry_id !== null)
-        await client.query('DELETE FROM ledger_entries WHERE id = $1', [found.rows[0].entry_id]);
+      const entryId = found.rows[0].entry_id;
+      return entryId === null ? [] : deleteEntryRow(client, entryId);
     });
+    if (storage) await removeStoredFiles(storage, photoKeys);
     res.status(204).end();
   });
 
