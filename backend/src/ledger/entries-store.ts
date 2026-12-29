@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
@@ -68,6 +68,14 @@ export async function selectUncategorized(db: Db) {
 export async function selectEntry(db: Db, id: number) {
   const { rows } = await db.query<Row>(`${select} WHERE e.id = $1`, [id]);
   return rows[0];
+}
+
+/** Locks the entry until the transaction ends; false when it is gone. */
+export async function lockEntry(client: PoolClient, id: number) {
+  const { rows } = await client.query('SELECT 1 FROM ledger_entries WHERE id = $1 FOR UPDATE', [
+    id,
+  ]);
+  return rows.length > 0;
 }
 
 export async function selectKind(db: Db, id: number) {

@@ -141,7 +141,7 @@ test('a category hidden between the check and the write is refused, not written'
 });
 
 // A pool scripted by query: the entry lookup, category lookups in order, and an UPDATE that writes nothing.
-function updateRace(categories: { kind: string; hidden: boolean }[]) {
+function updateRace(categories: { kind: string; hidden: boolean }[], sql: string[] = []) {
   const entryRow = {
     id: '7',
     entry_date: '2026-11-01',
@@ -151,8 +151,12 @@ function updateRace(categories: { kind: string; hidden: boolean }[]) {
     category_name: 'Leisure',
     memo: '',
   };
-  return {
+  const client = {
+    release: () => undefined,
     query: async (text: string) => {
+      sql.push(text);
+      if (/^(BEGIN$|COMMIT$|ROLLBACK$|RESET |SELECT set_config)/.test(text)) return { rows: [] };
+      if (text.includes('FOR UPDATE')) return { rows: [{}] };
       // #390 The kind of the entry, read first so a savings deposit is refused.
       if (text.startsWith('SELECT kind FROM ledger_entries'))
         return { rows: [{ kind: 'expense' }] };
@@ -163,7 +167,8 @@ function updateRace(categories: { kind: string; hidden: boolean }[]) {
       if (text.includes('FROM ledger_categories WHERE id')) return { rows: [categories.shift()] };
       throw new Error(`unexpected query: ${text}`);
     },
-  } as unknown as Pool;
+  };
+  return { ...client, connect: async () => ({ ...client }) } as unknown as Pool;
 }
 
 test('an edit whose new category was hidden meanwhile is refused, not written', async () => {
@@ -188,6 +193,21 @@ test('a write that matched nothing for no known reason is a 409', async () => {
     assert.equal(response.status, 409);
     assert.deepEqual(response.data, { error: 'The category just changed. Try again' });
   });
+});
+
+// #567 The parts of a split are removed only after the entry was written, in the same transaction.
+test('a refused edit that undoes a split rolls back without removing the parts', async () => {
+  const sql: string[] = [];
+  const pool = updateRace([{ kind: 'expense', hidden: true }], sql);
+  await withApi(pool, async (call) => {
+    const response = await call('/api/ledger/entries/7', {
+      method: 'PUT',
+      body: { ...valid, splits: null },
+    });
+    assert.equal(response.status, 400);
+  });
+  assert.ok(sql.includes('ROLLBACK'));
+  assert.ok(!sql.some((text) => text.startsWith('DELETE')));
 });
 
 // #39 List filters are checked before the DB, with messages.

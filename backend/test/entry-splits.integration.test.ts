@@ -152,6 +152,19 @@ test(
       );
       assert.equal(again.status, 200);
       assert.equal(entry(again).categoryId, food);
+      // #567 A refused undo (unknown, wrong kind or hidden category) leaves the entry and its parts as they were.
+      const stored = async () =>
+        (await listed(`category=${fun}`)).find((row) => row.id === split.id);
+      const beforeUndo = await stored();
+      assert.equal(beforeUndo?.splits.length, 2);
+      for (const [categoryId, message] of [
+        [999999, /not found/],
+        [salary, /kind/],
+        [old, /hidden/],
+      ] as const) {
+        assert.match(await bad({ amount: 31000, categoryId, splits: null }, split.id), message);
+        assert.deepEqual(await stored(), beforeUndo);
+      }
       const undone = await save({ amount: 30000, categoryId: home, splits: null }, split.id);
       assert.equal(undone.status, 200);
       assert.equal(entry(undone).categoryId, home);
