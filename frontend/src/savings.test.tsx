@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -137,4 +137,94 @@ test('asks for a cash asset first when there is none', async () => {
   expect(
     screen.getByText(/Add a cash asset in won on the Portfolio page first/),
   ).toBeInTheDocument();
+});
+
+/** Presses a button the way a keyboard does: it has the focus first. */
+const press = (name: string | RegExp, area: HTMLElement = document.body) => {
+  const button = within(area).getByRole('button', { name });
+  button.focus();
+  fireEvent.click(button);
+};
+
+test('the focus follows a form that opens, is cancelled and is saved (#592)', async () => {
+  show();
+  await screen.findByText('Date savings');
+  press('Edit Date savings');
+  expect(screen.getByLabelText('Name')).toHaveFocus();
+  press('Cancel');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Edit Date savings' })).toHaveFocus(),
+  );
+
+  press('Add savings account');
+  expect(screen.getByLabelText('Name')).toHaveFocus();
+  press('Cancel');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Add savings account' })).toHaveFocus(),
+  );
+
+  // While the save runs its button keeps the focus, and a second press or a Cancel does nothing.
+  press('Edit Date savings');
+  let answer = () => {};
+  const real = vi.mocked(fetch).getMockImplementation()!;
+  const patches = vi.fn();
+  vi.mocked(fetch).mockImplementation((url, init) => {
+    if (init?.method !== 'PATCH') return real(url, init);
+    patches();
+    return new Promise((resolve) => {
+      answer = () => resolve(real(url, init));
+    });
+  });
+  press('Save');
+  const save = screen.getByRole('button', { name: 'Save' });
+  await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+  expect(save).toHaveFocus();
+  fireEvent.click(save);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(patches).toHaveBeenCalledTimes(1);
+  expect(save).toBeInTheDocument();
+  answer();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Edit Date savings' })).toHaveFocus(),
+  );
+});
+
+test('remove: Cancel and a failure keep the button, a success moves the focus to the title (#592)', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {}); // the dialog logs the failure
+  show();
+  await screen.findByText('Date savings');
+  const confirm = async (name: string) => press(name, await screen.findByRole('dialog'));
+  const row = () => screen.getByRole('button', { name: 'Remove Date savings' });
+  press('Remove Date savings');
+  await confirm('Cancel');
+  await waitFor(() => expect(row()).toHaveFocus());
+
+  const real = vi.mocked(fetch).getMockImplementation()!;
+  let fail = true;
+  vi.mocked(fetch).mockImplementation((url, init) => {
+    if (init?.method !== 'DELETE') return real(url, init);
+    if (fail) return json({ error: 'Try later' }, 500);
+    accounts = [];
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+  press('Remove Date savings');
+  await confirm('Remove');
+  await waitFor(() =>
+    expect(document.getElementById('savings-notice')).toHaveTextContent('Try later'),
+  );
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }),
+    ).not.toHaveAttribute('aria-disabled'),
+  );
+  await confirm('Cancel');
+  await waitFor(() => expect(row()).toHaveFocus());
+
+  fail = false;
+  press('Remove Date savings');
+  await confirm('Remove');
+  await waitFor(() => expect(screen.queryByText('Date savings')).toBeNull());
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Installment savings' })).toHaveFocus(),
+  );
 });

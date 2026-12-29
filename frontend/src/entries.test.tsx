@@ -516,8 +516,14 @@ test('a category change reloads the list, and a chosen category hidden meanwhile
 test('after a delete focus goes to the section title (#455)', async () => {
   await ready();
   fakeClock();
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
   deleteRow();
-  expect(screen.getByRole('heading', { name: 'Income and expense entries' })).toHaveFocus();
+  const title = screen.getByRole('heading', { name: 'Income and expense entries' });
+  expect(title).toHaveFocus();
+  // #586 The title is far above a row down the list: the page must not scroll to it.
+  const call = focus.mock.contexts.lastIndexOf(title);
+  expect(focus.mock.calls[call]).toEqual([{ preventScroll: true }]);
+  focus.mockRestore();
   await waitUndoTime();
   await screen.findByText('No entries match the filters.');
 });

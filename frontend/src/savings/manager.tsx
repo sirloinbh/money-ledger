@@ -14,6 +14,7 @@ import { type ApiRequest, useApiMutation, useApiQuery } from '../lib/query';
 import { useNotice } from '../lib/use-notice';
 import { portfolioKeys } from '../portfolio-query';
 import { refreshReads } from '../query-reads';
+import { useFormFocus } from '../use-form-focus';
 import { SavingsForm } from './form';
 import { Account, savingsPath } from './model';
 import { SavingsRow } from './row';
@@ -34,6 +35,7 @@ export function SavingsManager() {
   // undefined: no form; 'new': the add form; a number: editing that account.
   const [form, setForm] = useState<'new' | number | undefined>(undefined);
   const [saving, setSaving] = useState(false);
+  const { title, focusOpener } = useFormFocus();
   const notice = useNotice();
   const { error: showError, status: showStatus, clear } = notice;
   const key = useCreateKey();
@@ -60,16 +62,32 @@ export function SavingsManager() {
     }
   };
 
+  const closeForm = () => {
+    if (form === undefined) return;
+    setForm(undefined);
+    focusOpener(`savings-${form}-open`);
+  };
+
   const accounts = list.data?.savings;
   const failed = list.isError && !list.isFetching;
   return (
     <section aria-labelledby="savings-title" className="flex flex-col gap-4">
-      <h2 id="savings-title">Installment savings</h2>
+      <h2 id="savings-title" ref={title} tabIndex={-1} className="outline-none">
+        Installment savings
+      </h2>
       <Notice id="savings-notice" notice={notice.notice} />
       {failed ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-body-sm text-muted-foreground">Could not load the savings accounts.</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void list.refetch()}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              title.current?.focus();
+              void list.refetch();
+            }}
+          >
             Try again
           </Button>
         </div>
@@ -101,7 +119,7 @@ export function SavingsManager() {
                         account={account}
                         cash={cash}
                         saving={saving}
-                        onCancel={() => setForm(undefined)}
+                        onCancel={closeForm}
                         onInvalid={(message) => showError(message)}
                         onSave={async (body) => {
                           const saved = await run(
@@ -112,13 +130,14 @@ export function SavingsManager() {
                             },
                             `${account.name} updated. The day applies to deposits added from now on`,
                           );
-                          if (saved) setForm(undefined);
+                          if (saved) closeForm();
                         }}
                       />
                     ) : (
                       <SavingsRow
                         account={account}
                         disabled={saving}
+                        titleRef={title}
                         onEdit={() => {
                           clear();
                           setForm(account.id);
@@ -139,19 +158,22 @@ export function SavingsManager() {
               <SavingsForm
                 cash={cash}
                 saving={saving}
-                onCancel={() => setForm(undefined)}
+                onCancel={closeForm}
                 onInvalid={(message) => showError(message)}
                 onSave={async (body) => {
                   const saved = await run({ path: savingsPath, body }, `${body.name} added`);
-                  if (saved) setForm(undefined);
+                  if (saved) closeForm();
                 }}
               />
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
+                  id="savings-new-open"
                   type="button"
                   variant="outline"
+                  aria-disabled={saving || undefined}
                   onClick={() => {
+                    if (saving) return;
                     clear();
                     setForm('new');
                   }}

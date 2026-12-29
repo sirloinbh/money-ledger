@@ -323,7 +323,8 @@ export function EntryManager({ day }: { day?: string } = {}) {
         onEdit={startEdit}
         onDelete={(entry) => {
           if (editing?.id === entry.id) stopEdit();
-          sectionTitle.current?.focus();
+          // #586 The title is above the filters and imports: the list stays where the reader is.
+          sectionTitle.current?.focus({ preventScroll: true });
           undoDelete.start(entry);
         }}
         onClearFilters={
