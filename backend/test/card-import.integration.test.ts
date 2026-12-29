@@ -139,6 +139,37 @@ test(
 );
 
 test(
+  'one hand-entered expense flags one of two equal payments (#573)',
+  { skip: !url },
+  async (t) => {
+    const pool = new Pool({ connectionString: url });
+    t.after(() => pool.end());
+    await pool.query('TRUNCATE ledger_entries RESTART IDENTITY CASCADE');
+    await pool.query(
+      `INSERT INTO ledger_entries (entry_date, kind, amount, merchant) VALUES ('2026-01-05', 'expense', 4500, '커피')`,
+    );
+    const send = await start(pool, t);
+    const file = JSON.stringify(
+      sheet(
+        row('01.05 09:00:00', '110', '취소건', '4,500', '4,500'),
+        row('01.05 10:00:00', '111', '스타벅스', '4,500'),
+        row('01.05 15:00:00', '222', '스타벅스', '4,500'),
+      ),
+    );
+    const candidates = async () =>
+      ((await send('preview', file)).data['rows'] as { candidate: boolean }[]).map(
+        (r) => r.candidate,
+      );
+    assert.deepEqual(await candidates(), [false, true, false]);
+    assert.equal((await send('import', file)).data['added'], 1);
+    // The same file again: 222 is known now, and 111 is still the one already typed.
+    assert.deepEqual(await candidates(), [false, true, false]);
+    assert.equal((await send('import', file)).data['added'], 0);
+    assert.equal((await pool.query('SELECT 1 FROM ledger_entries')).rowCount, 2);
+  },
+);
+
+test(
   'a split entry is left alone by an update or a removal and the rest still saves',
   { skip: !url },
   async (t) => {

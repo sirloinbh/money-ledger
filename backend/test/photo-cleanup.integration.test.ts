@@ -10,7 +10,7 @@ import { createApp } from '../src/app.js';
 import { cardImportRouter } from '../src/ledger/card-import.js';
 import { maxPhotosPerEntry } from '../src/ledger/photos.js';
 import { memoryStorage, type ObjectStorage } from '../src/storage.js';
-import { listen, resetDatabase } from './helpers.js';
+import { listen, resetDatabase, withApi } from './helpers.js';
 import { must } from './must.js';
 import { testDatabase } from './test-database.js';
 
@@ -155,3 +155,95 @@ test('parallel uploads cannot pass the photo limit', { skip: !url }, async (t) =
   );
   assert.equal(storage.keys().length, 2, 'the refused uploads left no file behind');
 });
+
+// #568 The entries that payslips, settlements and loans post can hold photos too.
+test(
+  'deleting the entry of a payslip, settlement or loan month removes its photo files',
+  { skip: !url },
+  async (t) => {
+    const pool = new Pool({ connectionString: url });
+    t.after(() => pool.end());
+    await setUp(pool);
+    const storage = memoryStorage();
+    const kept = await entryWithPhoto(pool, storage, 'kept');
+    const attach = async (entryId: number) => {
+      const key = `receipts/${entryId}/linked.png`;
+      await storage.put(key, Buffer.from('x'), 'image/png');
+      await pool.query(
+        "INSERT INTO ledger_entry_photos (entry_id, storage_key, content_type, byte_size) VALUES ($1, $2, 'image/png', 1)",
+        [entryId, key],
+      );
+      assert.deepEqual(storage.keys().sort(), [kept.key, key].sort());
+    };
+    const onlyKeptIsLeft = async (path: string) => {
+      assert.deepEqual(storage.keys(), [kept.key], path);
+      const { rows } = await pool.query<{ id: number }>('SELECT id FROM ledger_entries');
+      assert.deepEqual(rows, [{ id: kept.id }], path);
+    };
+
+    await withApi(
+      pool,
+      async (api) => {
+        const send = async (method: string, path: string, body?: unknown) => {
+          const answer = await api(path, { method, body });
+          assert.ok(answer.status < 300, `${method} ${path}: ${JSON.stringify(answer.data)}`);
+          return answer.data;
+        };
+
+        const { payslip } = (await send('POST', '/api/ledger/payslips', {
+          payMonth: '2026-10',
+          grossPay: 3_000_000,
+          netPay: 3_000_000,
+          lines: [],
+        })) as { payslip: { id: number; entryId: number } };
+        await attach(payslip.entryId);
+        await send('DELETE', `/api/ledger/payslips/${payslip.id}`);
+        await onlyKeptIsLeft('payslip');
+
+        const settle = async (determinedTax: number) =>
+          (await send('PUT', '/api/ledger/settlements', {
+            year: 2025,
+            totalSalary: 40_000_000,
+            determinedTax,
+            withheldTax: 1_200_000,
+            payMonth: '2026-02',
+          })) as { settlement: { entryId: number } };
+        await attach((await settle(900_000)).settlement.entryId);
+        await settle(1_200_000);
+        await onlyKeptIsLeft('settlement with a result of 0');
+        await attach((await settle(900_000)).settlement.entryId);
+        await send('DELETE', '/api/ledger/settlements/2025');
+        await onlyKeptIsLeft('settlement');
+
+        const asset = await pool.query<{ id: number }>(
+          `INSERT INTO portfolio_assets (name, asset_type, currency, value_krw)
+           VALUES ('Home loan', 'debt', 'KRW', 1200000) RETURNING id`,
+        );
+        const { loan } = (await send('POST', '/api/ledger/loans', {
+          name: 'Home loan',
+          principal: 1_200_000,
+          annualRate: '12',
+          repayment: 'equal_principal',
+          termMonths: 12,
+          paymentDay: 10,
+          startMonth: '2026-11',
+          debtAssetId: must(asset.rows[0]).id,
+        })) as { loan: { id: number } };
+        await send('POST', '/api/ledger/loans/generate');
+        const run = await pool.query<{ entry_id: number }>('SELECT entry_id FROM ledger_loan_runs');
+        await attach(must(run.rows[0]).entry_id);
+        const month = `/api/ledger/loans/${loan.id}/months/2026-11`;
+        // A refused correction rolls back, so the photo stays.
+        const refused = await api(month, {
+          method: 'PUT',
+          body: { interest: 0, principal: 99_999_999 },
+        });
+        assert.equal(refused.status, 422);
+        assert.equal(storage.keys().length, 2);
+        await send('PUT', month, { interest: 0, principal: 100_000 });
+        await onlyKeptIsLeft('loan month without interest');
+      },
+      { today: () => '2026-11-15', photoStorage: storage },
+    );
+  },
+);

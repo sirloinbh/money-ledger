@@ -11,8 +11,8 @@ import { merchantText, ruleCategorySql } from './rules.js';
 // #44 Entries as CSV (decisions 2026-11-16). Export: the entry list's filters, oldest first, UTF-8 with a BOM so
 // Excel shows Korean, columns date,kind,amount,category,merchant,memo. Import: the browser reads the file and maps
 // its columns; the server checks every row (preview) and saves all of them in one transaction or none (import).
-// A row with the same date, kind, amount and merchant as an existing entry is a likely duplicate: the preview
-// flags it and the user chooses to skip or keep those rows. An empty category lets the keyword rules decide.
+// A row with the same date, kind, amount and merchant as an existing entry, or as a part of a split one, is a likely
+// duplicate: the preview flags it and the user chooses to skip or keep those rows. Each entry or part explains one row. An empty category lets the keyword rules decide.
 
 const maxImportRows = 2000;
 const maxLine = 2_147_483_647;
@@ -129,16 +129,34 @@ async function check(db: Pool | PoolClient, rows: RowInput[], lock = false) {
   return { valid, problems };
 }
 
-/** Lines of rows that match an existing entry on date, kind, amount and merchant. */
+/**
+ * Lines of rows that match an existing entry on date, kind, amount and merchant. A split payment matches by its parts
+ * (that is how it is exported) or by its total. As many rows are flagged as there are matches, first lines first, so two
+ * equal payments on one day against one existing entry flag one row (#573).
+ */
 async function duplicates(db: Pool | PoolClient, rows: Valid[]) {
   if (rows.length === 0) return new Set<number>();
   const { rows: found } = await db.query<{ line: number }>(
-    `SELECT r.line FROM unnest($1::int[], $2::date[], $3::text[], $4::bigint[], $5::text[])
-       AS r(line, entry_date, kind, amount, merchant)
-     WHERE EXISTS (
-       SELECT 1 FROM ledger_entries e
-       WHERE e.entry_date = r.entry_date AND e.kind = r.kind AND e.amount = r.amount AND e.merchant = r.merchant
-     )`,
+    `WITH file AS (
+       SELECT *, row_number() OVER (PARTITION BY entry_date, kind, amount, merchant ORDER BY line) AS nth
+       FROM unnest($1::int[], $2::date[], $3::text[], $4::bigint[], $5::text[])
+         AS r(line, entry_date, kind, amount, merchant)
+     ), existing AS (
+       SELECT e.entry_date, e.kind, m.amount, e.merchant, count(*) AS n
+       FROM ledger_entries e
+       CROSS JOIN LATERAL (
+         SELECT p.amount FROM ledger_entry_parts p WHERE p.entry_id = e.id
+         UNION ALL
+         -- The total of a split entry, unless one part is the whole amount and counts already.
+         SELECT e.amount WHERE NOT EXISTS (
+           SELECT 1 FROM ledger_entry_parts p WHERE p.entry_id = e.id AND p.amount = e.amount
+         )
+       ) m
+       WHERE e.entry_date = ANY($2::date[])
+       GROUP BY e.entry_date, e.kind, m.amount, e.merchant
+     )
+     SELECT file.line FROM file JOIN existing USING (entry_date, kind, amount, merchant)
+     WHERE file.nth <= existing.n`,
     [
       rows.map((row) => row.line),
       rows.map((row) => row.date),

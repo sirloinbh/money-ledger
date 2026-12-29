@@ -177,8 +177,11 @@ async function rebuildChanged(client: PoolClient) {
      ORDER BY r.start_date, r.id`,
   );
   for (const report of rows) {
+    // A save of a split payment writes its parts again even when only its note changed (#574): a report whose numbers
+    // stay the same is not marked as updated.
     await client.query(
-      'UPDATE spending_reports SET content = $2::jsonb, rebuilt_at = now() WHERE id = $1',
+      `UPDATE spending_reports SET content = $2::jsonb, rebuilt_at = now()
+       WHERE id = $1 AND content IS DISTINCT FROM $2::jsonb`,
       [report.id, JSON.stringify(await content(client, report.period, report.start))],
     );
   }

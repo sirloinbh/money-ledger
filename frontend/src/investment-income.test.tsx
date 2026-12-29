@@ -192,14 +192,21 @@ test('a won holding sends the amount in won and a future date is refused', async
   });
 });
 
-test('deleting a record sends a DELETE', async () => {
+test('deleting a record asks first and then sends a DELETE (#585)', async () => {
   show();
   fireEvent.click(await screen.findByRole('button', { name: /Delete Dividend Apple 2026-05-15/ }));
+  const question = await screen.findByRole('dialog', { name: 'Delete this dividend?' });
+  expect(question).toHaveAccessibleDescription('2026-05-15 Apple, ₩17,102');
+  expect(requests.some((request) => request.method === 'DELETE')).toBe(false);
+  fireEvent.click(within(question).getByRole('button', { name: 'Delete' }));
   await waitFor(() =>
     expect(requests).toContainEqual({
       method: 'DELETE',
       url: '/api/portfolio/income/1',
       body: undefined,
     }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Dividends, interest and gains' })).toHaveFocus(),
   );
 });

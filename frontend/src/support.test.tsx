@@ -170,6 +170,15 @@ test('adds an expected payment, shows its state and deletes it', async () => {
     }),
   );
 
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Delete Basic pension' })).toBeEnabled(),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Delete Basic pension' }));
+  await screen.findByRole('dialog', { name: 'Delete the expected payment Basic pension?' });
+  expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
   expect(await screen.findByText('No expected payments yet.')).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Expected payments' })).toHaveFocus(),
+  );
 });
