@@ -22,7 +22,7 @@ import { type ApiRequest, useApiMutation } from './lib/query';
 import { readShare, type Share } from './lib/share-target';
 import { useNotice } from './lib/use-notice';
 import { Page } from './page';
-import { maxPhotoBytes, photoTypes, requestBytes } from './receipt-photo-api';
+import { attachReceipt, maxPhotoBytes, photoTypes } from './receipt-photo-api';
 
 // #1318 The phone share sheet: sharing a text, link or photo from another app opens /share. The text prefills the
 // payment's memo and a JPEG or PNG photo becomes its receipt. Nothing is written until the person saves the form.
@@ -130,7 +130,7 @@ function SharedEntry({ share }: { share: Share }) {
       const saved = `${draft.kind === 'income' ? 'Income' : 'Expense'} ${formatWon(body.amount)} recorded`;
       if (photo && keepPhoto) {
         try {
-          await requestBytes(`${entriesPath}/${entry.id}/photos`, photo.blob);
+          await attachReceipt(entry.id, photo.blob);
           setDone(`${saved} with the receipt photo`);
         } catch (cause) {
           // The entry is saved; only the photo is missing, and it can be attached from the entry's Receipts button.

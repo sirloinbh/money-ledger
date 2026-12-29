@@ -2,11 +2,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { ReceiptPhotos } from './receipt-photos';
+import { shrinkPhoto } from './shrink-photo';
+
+// #591 The resize itself is tested in shrink-photo.test.ts; here the photo passes through unless a test says so.
+vi.mock('./shrink-photo', () => ({ shrinkPhoto: vi.fn((photo: Blob) => Promise.resolve(photo)) }));
 
 // #300 Attach, view and delete a receipt photo. The server (which strips the metadata) is faked.
 let photos: { id: number; contentType: string; byteSize: number }[];
 let enabled: boolean;
-let calls: { method: string; url: string; type?: string | undefined }[];
+let calls: { method: string; url: string; type?: string | undefined; body?: unknown }[];
 
 beforeEach(() => {
   photos = [];
@@ -17,7 +21,7 @@ beforeEach(() => {
     vi.fn((url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
       const type = (init?.headers as Record<string, string> | undefined)?.['content-type'];
-      calls.push({ method, url, type });
+      calls.push({ method, url, type, body: init?.body });
       if (method === 'POST') {
         photos = [...photos, { id: 7, contentType: 'image/jpeg', byteSize: 3 }];
         return Promise.resolve(new Response(JSON.stringify({ photo: photos[0] }), { status: 201 }));
@@ -58,6 +62,21 @@ test('refuses a file that is not a JPEG or PNG, or too large, without sending it
   fireEvent.change(input, { target: { files: [big] } });
   expect(await screen.findByText('The photo is larger than 8 MB')).toBeTruthy();
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
+});
+
+test('sends the smaller photo, so a photo over 8 MB is fine when its smaller copy is not (#591)', async () => {
+  const small = new Blob(['small'], { type: 'image/jpeg' });
+  vi.mocked(shrinkPhoto).mockResolvedValueOnce(small);
+  render(<ReceiptPhotos entryId={3} label="Cafe" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Receipts of Cafe' }));
+  await screen.findByText('No receipt photos yet.');
+  const big = new File(['x'], 'big.png', { type: 'image/png' });
+  Object.defineProperty(big, 'size', { value: 9 * 1024 * 1024 });
+  fireEvent.change(screen.getByLabelText('Attach a photo'), { target: { files: [big] } });
+  expect(await screen.findByText('Photo attached')).toBeTruthy();
+  const post = calls.find((call) => call.method === 'POST')!;
+  expect(post.body).toBe(small);
+  expect(post.type).toBe('image/jpeg');
 });
 
 test('deletes a photo after confirming', async () => {
