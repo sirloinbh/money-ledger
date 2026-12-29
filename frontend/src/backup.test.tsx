@@ -75,3 +75,21 @@ test('a file that is not JSON is refused without a request', async () => {
   expect(requests).toHaveLength(0);
   expect(within(notice()).queryByRole('status')).toHaveTextContent('');
 });
+
+test('the screen names the largest file, and a larger one is refused without a request', async () => {
+  renderWithQuery(<BackupSettings />);
+  const input = screen.getByLabelText('Restore from a backup file');
+  expect(input).toHaveAccessibleDescription('Up to 100 MB.');
+  const large = file('{}');
+  Object.defineProperty(large, 'size', { value: 100 * 1024 * 1024 + 1 });
+  choose(large);
+  expect(await findLive('alert', notice())).toHaveTextContent('larger than 100 MB');
+  expect(requests).toHaveLength(0);
+});
+
+test('a 413 answer that is not JSON still says the file is too large', async () => {
+  answer = () => new Response('<html>413</html>', { status: 413 });
+  renderWithQuery(<BackupSettings />);
+  choose(file('{"app":"money-ledger"}'));
+  expect(await findLive('alert', notice())).toHaveTextContent('larger than 100 MB');
+});
