@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
+import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
@@ -50,6 +51,8 @@ export function SupportReminders({
   const write = useApiMutation<unknown, ApiRequest>((request) => request);
   const [form, setForm] = useState({ name: '', month: '3', amount: '' });
   const [busy, setBusy] = useState(false);
+  // Focus goes here when a delete question closes: the row that held the button may be gone.
+  const sectionTitle = useRef<HTMLHeadingElement>(null);
   useLoadError(read.error, showError, 'Could not load the expected payments');
 
   const run = async (request: ApiRequest, done: string, failed: string) => {
@@ -114,7 +117,9 @@ export function SupportReminders({
   const reminders = read.data?.reminders ?? [];
   return (
     <div className="flex flex-col gap-3 border-t pt-4">
-      <h3 className="font-medium">Expected payments</h3>
+      <h3 ref={sectionTitle} tabIndex={-1} className="font-medium outline-none">
+        Expected payments
+      </h3>
       {read.data && reminders.length === 0 ? (
         <p className="text-body-sm text-muted-foreground">No expected payments yet.</p>
       ) : null}
@@ -137,15 +142,21 @@ export function SupportReminders({
               >
                 {reminder.active ? 'Turn off' : 'Turn on'}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                aria-label={`Delete ${reminder.name}`}
-                onClick={() => void remove(reminder)}
-              >
-                Delete
-              </Button>
+              <ConfirmDialog
+                title={`Delete the expected payment ${reminder.name}?`}
+                onConfirm={() => remove(reminder)}
+                returnFocusRef={sectionTitle}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    aria-label={`Delete ${reminder.name}`}
+                  >
+                    Delete
+                  </Button>
+                }
+              />
             </span>
           </li>
         ))}

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { Payslips } from './payslips';
@@ -102,12 +102,31 @@ test('editing loads the payslip and saves with PUT to the same id', async () => 
   expect((put.body as { netPay: number }).netPay).toBe(2_661_000);
 });
 
-test('deleting a payslip calls DELETE', async () => {
+test('deleting a payslip asks first, and focus returns to the section title (#585)', async () => {
   renderWithQuery(<Payslips />);
-  fireEvent.click(await screen.findByRole('button', { name: `Delete the ${month} payslip` }));
+  const open = async () =>
+    fireEvent.click(await screen.findByRole('button', { name: `Delete the ${month} payslip` }));
+  const title = () => screen.getByRole('heading', { name: 'Payslips' });
+  await open();
+  const question = await screen.findByRole('dialog', { name: `Delete the ${month} payslip?` });
+  expect(question).toHaveAccessibleDescription(
+    'The salary entry it added to the ledger is deleted too.',
+  );
+  fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(title()).toHaveFocus());
+  expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+
+  await open();
+  // The row is gone from the list that loads after the delete.
+  payslips = [];
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+  );
   await waitFor(() =>
     expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/ledger/payslips/7')).toBe(
       true,
     ),
   );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(title()).toHaveFocus());
 });
