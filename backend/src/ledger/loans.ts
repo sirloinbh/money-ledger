@@ -7,9 +7,9 @@ import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
+import type { ObjectStorage } from '../storage.js';
 import {
   correctRun,
-  deleteEntry,
   deleteLoan,
   entryIsSplit,
   insertCorrectionEntry,
@@ -36,6 +36,7 @@ import {
   updateLoan,
 } from './loans-store.js';
 import { monthField } from './month.js';
+import { deleteEntryRow, removeStoredFiles } from './photos.js';
 
 // #389 Loans. A loan adds its interest as an expense entry on its payment day each month and lowers a debt asset by
 // the principal part (database/migrations/060_loans.sql). The amounts come from the SQL function loan_installment
@@ -254,7 +255,10 @@ const selectLoan = async (client: Pool | PoolClient, loanId: number) => {
   return describe(client, row);
 };
 
-export function loansRouter(pool: Pool, { today }: { today: () => string }) {
+export function loansRouter(
+  pool: Pool,
+  { today, storage }: { today: () => string; storage?: ObjectStorage | undefined },
+) {
   const router = Router();
 
   router.get('/', async (_req, res) => {
@@ -317,6 +321,7 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
     const loanId = parseId(req.params.id, 'loan');
     const { month } = monthParam.parse({ month: req.params.month });
     const body = correctBody.parse(req.body);
+    let photoKeys: string[] = [];
     const loan = await inTransaction(pool, async (client) => {
       const found = await lockLoanForCorrection(client, loanId);
       if (found === undefined) throw new HttpError(404, 'Loan not found');
@@ -343,7 +348,7 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
       let entryId = latest.entry_id;
       if (entryId !== null) {
         if (body.interest === 0) {
-          await deleteEntry(client, entryId);
+          photoKeys = await deleteEntryRow(client, entryId);
           entryId = null;
         } else if (!(await setInterestAmount(client, entryId, body.interest))) {
           // The entry was turned into something else in the entry list: do not unlink it silently.
@@ -372,6 +377,7 @@ export function loansRouter(pool: Pool, { today }: { today: () => string }) {
       await moveDebtAsset(client, found.debt_asset_id, latest.principal_paid, body.principal);
       return selectLoan(client, loanId);
     });
+    if (storage) await removeStoredFiles(storage, photoKeys);
     res.json({ loan });
   });
 

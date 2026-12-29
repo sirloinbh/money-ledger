@@ -6,7 +6,7 @@ import { inTransaction } from '../db.js';
 import { type FileKind, sniffFileKind } from '../standard/files.js';
 import type { ObjectStorage } from '../storage.js';
 import { type CardPayment, parseCardSheet } from './card-import-parse.js';
-import { photoKeysOf, removeStoredFiles } from './photos.js';
+import { deleteEntryRow, removeStoredFiles } from './photos.js';
 import { ruleCategorySql } from './rules.js';
 
 // #57 Import a Woori Card usage file as expense entries (rules: #56 comment of 2026-11-18).
@@ -192,8 +192,7 @@ export function cardImportRouter(
           );
           count.updated += 1;
         } else if (row.action === 'remove') {
-          removedPhotoKeys.push(...(await photoKeysOf(client, [row.entryId!])));
-          await client.query('DELETE FROM ledger_entries WHERE id = $1', [row.entryId]);
+          removedPhotoKeys.push(...(await deleteEntryRow(client, row.entryId!)));
           count.removed += 1;
         } else if (row.action === 'unchanged') count.unchanged += 1;
         else count.skipped += 1;

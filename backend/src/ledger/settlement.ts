@@ -7,8 +7,10 @@ import { onlyRow } from '../data/rows.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError } from '../standard/http.js';
+import type { ObjectStorage } from '../storage.js';
 import { cardDeductionFor } from './card-deduction.js';
 import { payslipsOfYear } from './payslips.js';
+import { deleteEntryRow, removeStoredFiles } from './photos.js';
 
 // #392 The year-end tax settlement result of a tax year. The result is the tax already withheld minus the determined
 // tax: positive is a refund (income, category Tax refund), negative is extra tax (expense, category Tax paid), zero
@@ -148,17 +150,22 @@ async function categoryId(client: PoolClient, kind: 'income' | 'expense', name: 
   return rows[0]?.id ?? null;
 }
 
-/** Posts, updates or removes the entry of a settlement so it matches its result. Returns the entry id or null. */
+/**
+ * Posts, updates or removes the entry of a settlement so it matches its result. Returns the entry id or null, and the
+ * stored photos of a removed entry.
+ */
 async function postEntry(
   client: PoolClient,
   entryId: number | null,
   body: SettlementBody,
   date: string,
-) {
+): Promise<{ entryId: number | null; photoKeys: string[] }> {
   const result = resultOf(body.withheldTax, body.determinedTax);
   if (result === 0) {
-    if (entryId !== null) await client.query('DELETE FROM ledger_entries WHERE id = $1', [entryId]);
-    return null;
+    return {
+      entryId: null,
+      photoKeys: entryId === null ? [] : await deleteEntryRow(client, entryId),
+    };
   }
   const kind = result > 0 ? 'income' : 'expense';
   const category = await categoryId(
@@ -175,17 +182,20 @@ async function postEntry(
          payment_method = NULL, updated_at = now() WHERE id = $1`,
       [entryId, date, kind, amount, category, memo],
     );
-    if (updated.rowCount) return entryId;
+    if (updated.rowCount) return { entryId, photoKeys: [] };
   }
   const created = await client.query<{ id: number }>(
     `INSERT INTO ledger_entries (entry_date, kind, amount, category_id, memo) VALUES ($1, $2, $3, $4, $5)
      RETURNING id`,
     [date, kind, amount, category, memo],
   );
-  return onlyRow(created.rows).id;
+  return { entryId: onlyRow(created.rows).id, photoKeys: [] };
 }
 
-export function settlementRouter(pool: Pool, { today }: { today: () => string }) {
+export function settlementRouter(
+  pool: Pool,
+  { today, storage }: { today: () => string; storage?: ObjectStorage | undefined },
+) {
   const router = Router();
 
   router.get('/', async (req, res) => {
@@ -199,12 +209,17 @@ export function settlementRouter(pool: Pool, { today }: { today: () => string })
   router.put('/', async (req, res) => {
     const body = settlementBody.parse(req.body);
     const date = body.payDate ?? `${body.payMonth}-25`;
-    await inTransaction(pool, async (client) => {
+    const removedKeys = await inTransaction(pool, async (client) => {
       const old = await client.query<{ entry_id: number | null }>(
         'SELECT entry_id FROM ledger_tax_settlements WHERE tax_year = $1 FOR UPDATE',
         [body.year],
       );
-      const entryId = await postEntry(client, old.rows[0]?.entry_id ?? null, body, date);
+      const { entryId, photoKeys } = await postEntry(
+        client,
+        old.rows[0]?.entry_id ?? null,
+        body,
+        date,
+      );
       await client.query(
         `INSERT INTO ledger_tax_settlements
            (tax_year, total_salary, determined_tax, withheld_tax, pay_month, pay_date, note, entry_id)
@@ -224,7 +239,9 @@ export function settlementRouter(pool: Pool, { today }: { today: () => string })
           entryId,
         ],
       );
+      return photoKeys;
     });
+    if (storage) await removeStoredFiles(storage, removedKeys);
     res.json(await settlementOf(pool, body.year));
   });
 
@@ -232,15 +249,16 @@ export function settlementRouter(pool: Pool, { today }: { today: () => string })
   router.delete('/:year', async (req, res) => {
     const taxYear = Number(req.params.year);
     if (!/^20\d{2}$/.test(req.params.year)) throw new HttpError(400, 'The year is not valid');
-    await inTransaction(pool, async (client) => {
+    const photoKeys = await inTransaction(pool, async (client) => {
       const found = await client.query<{ entry_id: number | null }>(
         'DELETE FROM ledger_tax_settlements WHERE tax_year = $1 RETURNING entry_id',
         [taxYear],
       );
       if (!found.rows[0]) throw new HttpError(404, 'No settlement record for this year');
-      if (found.rows[0].entry_id !== null)
-        await client.query('DELETE FROM ledger_entries WHERE id = $1', [found.rows[0].entry_id]);
+      const entryId = found.rows[0].entry_id;
+      return entryId === null ? [] : deleteEntryRow(client, entryId);
     });
+    if (storage) await removeStoredFiles(storage, photoKeys);
     res.status(204).end();
   });
 

@@ -322,10 +322,6 @@ export async function entryIsSplit(client: PoolClient, entryId: number) {
   return Boolean(split.rowCount);
 }
 
-export async function deleteEntry(client: PoolClient, entryId: number) {
-  await client.query('DELETE FROM ledger_entries WHERE id = $1', [entryId]);
-}
-
 /** Sets the amount of an interest entry. False when the entry is no longer an expense. */
 export async function setInterestAmount(client: PoolClient, entryId: number, amount: number) {
   const changed = await client.query(
