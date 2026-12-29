@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { onlyRow } from './data/rows.js';
 import { sniffPhotoType } from './ledger/photo-strip.js';
+import { stateSources } from './prices/store.js';
 import { HttpError } from './standard/http.js';
 import type { ObjectStorage } from './storage.js';
 import { currentIsOwner, currentUserId } from './user-scope.js';
@@ -125,9 +126,10 @@ const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 /** Rows per INSERT when restoring. */
 const chunk = 1000;
 /**
- * The restore body limit. A real backup was about 22 MB in December 2026, most of it saved prices. The web server in
- * front allows this size on the restore path only (registry service.largeBodies in project-standards, #565), and the
- * restore screen (frontend/src/backup.tsx) names the same number: change all three together.
+ * The restore body limit. A real backup was about 22 MB in December 2026, most of it the closes that newer files leave
+ * out (#572); those older files must still restore. The web server in front allows this size on the restore path only
+ * (registry service.largeBodies in project-standards, #565), and the restore screen (frontend/src/backup.tsx) names the
+ * same number: change all three together.
  */
 const restoreLimit = '100mb';
 
@@ -214,6 +216,40 @@ async function latestMigration(db: Pool | PoolClient) {
   return rows[0]?.name ?? null;
 }
 
+/**
+ * #572 The rows of a table that are left out of the file, as the SQL condition for the rows that stay. The daily fetch
+ * stores the close of every Korean security, thousands of rows a day that anyone can fetch again, so only the closes of
+ * the securities this data points at (assets, mock holdings, orders, positions, picks) are kept. The fetch bookkeeping
+ * must not claim days whose closes are missing: without its rows the next daily fetch asks for the last 10 days.
+ */
+async function keptRows(client: PoolClient): Promise<Record<string, string>> {
+  // Read from the foreign keys, so a table a later change adds counts without a change here.
+  const { rows } = await client.query<{ child: string; name: string }>(
+    `SELECT r.relname AS child, a.attname AS name
+     FROM pg_constraint c
+     JOIN pg_class r ON r.oid = c.conrelid
+     CROSS JOIN LATERAL unnest(c.conkey, c.confkey) AS k(child, parent)
+     JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.child
+     JOIN pg_attribute p ON p.attrelid = c.confrelid AND p.attnum = k.parent
+     WHERE c.contype = 'f' AND c.confrelid = 'public.securities'::regclass AND p.attname = 'id'
+       AND c.conrelid <> 'public.security_prices'::regclass
+     ORDER BY 1, 2`,
+  );
+  if (rows.length === 0) throw new Error('No table points at securities');
+  const used = rows
+    .map(
+      ({ child, name }) =>
+        `SELECT ${quote(name)} FROM public.${quote(child)} WHERE ${quote(name)} IS NOT NULL`,
+    )
+    .join(' UNION ');
+  return {
+    security_prices: `security_id IN (${used})`,
+    price_fetch_state: `source NOT IN ('${stateSources.krx}', '${stateSources.job}') AND NOT (
+      source = '${stateSources.tiingo}' AND scope IN (
+        SELECT symbol FROM public.securities WHERE currency = 'USD' AND id NOT IN (${used})))`,
+  };
+}
+
 export type Backup = {
   app: typeof backupApp;
   format: typeof backupFormat;
@@ -226,8 +262,8 @@ export type Backup = {
 };
 
 /**
- * Every backed-up table as JSON rows, read in one REPEATABLE READ READ ONLY transaction, so the file is one point in
- * time even while the app writes. Numbers that could lose digits in JSON (numeric, bigint) travel as text.
+ * Every backed-up table as JSON rows (without the rows `keptRows` leaves out), read in one REPEATABLE READ READ ONLY
+ * transaction, so the file is one point in time even while the app writes. Numbers that could lose digits in JSON (numeric, bigint) travel as text.
  */
 export async function exportBackup(
   pool: Pool,
@@ -241,6 +277,7 @@ export async function exportBackup(
     const names = (await userTables(client)).filter(
       (name) => backedUp(name) && (currentIsOwner() || !ownerTables.has(name)),
     );
+    const kept = await keptRows(client);
     const tables: Backup['tables'] = {};
     for (const name of names) {
       const columns = await columnsOf(client, name);
@@ -252,8 +289,9 @@ export async function exportBackup(
         )
         .join(', ');
       const order = (await primaryKey(client, name)).map(quote).join(', ');
+      const where = kept[name] ? ` WHERE ${kept[name]}` : '';
       const { rows } = await client.query<{ row: Record<string, unknown> }>(
-        `SELECT row_to_json(t) AS row FROM (SELECT ${select} FROM public.${quote(name)}${order ? ` ORDER BY ${order}` : ''}) t`,
+        `SELECT row_to_json(t) AS row FROM (SELECT ${select} FROM public.${quote(name)}${where}${order ? ` ORDER BY ${order}` : ''}) t`,
       );
       tables[name] = rows.map((row) => row.row);
     }
