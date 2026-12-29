@@ -123,7 +123,7 @@ This is a user decision from 2026-11-08.
   - Do not put them in screen responses, logs, or error messages.
   - For sources that support header authentication, send the key in a header, not in the URL, because the URL can end up inside an HTTP error object. Tiingo uses `Authorization: Token ...`.
   - For sources that need the key in the URL, remove the key parameter from the URL before leaving it in a log or an error.
-- Where the deployed environment stores them is decided when deployment is connected. Deployment is not connected now.
+- The deployed server gets them from AWS SSM (`/sirloinbh/money-ledger/*-api-key`).
 - If a key is missing or an empty string, treat it as not set. The server then skips that source and records "Price source is not configured". A missing key does not stop the server.
 
 ## Implementation (#51)

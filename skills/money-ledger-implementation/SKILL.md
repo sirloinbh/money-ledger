@@ -37,7 +37,7 @@ This skill applies to changes in `sirloinbh/money-ledger`. Do not apply this acc
 
 - Before you create or update a PR, run the related tests and the required checks on the final change. Record in the docs and the PR the test code you added or changed, the behavior verified, the real commands that ran, and pass, fail, or skip. Follow the project `AGENTS.md` for the required commands and the conditions for DB integration tests. Do not add unnecessary app tests for a simple docs or skill edit.
 - Fix failures, and separate in the docs and the PR the checks that could not run, the DB tests that were skipped, and the browser verification that is not finished. If required verification is blocked, create the PR as a draft.
-- Push only the work branch. The PR target is `main` of `sirloinbh/money-ledger`. The subtree sync script pushes main and the sub-repositories, so do not use it in this step.
+- Push only the work branch. The PR target is `main` of `sirloinbh/money-ledger`.
 - If a PR for the same head branch exists, update it and do not create a duplicate.
 - Pass the PR body as a UTF-8 file. Include the problem and the behavior after the change, the main changes, the real check commands and results, evidence for screen changes where possible, and `Closes #<number>`. If there are no images, say why and state the limits of the verification.
 - Check the GitHub Actions results and fix related failures. Say so when a check is still running. If you changed code after creating the PR, rerun the affected checks and update the docs and PR results.
@@ -65,10 +65,11 @@ After you open the PR, review it yourself 1 or 2 times (more only while blocking
 
 - Rerun the related tests against the last commit. If a new commit appears during review, do not merge on the earlier CI result, and rely on the required CI result of the final head.
 - When all required CI checks of the PR pass, the agent (the main agent or a local worker) merges without asking the user. Record the head SHA you verified and run `pr merge <url> --merge --match-head-commit <head SHA>` (merge commit) with the project wrapper.
-- After the merge, check that the linked issue (`Closes #<number>`) is closed. Report the issue URL, the branch name, the PR URL, the merge SHA, the verification results, and the remaining work.
+- After the merge, check that the linked issue (`Closes #<number>`) is closed. Report the issue URL, the branch name, the PR URL, the merge SHA, the deployed commit, the verification results, and the remaining work.
 - Merge stacked PRs in order. When the earlier PR is merged, merge `origin/main` into the next PR branch to resolve conflicts, rerun the related tests, push normally, wait for CI to pass, and merge. Repeat to the last PR.
 - **Do not merge while any check has failed or is still running.** Do not bypass branch protection with `--admin` or similar, replace a review by approving your own PR, commit or push directly to `main`, or force-push. If you cannot fix a CI failure, leave the PR open and report the cause.
-- Merging to `main` does not trigger a deployment right now (deployment is not connected). If deployment is wired to run on merge, add a check of the post-merge deployment result to this procedure.
+- Merging to `main` deploys to production: `deploy/autodeploy.sh` runs on the server every 2 minutes and deploys `origin/main` once CI passed for that commit. Say so in the PR body, and read a migration as a change to production data.
+- **Check the deploy after every merge.** Wait for CI on `main`, then read `https://money-ledger.daysofme.com/api/health`: `ok` is `true` and `commit` is the start of the merge commit SHA (or of a later commit on `main`). If CI on `main` fails, the commit does not change, or the health check fails, stop and report it. Do not run a deploy by hand.
 
 ## Authentication and failure handling
 
