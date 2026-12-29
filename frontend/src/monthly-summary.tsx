@@ -1,6 +1,7 @@
 import { Scale, TrendingDown, TrendingUp } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+import { CategoryEntriesLink } from './category-entries-link';
 import { categoryLabel } from './category-label';
 import { ChartBoundary } from './chart-boundary';
 import { KpiCard } from './components/kpi-card/kpi-card';
@@ -15,6 +16,7 @@ import {
 } from './components/table/table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { monthRange } from './entry-filters-state';
 import { formatWon } from './format';
 import { lazyChart } from './lazy-chart';
 import { ledgerKeys, usePagedRead } from './ledger-query';
@@ -176,7 +178,11 @@ export function MonthlySummary() {
                   >
                     <chart.Chart categories={shown.categories} />
                   </ChartBoundary>
-                  <ShareTable categories={shown.categories} total={shown.expense} />
+                  <ShareTable
+                    month={shown.month}
+                    categories={shown.categories}
+                    total={shown.expense}
+                  />
                 </>
               )}
             </CardContent>
@@ -188,7 +194,15 @@ export function MonthlySummary() {
 }
 
 /** The chart's values as text: every category with its amount and share. */
-function ShareTable({ categories, total }: { categories: CategoryShare[]; total: number }) {
+function ShareTable({
+  month,
+  categories,
+  total,
+}: {
+  month: string;
+  categories: CategoryShare[];
+  total: number;
+}) {
   return (
     <Table label="Expense amounts and shares by category">
       <TableCaption className="sr-only">Expense amounts and shares by category</TableCaption>
@@ -207,9 +221,11 @@ function ShareTable({ categories, total }: { categories: CategoryShare[]; total:
         {categories.map((category) => (
           <TableRow key={category.categoryId ?? 'none'}>
             <TableHead scope="row" className="break-words">
-              {category.hidden
-                ? `${categoryLabel(category.name)} (hidden)`
-                : categoryLabel(category.name)}
+              <CategoryEntriesLink categoryId={category.categoryId} period={monthRange(month)}>
+                {category.hidden
+                  ? `${categoryLabel(category.name)} (hidden)`
+                  : categoryLabel(category.name)}
+              </CategoryEntriesLink>
             </TableHead>
             <TableCell numeric>{formatWon(category.amount)}</TableCell>
             <TableCell numeric>{category.share}%</TableCell>

@@ -261,3 +261,22 @@ test('the cards show the change from last month and the waterfall comes with a t
     'Left over₩2,650,000₩2,650,000',
   ]);
 });
+
+test('a category name opens its entries of the month shown (#589)', async () => {
+  answer = (url) =>
+    json({ ...november, month: new URL(url, 'http://x').searchParams.get('month')! });
+  show('/ledger?month=2026-02');
+  expect(await screen.findByRole('link', { name: 'Food' })).toHaveAttribute(
+    'href',
+    '/ledger?tab=entries&month=2026-02&from=2026-02-01&to=2026-02-28&category=1',
+  );
+  expect(screen.getByRole('link', { name: 'Transport (hidden)' })).toHaveAttribute(
+    'href',
+    '/ledger?tab=entries&month=2026-02&from=2026-02-01&to=2026-02-28&category=4',
+  );
+  // Uncategorized entries can be income too: only the expenses are in the amount.
+  expect(screen.getByRole('link', { name: 'Uncategorized' })).toHaveAttribute(
+    'href',
+    '/ledger?tab=entries&month=2026-02&from=2026-02-01&to=2026-02-28&kind=expense&category=none',
+  );
+});

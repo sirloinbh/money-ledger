@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 
+import { CategoryEntriesLink } from './category-entries-link';
 import { categoryLabel } from './category-label';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
@@ -164,6 +165,7 @@ export function ReportPage({ health }: { health: Health }) {
 
 function ReportBody({ report }: { report: Report }) {
   const label = report.period === 'week' ? 'Previous week' : 'Previous month';
+  const period = { from: report.startDate, to: report.endDate };
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
@@ -204,7 +206,10 @@ function ReportBody({ report }: { report: Report }) {
                   className="flex items-baseline justify-between gap-3 text-body-sm"
                 >
                   <span className="min-w-0 break-words">
-                    {index + 1}. {shownName(category)}
+                    {index + 1}.{' '}
+                    <CategoryEntriesLink categoryId={category.categoryId} period={period}>
+                      {shownName(category)}
+                    </CategoryEntriesLink>
                   </span>
                   <span className="shrink-0 tabular-nums">
                     {formatWon(category.amount)}{' '}
@@ -234,7 +239,11 @@ function ReportBody({ report }: { report: Report }) {
                   <li key={item.categoryId} className="flex items-start gap-2 text-body-sm">
                     <ErrorIcon aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
                     <p className="min-w-0 break-words">
-                      <span className="font-medium">{shownName(item)}</span>
+                      <span className="font-medium">
+                        <CategoryEntriesLink categoryId={item.categoryId} period={period}>
+                          {shownName(item)}
+                        </CategoryEntriesLink>
+                      </span>
                       {': '}
                       {item.status === 'over'
                         ? `spent ${formatWon(item.spent)} of a ${formatWon(item.budget)} budget, ${formatWon(item.over)} more (${item.percent}%)`

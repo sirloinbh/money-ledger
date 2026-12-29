@@ -213,3 +213,26 @@ test.each(['abc', '0', '1234567890123456'])(
     expect(calls.filter((call) => call.startsWith('GET /api/reports/'))).toEqual([]);
   },
 );
+
+test('the category names open the entries of the report period (#589)', async () => {
+  const { unmount } = show('/reports/3');
+  const weekly = '/ledger?tab=entries&month=2026-11&from=2026-11-08&to=2026-11-14';
+  expect(await screen.findByRole('link', { name: 'Food' })).toHaveAttribute(
+    'href',
+    `${weekly}&category=1`,
+  );
+  expect(screen.getByRole('link', { name: 'Uncategorized' })).toHaveAttribute(
+    'href',
+    `${weekly}&kind=expense&category=none`,
+  );
+  unmount();
+
+  show('/reports/2');
+  const overspending = await screen.findByRole('list', { name: 'Overspending' });
+  const monthly = '/ledger?tab=entries&month=2026-10&from=2026-10-01&to=2026-10-31';
+  expect(
+    within(overspending)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href')),
+  ).toEqual([`${monthly}&category=1`, `${monthly}&category=2`]);
+});
