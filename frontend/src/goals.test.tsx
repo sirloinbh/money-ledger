@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { GoalsPage } from './goals';
 import { findLive } from './test/live';
-import { renderWithQuery } from './test/query';
+import { renderWithQuery, testQueryClient } from './test/query';
 
 type Goal = Parameters<typeof makeGoal>[0] & ReturnType<typeof makeGoal>;
 
@@ -203,4 +203,24 @@ test('a failed load offers Try again', async () => {
   show();
   expect(await screen.findByText('Could not load the goals.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+});
+
+test('a failed background refresh keeps an open form and what was typed (#582)', async () => {
+  show();
+  await screen.findByRole('list', { name: 'Goals' });
+  fireEvent.click(screen.getByRole('button', { name: 'Add goal' }));
+  const name = screen.getByLabelText('Name');
+  fireEvent.change(name, { target: { value: 'New laptop' } });
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(() => json({ error: 'Down' }, 500));
+  void testQueryClient().refetchQueries({ queryKey: ['/api/goals'] });
+  expect(await screen.findByText('Could not load the goals.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Name')).toBe(name);
+  expect(name).toHaveValue('New laptop');
+  expect(screen.getByRole('list', { name: 'Goals' })).toBeInTheDocument();
+
+  vi.mocked(fetch).mockImplementation(answer);
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.queryByText('Could not load the goals.')).toBeNull());
+  expect(name).toHaveValue('New laptop');
 });
