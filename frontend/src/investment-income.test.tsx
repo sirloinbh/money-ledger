@@ -32,6 +32,7 @@ const makeSummary = (over: Record<string, unknown> = {}) => ({
   gains: {
     overseasKrw: 3_500_000,
     domesticKrw: -2_500,
+    otherKrw: -6_000_000,
     sales: [
       {
         tradeId: 9,
@@ -92,6 +93,10 @@ test('shows the tax estimate, the realized gains and the recorded income', async
   expect(screen.getByText(/Realized gain on overseas stocks/)).toHaveTextContent('+₩3,500,000');
   expect(screen.getByText(/Taxable amount/)).toHaveTextContent('₩1,000,000');
   expect(screen.getByText(/Domestic/)).toHaveTextContent('-₩2,500');
+  expect(screen.getByText(/Domestic/)).toHaveTextContent(
+    'Other assets (not in the tax estimate) -₩6,000,000',
+  );
+  expect(screen.getByText(/uses the settlement date/)).toBeInTheDocument();
   const sales = screen.getByRole('list', { name: 'Sales' });
   expect(sales).toHaveTextContent('2026-06-01 Apple+₩3,500,000');
   const income = screen.getByRole('list', { name: 'Dividends and interest' });
@@ -112,7 +117,7 @@ test('a year change loads that year', async () => {
 test('says when nothing was sold or received, and warns above the 20 million line', async () => {
   summary = makeSummary({
     income: [],
-    gains: { overseasKrw: 0, domesticKrw: 0, sales: [] },
+    gains: { overseasKrw: 0, domesticKrw: 0, otherKrw: 0, sales: [] },
     incomeTotals: {
       dividendKrw: 0,
       interestKrw: 20_000_001,

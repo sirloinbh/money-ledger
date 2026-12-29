@@ -49,6 +49,8 @@ type Summary = {
   gains: {
     overseasKrw: number;
     domesticKrw: number;
+    /** Assets that are not stocks, such as a coin: not part of the tax estimate (#576). */
+    otherKrw: number;
     sales: {
       tradeId: number;
       assetName: string;
@@ -152,14 +154,18 @@ export function InvestmentIncome() {
             <CardHeader>
               <CardTitle asHeading="h3">Overseas stock tax estimate for {data.year}</CardTitle>
               <CardDescription>
-                An estimate, not a tax return. Gains use the moving-average cost of the trades you
-                recorded; check the amount on Hometax before filing in May.
+                An estimate, not a tax return. It counts stocks only, at the moving-average cost of
+                the trades you recorded; check the amount on Hometax before filing in May. The year
+                is taken from the trade date, but the tax rule uses the settlement date: a sale in
+                the last days of December can belong to the next year.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-1 text-body-sm">
               <p>
                 Realized gain on overseas stocks:{' '}
-                <span className="tabular-nums">{signedWon(data.overseasTax.gainKrw)}</span>
+                <span className="whitespace-nowrap tabular-nums">
+                  {signedWon(data.overseasTax.gainKrw)}
+                </span>
               </p>
               <p>
                 Basic deduction:{' '}
@@ -179,8 +185,23 @@ export function InvestmentIncome() {
             <CardHeader>
               <CardTitle asHeading="h3">Realized gains for {data.year}</CardTitle>
               <CardDescription>
-                Overseas <span className="tabular-nums">{signedWon(data.gains.overseasKrw)}</span> ·
-                Domestic <span className="tabular-nums">{signedWon(data.gains.domesticKrw)}</span>
+                Overseas{' '}
+                <span className="whitespace-nowrap tabular-nums">
+                  {signedWon(data.gains.overseasKrw)}
+                </span>{' '}
+                · Domestic{' '}
+                <span className="whitespace-nowrap tabular-nums">
+                  {signedWon(data.gains.domesticKrw)}
+                </span>
+                {data.gains.otherKrw === 0 ? null : (
+                  <>
+                    {' '}
+                    · Other assets (not in the tax estimate){' '}
+                    <span className="whitespace-nowrap tabular-nums">
+                      {signedWon(data.gains.otherKrw)}
+                    </span>
+                  </>
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -193,7 +214,9 @@ export function InvestmentIncome() {
                       <span className="break-words">
                         {sale.tradedOn} {sale.assetName}
                       </span>
-                      <span className="tabular-nums">{signedWon(sale.realizedKrw)}</span>
+                      <span className="whitespace-nowrap tabular-nums">
+                        {signedWon(sale.realizedKrw)}
+                      </span>
                     </li>
                   ))}
                 </ul>

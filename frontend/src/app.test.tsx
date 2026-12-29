@@ -36,7 +36,7 @@ const empty = {
     taxWithheldKrw: 0,
     overLine: false,
   },
-  gains: { overseasKrw: 0, domesticKrw: 0, sales: [] },
+  gains: { overseasKrw: 0, domesticKrw: 0, otherKrw: 0, sales: [] },
   overseasTax: { gainKrw: 0, deductionKrw: 0, taxableKrw: 0, percent: 22, estimateKrw: 0 },
   totals: { assetsKrw: 0, debtsKrw: 0, netKrw: 0, uncounted: 0, fixed: 0, other: 0 },
   account: null,

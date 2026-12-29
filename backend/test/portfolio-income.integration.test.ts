@@ -25,6 +25,7 @@ type Summary = {
   gains: {
     overseasKrw: number;
     domesticKrw: number;
+    otherKrw: number;
     sales: { assetName: string; tradedOn: string; currency: string; realizedKrw: number }[];
   };
   overseasTax: {
@@ -45,12 +46,12 @@ test(
     const pool = new Pool({ connectionString: url });
     t.after(() => pool.end());
 
-    const asset = async (call: Call, name: string, currency: 'KRW' | 'USD') =>
+    const asset = async (call: Call, name: string, currency: 'KRW' | 'USD', type = 'stock') =>
       (
         (
           await call(assets, {
             method: 'POST',
-            body: { name, type: 'stock', currency, quantity: '1' },
+            body: { name, type, currency, quantity: '1' },
           })
         ).data['asset'] as { id: number }
       ).id;
@@ -177,6 +178,33 @@ test(
           assert.equal(y2026.overseasTax.estimateKrw, 0);
           assert.deepEqual(y2026.years, [2026, 2025]);
           assert.equal((await call('/api/portfolio/income?year=26')).status, 400);
+        });
+      },
+    );
+
+    await t.test(
+      'a sale of another asset stays out of the overseas gain, the deduction and the tax (#576)',
+      async () => {
+        await resetDatabase(pool);
+        await run(async (call) => {
+          const sell = async (id: number, price: string) => {
+            const trades = [
+              { side: 'buy', tradedOn: '2026-01-05', price: '700' },
+              { side: 'sell', tradedOn: '2026-06-01', price },
+            ];
+            for (const row of trades)
+              await trade(call, id, { ...row, quantity: '10', fxRate: '1000' });
+          };
+          await sell(await asset(call, 'Apple', 'USD'), '1700');
+          await sell(await asset(call, 'Coin', 'USD', 'other'), '100');
+          const result = await summary(call);
+          assert.equal(result.gains.overseasKrw, 10_000_000);
+          assert.equal(result.gains.domesticKrw, 0);
+          assert.equal(result.gains.otherKrw, -6_000_000);
+          assert.equal(result.gains.sales.length, 2);
+          assert.equal(result.overseasTax.gainKrw, 10_000_000);
+          assert.equal(result.overseasTax.taxableKrw, 7_500_000);
+          assert.equal(result.overseasTax.estimateKrw, 1_650_000);
         });
       },
     );
