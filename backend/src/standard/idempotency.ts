@@ -102,6 +102,7 @@ export function schedulePurge(
  * the first request runs and its answer (2xx only) is stored for the user, route and key; a repeat gets that answer
  * again with `Idempotent-Replay: true`, the same key with another body gets 422, and a repeat while the first
  * request still runs gets 409. An answer that is not 2xx is not kept, so the client can fix the request and retry.
+ * A client that disconnects does not stop the handler, so the key stays claimed until the handler answers (#1775).
  */
 export function idempotent(db: IdempotencyDb, options: IdempotencyOptions = {}) {
   const methods = options.methods ?? ['POST'];
@@ -175,9 +176,14 @@ export function idempotent(db: IdempotencyDb, options: IdempotencyOptions = {}) 
       const settle = (status: number, body: unknown) => {
         if (settled) return Promise.resolve();
         settled = true;
-        return (status >= 200 && status < 300 ? store(status, body) : release()).then(
+        const kept = status >= 200 && status < 300;
+        return (kept ? store(status, body) : release()).then(
           () => undefined,
-          () => undefined,
+          (error: unknown) =>
+            console.warn(
+              `idempotency_keys ${kept ? 'store' : 'release'} failed`,
+              error instanceof Error ? error.message : error,
+            ),
         );
       };
       const send = res.json.bind(res);
@@ -185,11 +191,14 @@ export function idempotent(db: IdempotencyDb, options: IdempotencyOptions = {}) 
         void settle(res.statusCode, body).then(() => send(body));
         return res;
       };
-      // An answer without a JSON body (204, or a plain end) and a connection that closed early.
-      res.once('finish', () => void settle(res.statusCode, undefined));
-      res.once('close', () => {
-        if (!res.writableFinished) void settle(500, undefined);
-      });
+      // An answer without a JSON body (204, or a plain end). `end` is wrapped instead of listening to 'finish', which
+      // never comes once the client is gone. 'close' alone settles nothing: Express does not cancel the handler, so its
+      // write can still commit. A handler that never answers leaves the claim to STALE_CLAIM_SECONDS.
+      const end = res.end.bind(res) as (...args: unknown[]) => Response;
+      res.end = ((...args: unknown[]) => {
+        void settle(res.statusCode, undefined);
+        return end(...args);
+      }) as typeof res.end;
       next();
     } catch (cause) {
       next(cause);
