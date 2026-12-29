@@ -17,7 +17,7 @@ export const createBody = z.object({ kind, name }, objectBody);
 export const updateBody = z
   .object(
     {
-      name: name.optional(),
+      name: z.optional(name),
       hidden: z.boolean({ error: 'The hidden flag is not valid' }).optional(),
     },
     objectBody,
@@ -26,7 +26,7 @@ export const updateBody = z
     error: 'Send a new name or a hidden flag',
   });
 export const listQuery = z.object({
-  kind: kind.optional(),
+  kind: z.optional(kind),
   // `visible=true` leaves out hidden categories: the list for a new entry.
   visible: z.enum(['true'], { error: 'visible can only be true' }).optional(),
 });
