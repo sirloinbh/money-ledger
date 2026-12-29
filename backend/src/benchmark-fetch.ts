@@ -64,7 +64,7 @@ export async function runBaseRateFetch(
   } catch (error) {
     const message =
       error instanceof SourceError ? error.message : 'Could not get or save the base rate';
-    log({ event: 'benchmark_fetch_failed', source: baseRateState.source, message });
+    log({ level: 'error', event: 'benchmark_fetch_failed', source: baseRateState.source, message });
     await markFailed(pool, baseRateState.source, baseRateState.scope, message, now).catch(
       () => undefined,
     );
