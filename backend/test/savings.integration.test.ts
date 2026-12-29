@@ -148,8 +148,13 @@ test('installment savings against the real database', { skip: !url }, async (t) 
     await create();
     await generate('2026-11-30');
     const id = must((await pool.query<{ id: number }>('SELECT id FROM ledger_entries')).rows[0]).id;
-    const uncategorized = await call('/api/ledger/entries?uncategorized=true', {}, '2026-11-30');
-    assert.deepEqual(uncategorized.data['entries'], []);
+    // The classify list, and the Uncategorized filter of the entry list with its count (#577).
+    for (const filter of ['uncategorized=true', 'category=none']) {
+      const list = await call(`/api/ledger/entries?${filter}`, {}, '2026-11-30');
+      assert.equal(list.status, 200);
+      assert.deepEqual(list.data['entries'], [], filter);
+      if (filter === 'category=none') assert.equal(list.data['total'], 0);
+    }
     const edit = await call(`/api/ledger/entries/${id}`, {
       method: 'PUT',
       body: {
@@ -174,6 +179,10 @@ test('installment savings against the real database', { skip: !url }, async (t) 
       assert.equal(response.status, 200);
       const text = await response.text();
       assert.ok(!text.includes('Date savings'), text);
+      // The export with the Uncategorized filter agrees with the list: the header only.
+      const none = await fetch(`http://127.0.0.1:${port}/api/ledger/entries/csv?category=none`);
+      assert.equal(none.status, 200);
+      assert.equal((await none.text()).trim().split('\n').length, 1);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
