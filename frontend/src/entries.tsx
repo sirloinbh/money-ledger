@@ -261,7 +261,9 @@ export function EntryManager({ day }: { day?: string } = {}) {
       {adding || editing ? (
         <EntryForm
           presentation="sheet"
-          notice={<Notice id="entry-sheet-notice" notice={notice.notice} />}
+          notice={
+            <Notice id="entry-sheet-notice" notice={notice.notice} className="data-[kind]:mb-2" />
+          }
           recent={recent}
           draft={draft}
           editing={editing}

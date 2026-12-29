@@ -170,7 +170,7 @@ export function EntryForm({
   /** Merchants of the entries already listed, offered as suggestions (#361). */
   merchants: readonly string[];
   dateRef: RefObject<HTMLInputElement | null>;
-  /** Shown inside the sheet, where the notice of the page is covered (sheet only). */
+  /** Shown above the buttons of the sheet, where the notice of the page is covered (sheet only). */
   notice?: ReactNode;
   onChange: (patch: Partial<Draft>) => void;
   onClearInvalid: (field: EntryField) => void;
@@ -420,25 +420,34 @@ export function EntryForm({
         if (!open) (onClose ?? onCancel)();
       }}
       // The footer is a direct child of the scrolling sheet, so it sticks to the bottom edge: Save stays in view.
-      className="[&>[data-slot=dialog-footer]]:sticky [&>[data-slot=dialog-footer]]:bottom-0 [&>[data-slot=dialog-footer]]:z-10 [&>[data-slot=dialog-footer]]:-mx-6 [&>[data-slot=dialog-footer]]:-mb-6 [&>[data-slot=dialog-footer]]:border-t [&>[data-slot=dialog-footer]]:bg-background [&>[data-slot=dialog-footer]]:px-6 [&>[data-slot=dialog-footer]]:py-3"
+      // It sticks inside the sheet's 24px padding, so -bottom-6 takes it to the edge itself (#608).
+      className="[&>[data-slot=dialog-footer]]:sticky [&>[data-slot=dialog-footer]]:-bottom-6 [&>[data-slot=dialog-footer]]:z-10 [&>[data-slot=dialog-footer]]:-mx-6 [&>[data-slot=dialog-footer]]:-mb-6 [&>[data-slot=dialog-footer]]:border-t [&>[data-slot=dialog-footer]]:bg-background [&>[data-slot=dialog-footer]]:px-6 [&>[data-slot=dialog-footer]]:pt-3 [&>[data-slot=dialog-footer]]:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       footer={
-        <div className="flex w-full gap-2 sm:justify-end">
-          <Button type="button" variant="ghost" className="flex-1 sm:flex-none" onClick={onCancel}>
-            Cancel
-          </Button>
-          {/* Stays enabled while saving so focus is kept; the ref ignores a second press. */}
-          <Button
-            type="submit"
-            form={formId}
-            className="flex-1 sm:flex-none"
-            aria-busy={busy || undefined}
-          >
-            {busy ? 'Saving…' : editing ? 'Save changes' : 'Save'}
-          </Button>
+        <div className="w-full">
+          {/* #608 The answer to Save shows beside it: above the form it was scrolled out of view on a phone. */}
+          {notice}
+          <div className="flex gap-2 sm:justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              className="flex-1 sm:flex-none"
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+            {/* Stays enabled while saving so focus is kept; the ref ignores a second press. */}
+            <Button
+              type="submit"
+              form={formId}
+              className="flex-1 sm:flex-none"
+              aria-busy={busy || undefined}
+            >
+              {busy ? 'Saving…' : editing ? 'Save changes' : 'Save'}
+            </Button>
+          </div>
         </div>
       }
     >
-      {notice}
       {form}
     </ResponsiveModal>
   );
