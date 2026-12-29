@@ -191,7 +191,9 @@ test('finishes, reopens and deletes a goal (delete asks first)', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete Emergency fund' }));
   expect(requests.some((request) => request.method === 'DELETE')).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm delete Emergency fund' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+  );
   expect(await screen.findByText('There are no goals yet.')).toBeInTheDocument();
 });
 
@@ -223,4 +225,90 @@ test('a failed background refresh keeps an open form and what was typed (#582)',
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(screen.queryByText('Could not load the goals.')).toBeNull());
   expect(name).toHaveValue('New laptop');
+});
+
+/** Presses a button the way a keyboard does: it has the focus first. */
+const press = (name: string | RegExp, area: HTMLElement = document.body) => {
+  const button = within(area).getByRole('button', { name });
+  button.focus();
+  fireEvent.click(button);
+};
+
+test('the focus follows a form that opens, is cancelled and is saved (#592)', async () => {
+  show();
+  await screen.findByText('Emergency fund');
+  press('Edit Emergency fund');
+  expect(screen.getByLabelText('Name')).toHaveFocus();
+  press('Cancel');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Edit Emergency fund' })).toHaveFocus(),
+  );
+
+  press('Add goal');
+  expect(screen.getByLabelText('Name')).toHaveFocus();
+  press('Cancel');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add goal' })).toHaveFocus());
+
+  // While the save runs its button keeps the focus, and a second press or a Cancel does nothing.
+  press('Edit Emergency fund');
+  let answer = () => {};
+  const real = vi.mocked(fetch).getMockImplementation()!;
+  const patches = vi.fn();
+  vi.mocked(fetch).mockImplementation((url, init) => {
+    if (init?.method !== 'PATCH') return real(url, init);
+    patches();
+    return new Promise((resolve) => {
+      answer = () => resolve(real(url, init));
+    });
+  });
+  press('Save');
+  const save = screen.getByRole('button', { name: 'Save' });
+  await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+  expect(save).toHaveFocus();
+  fireEvent.click(save);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(patches).toHaveBeenCalledTimes(1);
+  expect(save).toBeInTheDocument();
+  answer();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Edit Emergency fund' })).toHaveFocus(),
+  );
+});
+
+test('delete: Cancel and a failure keep the button, a success moves the focus to the title (#592)', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {}); // the dialog logs the failure
+  show();
+  await screen.findByText('Emergency fund');
+  const confirm = async (name: string) => press(name, await screen.findByRole('dialog'));
+  const row = () => screen.getByRole('button', { name: 'Delete Emergency fund' });
+  press('Delete Emergency fund');
+  await confirm('Cancel');
+  await waitFor(() => expect(row()).toHaveFocus());
+
+  const real = vi.mocked(fetch).getMockImplementation()!;
+  let fail = true;
+  vi.mocked(fetch).mockImplementation((url, init) => {
+    if (init?.method !== 'DELETE') return real(url, init);
+    if (fail) return json({ error: 'Try later' }, 500);
+    goals = [];
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+  press('Delete Emergency fund');
+  await confirm('Delete');
+  await waitFor(() =>
+    expect(document.getElementById('goals-notice')).toHaveTextContent('Try later'),
+  );
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    ).not.toHaveAttribute('aria-disabled'),
+  );
+  await confirm('Cancel');
+  await waitFor(() => expect(row()).toHaveFocus());
+
+  fail = false;
+  press('Delete Emergency fund');
+  await confirm('Delete');
+  await waitFor(() => expect(screen.queryByText('Emergency fund')).toBeNull());
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Savings goals' })).toHaveFocus());
 });

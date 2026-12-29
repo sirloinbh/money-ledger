@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { findLive } from './test/live';
@@ -152,4 +152,102 @@ test('asks for a debt asset first when there is none', async () => {
   expect(
     screen.getByText(/Add a debt asset in won on the Portfolio page first/),
   ).toBeInTheDocument();
+});
+
+/** Presses a button the way a keyboard does: it has the focus first. */
+const press = (name: string | RegExp, area: HTMLElement = document.body) => {
+  const button = within(area).getByRole('button', { name });
+  button.focus();
+  fireEvent.click(button);
+};
+
+test('the focus follows a form that opens, is cancelled and is saved (#592)', async () => {
+  renderWithQuery(<LoanManager />);
+  await screen.findByText('Home loan');
+  press('Edit Home loan');
+  expect(screen.getByLabelText('Name')).toHaveFocus();
+  press('Cancel');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Home loan' })).toHaveFocus());
+
+  press('Add loan');
+  expect(screen.getByLabelText('Name')).toHaveFocus();
+  press('Cancel');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add loan' })).toHaveFocus());
+
+  // While the save runs its button keeps the focus, and a second press or a Cancel does nothing.
+  press('Edit Home loan');
+  let answer = () => {};
+  const real = vi.mocked(fetch).getMockImplementation()!;
+  const patches = vi.fn();
+  vi.mocked(fetch).mockImplementation((url, init) => {
+    if (init?.method !== 'PATCH') return real(url, init);
+    patches();
+    return new Promise((resolve) => {
+      answer = () => resolve(real(url, init));
+    });
+  });
+  press('Save');
+  const save = screen.getByRole('button', { name: 'Save' });
+  await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+  expect(save).toHaveFocus();
+  fireEvent.click(save);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(patches).toHaveBeenCalledTimes(1);
+  expect(save).toBeInTheDocument();
+  answer();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Home loan' })).toHaveFocus());
+});
+
+test('remove: Cancel and a failure keep the button, a success moves the focus to the title (#592)', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {}); // the dialog logs the failure
+  renderWithQuery(<LoanManager />);
+  await screen.findByText('Home loan');
+  const confirm = async (name: string) => press(name, await screen.findByRole('dialog'));
+  const row = () => screen.getByRole('button', { name: 'Remove Home loan' });
+  press('Remove Home loan');
+  await confirm('Cancel');
+  await waitFor(() => expect(row()).toHaveFocus());
+
+  const real = vi.mocked(fetch).getMockImplementation()!;
+  let fail = true;
+  vi.mocked(fetch).mockImplementation((url, init) => {
+    if (init?.method !== 'DELETE') return real(url, init);
+    if (fail) return json({ error: 'Try later' }, 500);
+    loans = [];
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+  press('Remove Home loan');
+  await confirm('Remove');
+  await waitFor(() =>
+    expect(document.getElementById('loans-notice')).toHaveTextContent('Try later'),
+  );
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }),
+    ).not.toHaveAttribute('aria-disabled'),
+  );
+  await confirm('Cancel');
+  await waitFor(() => expect(row()).toHaveFocus());
+
+  fail = false;
+  press('Remove Home loan');
+  await confirm('Remove');
+  await waitFor(() => expect(screen.queryByText('Home loan')).toBeNull());
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Loans' })).toHaveFocus());
+});
+
+test('the focus follows the correction of a month (#592)', async () => {
+  renderWithQuery(<LoanManager />);
+  await screen.findByText('Home loan');
+  const opener = () => screen.getByRole('button', { name: 'Correct November 2026 of Home loan' });
+  press('Correct November 2026 of Home loan');
+  expect(screen.getByLabelText('Interest (KRW)')).toHaveFocus();
+  press('Cancel');
+  await waitFor(() => expect(opener()).toHaveFocus());
+
+  press('Correct November 2026 of Home loan');
+  fireEvent.change(screen.getByLabelText('Interest (KRW)'), { target: { value: '4600' } });
+  fireEvent.change(screen.getByLabelText('Principal paid (KRW)'), { target: { value: '80000' } });
+  press('Save');
+  await waitFor(() => expect(opener()).toHaveFocus());
 });

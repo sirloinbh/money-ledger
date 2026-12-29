@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 
 import { MAX_WON_TEXT } from '../../../shared/contract';
 import { Button } from '../components/ui/button';
@@ -43,6 +43,10 @@ export function LoanForm({
   }));
   const [invalid, setInvalid] = useState<keyof LoanDraft | undefined>(undefined);
   const prefix = loan ? `loan-${loan.id}` : 'loan-new';
+  // The form took the place of the button that opened it.
+  useEffect(() => {
+    document.getElementById(`${prefix}-name`)?.focus();
+  }, [prefix]);
   const change = (next: Partial<LoanDraft>) => {
     setInvalid(undefined);
     setDraft((current) => ({ ...current, ...next }));
@@ -57,6 +61,7 @@ export function LoanForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     const refuse = (key: keyof LoanDraft, message: string) => {
       setInvalid(key);
       onInvalid(message);
@@ -180,10 +185,17 @@ export function LoanForm({
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" aria-disabled={saving || undefined}>
           {loan ? 'Save' : 'Add'}
         </Button>
-        <Button type="button" variant="ghost" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-disabled={saving || undefined}
+          onClick={() => {
+            if (!saving) onCancel();
+          }}
+        >
           Cancel
         </Button>
       </div>

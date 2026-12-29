@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 
 import { MAX_WON_TEXT } from '../../../shared/contract';
 import { Button } from '../components/ui/button';
@@ -43,6 +43,10 @@ export function SavingsForm({
   }));
   const [invalid, setInvalid] = useState<keyof SavingsDraft | undefined>(undefined);
   const prefix = account ? `savings-${account.id}` : 'savings-new';
+  // The form took the place of the button that opened it.
+  useEffect(() => {
+    document.getElementById(`${prefix}-name`)?.focus();
+  }, [prefix]);
   const change = (next: Partial<SavingsDraft>) => {
     setInvalid(undefined);
     setDraft((current) => ({ ...current, ...next }));
@@ -55,6 +59,7 @@ export function SavingsForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     const refuse = (key: keyof SavingsDraft, message: string) => {
       setInvalid(key);
       onInvalid(message);
@@ -204,10 +209,17 @@ export function SavingsForm({
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" aria-disabled={saving || undefined}>
           {account ? 'Save' : 'Add'}
         </Button>
-        <Button type="button" variant="ghost" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-disabled={saving || undefined}
+          onClick={() => {
+            if (!saving) onCancel();
+          }}
+        >
           Cancel
         </Button>
       </div>

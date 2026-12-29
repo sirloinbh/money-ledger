@@ -15,6 +15,7 @@ import { useNotice } from '../lib/use-notice';
 import { portfolioKeys } from '../portfolio-query';
 import { refreshReads } from '../query-reads';
 import { monthLabel } from '../trend-series';
+import { useFormFocus } from '../use-form-focus';
 import { LoanForm } from './form';
 import { Loan, loansPath } from './model';
 import { LoanRow } from './row';
@@ -36,6 +37,7 @@ export function LoanManager() {
   const [form, setForm] = useState<'new' | number | undefined>(undefined);
   const [correcting, setCorrecting] = useState<number | undefined>(undefined);
   const [saving, setSaving] = useState(false);
+  const { title, focusOpener } = useFormFocus();
   const notice = useNotice();
   const { error: showError, status: showStatus, clear } = notice;
   const key = useCreateKey();
@@ -62,16 +64,37 @@ export function LoanManager() {
     }
   };
 
+  const closeForm = () => {
+    if (form === undefined) return;
+    setForm(undefined);
+    focusOpener(`loan-${form}-open`);
+  };
+
+  const closeCorrection = (id: number) => {
+    setCorrecting(undefined);
+    focusOpener(`loan-${id}-correct`);
+  };
+
   const loans = list.data?.loans;
   const failed = list.isError && !list.isFetching;
   return (
     <section aria-labelledby="loans-title" className="flex flex-col gap-4">
-      <h2 id="loans-title">Loans</h2>
+      <h2 id="loans-title" ref={title} tabIndex={-1} className="outline-none">
+        Loans
+      </h2>
       <Notice id="loans-notice" notice={notice.notice} />
       {failed ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-body-sm text-muted-foreground">Could not load the loans.</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void list.refetch()}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              title.current?.focus();
+              void list.refetch();
+            }}
+          >
             Try again
           </Button>
         </div>
@@ -101,20 +124,21 @@ export function LoanManager() {
                         loan={loan}
                         debts={debts}
                         saving={saving}
-                        onCancel={() => setForm(undefined)}
+                        onCancel={closeForm}
                         onInvalid={(message) => showError(message)}
                         onSave={async (body) => {
                           const saved = await run(
                             { path: `${loansPath}/${loan.id}`, method: 'PATCH', body },
                             `${loan.name} updated. It applies to months added from now on`,
                           );
-                          if (saved) setForm(undefined);
+                          if (saved) closeForm();
                         }}
                       />
                     ) : (
                       <LoanRow
                         loan={loan}
                         disabled={saving}
+                        titleRef={title}
                         correcting={correcting === loan.id}
                         onEdit={() => {
                           clear();
@@ -126,7 +150,7 @@ export function LoanManager() {
                           setForm(undefined);
                           setCorrecting(loan.id);
                         }}
-                        onCorrectCancel={() => setCorrecting(undefined)}
+                        onCorrectCancel={() => closeCorrection(loan.id)}
                         onCorrect={async (month, interest, principal) => {
                           const saved = await run(
                             {
@@ -136,7 +160,7 @@ export function LoanManager() {
                             },
                             `${loan.name} ${monthLabel(month)} corrected`,
                           );
-                          if (saved) setCorrecting(undefined);
+                          if (saved) closeCorrection(loan.id);
                         }}
                         onDelete={() =>
                           run(
@@ -155,19 +179,22 @@ export function LoanManager() {
               <LoanForm
                 debts={debts}
                 saving={saving}
-                onCancel={() => setForm(undefined)}
+                onCancel={closeForm}
                 onInvalid={(message) => showError(message)}
                 onSave={async (body) => {
                   const saved = await run({ path: loansPath, body }, `${body.name} added`);
-                  if (saved) setForm(undefined);
+                  if (saved) closeForm();
                 }}
               />
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
+                  id="loan-new-open"
                   type="button"
                   variant="outline"
+                  aria-disabled={saving || undefined}
                   onClick={() => {
+                    if (saving) return;
                     clear();
                     setCorrecting(undefined);
                     setForm('new');

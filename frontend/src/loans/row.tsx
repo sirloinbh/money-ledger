@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type RefObject, useEffect, useState } from 'react';
 
 import { MAX_WON_TEXT } from '../../../shared/contract';
 import {
@@ -12,9 +12,9 @@ import {
 } from '../components/table/table';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import { DeleteRowButton } from '../delete-row-button';
 import { formatWon } from '../format';
 import { monthLabel } from '../trend-series';
 import { Loan, parseWon, previewRows, repaymentLabels } from './model';
@@ -22,6 +22,7 @@ import { Loan, parseWon, previewRows, repaymentLabels } from './model';
 export function LoanRow({
   loan,
   disabled,
+  titleRef,
   correcting,
   onEdit,
   onCorrectOpen,
@@ -32,6 +33,8 @@ export function LoanRow({
 }: {
   loan: Loan;
   disabled: boolean;
+  /** The section title: takes the focus when this row is removed. */
+  titleRef: RefObject<HTMLElement | null>;
   correcting: boolean;
   onEdit: () => void;
   onCorrectOpen: () => void;
@@ -47,9 +50,13 @@ export function LoanRow({
   const rows = showAll ? loan.schedule : loan.schedule.slice(0, previewRows);
   const next = loan.schedule[0];
 
+  useEffect(() => {
+    if (correcting) document.getElementById(`loan-${loan.id}-interest`)?.focus();
+  }, [correcting, loan.id]);
+
   const correct = async (event: FormEvent) => {
     event.preventDefault();
-    if (!latest) return;
+    if (!latest || disabled) return;
     const interestWon = parseWon(interest);
     const principalWon = parseWon(principal);
     if (interestWon === undefined || principalWon === undefined) {
@@ -94,44 +101,39 @@ export function LoanRow({
         <div className="flex flex-wrap gap-2">
           {latest ? (
             <Button
+              id={`loan-${loan.id}-correct`}
               type="button"
               size="sm"
               variant="outline"
-              disabled={disabled}
+              aria-disabled={disabled || undefined}
               aria-label={`Correct ${monthLabel(latest.month)} of ${loan.name}`}
-              onClick={onCorrectOpen}
+              onClick={() => {
+                if (!disabled) onCorrectOpen();
+              }}
             >
               Correct {monthLabel(latest.month)}
             </Button>
           ) : null}
           <Button
+            id={`loan-${loan.id}-open`}
             type="button"
             size="sm"
             variant="outline"
-            disabled={disabled}
+            aria-disabled={disabled || undefined}
             aria-label={`Edit ${loan.name}`}
-            onClick={onEdit}
+            onClick={() => {
+              if (!disabled) onEdit();
+            }}
           >
             Edit
           </Button>
-          <ConfirmDialog
-            title={`Remove ${loan.name}?`}
+          <DeleteRowButton
+            name={loan.name}
+            verb="Remove"
             description="The schedule is removed. The entries it added and the debt asset stay as they are."
-            confirmLabel="Remove"
-            onConfirm={async () => {
-              if (!(await onDelete())) throw new Error('Could not remove the loan');
-            }}
-            trigger={
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={disabled}
-                aria-label={`Remove ${loan.name}`}
-              >
-                Remove
-              </Button>
-            }
+            disabled={disabled}
+            titleRef={titleRef}
+            onDelete={onDelete}
           />
         </div>
       </div>
@@ -170,10 +172,17 @@ export function LoanRow({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={disabled}>
+            <Button type="submit" aria-disabled={disabled || undefined}>
               Save
             </Button>
-            <Button type="button" variant="ghost" onClick={onCorrectCancel}>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-disabled={disabled || undefined}
+              onClick={() => {
+                if (!disabled) onCorrectCancel();
+              }}
+            >
               Cancel
             </Button>
           </div>

@@ -11,7 +11,7 @@
   - No result: the kit `EmptyState` `No entries match the filters.` with a `Clear filters` button (every date, no other filter). Without any filter, or on the day log, it says `No entries yet` and has no button.
   - Delete no longer opens a confirm dialog; Edit and Delete stay visible on every row. The page buttons, the dimmed list and `aria-busy` while the next page loads are unchanged.
 - `frontend/src/use-undo-delete.ts` (new): a delete hides the row and shows a toast (`Entry deleted`, `Undo`, 5 s). Undo inside that time sends no DELETE. After it the DELETE is sent, one after another when there are several, and the list reloads. Leaving the page (unmount) or `pagehide` sends every pending DELETE at once. A failed DELETE shows the error and the row comes back.
-- `frontend/src/entries.tsx`: uses the hook; the focus goes to the section title when a delete starts; the count ignores hidden rows; the delete waits for a save in flight.
+- `frontend/src/entries.tsx`: uses the hook; the focus goes to the section title when a delete starts (without scrolling to it since #586); the count ignores hidden rows; the delete waits for a save in flight.
 - `frontend/src/entry-model.ts`: `groupByDay`.
 - Tests: `entry-list.test.tsx` (new: grouping, skeleton, empty states, busy, buttons), `entries.test.tsx` (delete hides and sends after the time, Undo sends no DELETE with fake timers, flush on unmount, two deletes in order, focus, delete blocks a save, reload-failure note), `entry-model.test.ts`.
 

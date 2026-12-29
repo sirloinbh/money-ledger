@@ -1,19 +1,23 @@
+import type { RefObject } from 'react';
 import { Link } from 'react-router';
 
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { ConfirmDialog } from '../components/ui/confirm-dialog';
+import { DeleteRowButton } from '../delete-row-button';
 import { formatWon } from '../format';
 import { Account, interestLabels } from './model';
 
 export function SavingsRow({
   account,
   disabled,
+  titleRef,
   onEdit,
   onDelete,
 }: {
   account: Account;
   disabled: boolean;
+  /** The section title: takes the focus when this row is removed. */
+  titleRef: RefObject<HTMLElement | null>;
   onEdit: () => void;
   onDelete: () => Promise<boolean>;
 }) {
@@ -62,33 +66,25 @@ export function SavingsRow({
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
+          id={`savings-${account.id}-open`}
           type="button"
           size="sm"
           variant="outline"
-          disabled={disabled}
+          aria-disabled={disabled || undefined}
           aria-label={`Edit ${account.name}`}
-          onClick={onEdit}
+          onClick={() => {
+            if (!disabled) onEdit();
+          }}
         >
           Edit
         </Button>
-        <ConfirmDialog
-          title={`Remove ${account.name}?`}
+        <DeleteRowButton
+          name={account.name}
+          verb="Remove"
           description="The schedule is removed. The deposit entries, the interest income and the cash asset stay as they are."
-          confirmLabel="Remove"
-          onConfirm={async () => {
-            if (!(await onDelete())) throw new Error('Could not remove the savings account');
-          }}
-          trigger={
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={disabled}
-              aria-label={`Remove ${account.name}`}
-            >
-              Remove
-            </Button>
-          }
+          disabled={disabled}
+          titleRef={titleRef}
+          onDelete={onDelete}
         />
       </div>
     </div>
