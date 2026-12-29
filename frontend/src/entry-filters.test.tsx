@@ -45,6 +45,18 @@ describe('filter helpers', () => {
     });
   });
 
+  test('without a period the list is the month of the other ledger tabs (#588)', () => {
+    const read = (search: string) => readFilters(new URLSearchParams(search), '2026-12-03');
+    expect(read('month=2026-10')).toMatchObject({ from: '2026-10-01', to: '2026-10-31' });
+    // A period of its own wins, an empty one too; a month the server would refuse is this month.
+    expect(read('month=2026-10&from=2026-09-01&to=2026-09-30')).toMatchObject({
+      from: '2026-09-01',
+      to: '2026-09-30',
+    });
+    expect(read('month=2026-10&from=&to=')).toMatchObject({ from: '', to: '' });
+    expect(read('month=2026-13')).toMatchObject({ from: '2026-12-01', to: '2026-12-31' });
+  });
+
   test('the address keeps an empty period, the API query leaves it out', () => {
     const filters = {
       from: '',
@@ -476,9 +488,9 @@ function MonthButton() {
   );
 }
 
-test('changing the summary month (#40) keeps what is typed in the filter form', async () => {
+test('changing the summary month (#40) keeps what is typed when the list has its own period', async () => {
   renderWithQuery(
-    <MemoryRouter initialEntries={['/ledger']}>
+    <MemoryRouter initialEntries={['/ledger?from=2026-11-01&to=2026-11-30']}>
       <EntryManager />
       <MonthButton />
       <Address />

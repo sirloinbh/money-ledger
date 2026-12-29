@@ -1,6 +1,5 @@
 import { Scale, TrendingDown, TrendingUp } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
 
 import { categoryLabel } from './category-label';
 import { ChartBoundary } from './chart-boundary';
@@ -16,16 +15,14 @@ import {
 } from './components/table/table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { shiftMonth } from './entry-filters-state';
 import { formatWon } from './format';
 import { lazyChart } from './lazy-chart';
 import { ledgerKeys, usePagedRead } from './ledger-query';
-import { serviceToday } from './lib/format';
 import { ICON_SIZE } from './lib/icons';
 import { cn } from './lib/utils';
+import { MonthStepper } from './month-stepper';
 import { changeOf } from './summary-change';
-import { readSummaryMonth } from './summary-month';
-import { monthLabel } from './trend-series';
+import { useSummaryMonth } from './use-summary-month';
 import { type Flow, waterfallSteps } from './waterfall-model';
 
 // #40 One month at a glance: income, expense, balance, and the expense by category as a horizontal bar chart
@@ -63,9 +60,7 @@ const waterfall = lazyChart(() =>
 
 /** The totals reload by themselves when entries or categories change elsewhere on the page (`ledgerKey`, #213). */
 export function MonthlySummary() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const today = serviceToday();
-  const month = readSummaryMonth(searchParams, today);
+  const { month, goMonth } = useSummaryMonth();
   const {
     query,
     data: summary,
@@ -74,14 +69,6 @@ export function MonthlySummary() {
   // Bumped by Try again so a chart that failed to load is tried again.
   const [attempt, setAttempt] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
-
-  const goMonth = (next: string) =>
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
-      if (next === today.slice(0, 7)) params.delete('month');
-      else params.set('month', next);
-      return params;
-    });
 
   // While another month loads, the previous one stays dimmed so the buttons and focus hold. If that load
   // fails, the previous month is not shown at all: under the new month's name it would read as its numbers.
@@ -100,29 +87,7 @@ export function MonthlySummary() {
         <h2 id="summary-title" ref={title} tabIndex={-1} className="outline-none">
           Monthly summary
         </h2>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label="Summary previous month"
-            onClick={() => goMonth(shiftMonth(month, -1))}
-          >
-            Previous month
-          </Button>
-          <p aria-live="polite" className="min-w-24 text-center text-body-sm font-medium">
-            {monthLabel(month)}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label="Summary next month"
-            onClick={() => goMonth(shiftMonth(month, 1))}
-          >
-            Next month
-          </Button>
-        </div>
+        <MonthStepper label="Summary" month={month} onChange={goMonth} />
       </div>
       {failed ? (
         <div className="flex flex-wrap items-center gap-2">

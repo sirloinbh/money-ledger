@@ -29,6 +29,8 @@ export const ledgerKeys = {
   rules: () => apiKey(ledgerPath, 'rules'),
   /** One page of the entry list; `query` is the list's query string (filters and page). */
   entries: (query: string) => apiKey(ledgerPath, 'entries', 'list', query),
+  /** #587 The newest entries of any date, for the suggestions of the entry form. */
+  recentEntries: () => apiKey(ledgerPath, 'entries', 'recent'),
   fixedCosts: (month: string) => apiKey(ledgerPath, 'fixed-costs', month),
   /** #389 The loans with their paid months and the schedule left. */
   loans: () => apiKey(ledgerPath, 'loans'),

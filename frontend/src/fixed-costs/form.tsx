@@ -6,12 +6,12 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NativeSelect } from '../components/ui/native-select';
+import { serviceToday } from '../lib/format';
 import { Category, Draft, FixedCost, parseWon, presets, SaveBody } from './model';
 
 export function FixedCostForm({
   item,
   categories,
-  month,
   saving,
   onCancel,
   onSave,
@@ -19,7 +19,6 @@ export function FixedCostForm({
 }: {
   item?: FixedCost;
   categories: Category[];
-  month: string;
   saving: boolean;
   onCancel: () => void;
   onSave: (body: SaveBody) => Promise<void>;
@@ -31,7 +30,8 @@ export function FixedCostForm({
     amount: item ? String(item.amount) : '',
     variable: item?.variable ?? false,
     dayOfMonth: item ? String(item.dayOfMonth) : '',
-    startMonth: item?.startMonth ?? month,
+    // #588 Always the current month: every month since the start gets an entry, so the month shown must not leak in.
+    startMonth: item?.startMonth ?? serviceToday().slice(0, 7),
   }));
   const [invalid, setInvalid] = useState<keyof Draft | undefined>(undefined);
   // The preset whose default category is not there (renamed or hidden).

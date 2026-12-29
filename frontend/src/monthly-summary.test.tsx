@@ -99,19 +99,19 @@ test('this month in Seoul: the totals, the chart, and the same values in a table
   ]);
 });
 
-test('the month buttons move the summary and keep the list filters in the address', async () => {
-  show('/ledger?from=2026-10-01&to=2026-10-31&kind=expense');
+test('the month buttons move the summary and drop only the period and page of the entry list (#588)', async () => {
+  show('/ledger?from=2026-08-01&to=2026-08-31&kind=expense&page=2');
   await screen.findByRole('table');
   fireEvent.click(screen.getByRole('button', { name: 'Summary previous month' }));
   expect(await screen.findByText('There is no expense this month.')).toBeInTheDocument();
   expect(screen.getByText('October 2026')).toBeInTheDocument();
   expect(urls.at(-1)).toBe('/api/ledger/summary?month=2026-10');
-  expect(address()).toBe('?from=2026-10-01&to=2026-10-31&kind=expense&month=2026-10');
+  expect(address()).toBe('?kind=expense&month=2026-10');
 
   // Back on this month the address does not need the month.
   fireEvent.click(screen.getByRole('button', { name: 'Summary next month' }));
   await screen.findByRole('table');
-  expect(address()).toBe('?from=2026-10-01&to=2026-10-31&kind=expense');
+  expect(address()).toBe('?kind=expense');
 });
 
 test('the month in the address survives a reload; a month the server would refuse is this month', async () => {

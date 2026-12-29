@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { findLive } from './test/live';
 import { renderWithQuery, testQueryClient } from './test/query';
@@ -107,6 +107,8 @@ function fakeApi() {
 // A fresh module for each test, so "add the due entries once per page load" starts again.
 let FixedCostManager: typeof import('./fixed-costs').FixedCostManager;
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-03T03:00:00Z'));
   items = [rent, power];
   added = 0;
   requests = [];
@@ -120,6 +122,10 @@ beforeEach(async () => {
   fakeApi();
   vi.resetModules();
   ({ FixedCostManager } = await import('./fixed-costs'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** Moves the page to another month, like the month picker does. */
@@ -198,13 +204,15 @@ test('an estimate is confirmed with the actual amount', async () => {
   expect(testQueryClient().getQueryState(otherRead)?.isInvalidated).toBe(true);
 });
 
-test('a preset fills the form and the new item is sent with this month as the start', async () => {
+test('a preset fills the form and the new item starts in the current month, not the month shown (#588)', async () => {
   show();
   await list();
   fireEvent.click(screen.getByRole('button', { name: 'Add fixed cost' }));
   const form = screen.getByRole('form', { name: 'New fixed cost' });
   fireEvent.click(within(form).getByRole('button', { name: 'Phone' }));
   expect(within(form).getByLabelText('Name')).toHaveValue('Phone');
+  // The page shows November; today is in December.
+  expect(within(form).getByLabelText('Start month')).toHaveValue('2026-12');
   expect(within(form).getByLabelText('Category')).toHaveValue('4');
   expect(within(form).getByRole('checkbox')).toBeChecked();
   fireEvent.change(within(form).getByLabelText('First estimate (KRW)'), {
@@ -223,7 +231,7 @@ test('a preset fills the form and the new item is sent with this month as the st
         amount: 65_000,
         variable: true,
         dayOfMonth: 25,
-        startMonth: '2026-11',
+        startMonth: '2026-12',
       },
     },
   ]);
@@ -358,4 +366,20 @@ test('an item in a hidden category says no entries are added', async () => {
   expect(item).toHaveTextContent(
     'No entries are added while Housing is hidden. Choose another category or show it again.',
   );
+});
+
+test('the month changes on the tab itself, but not while a form is open (#588)', async () => {
+  show();
+  await list();
+  fireEvent.click(screen.getByRole('button', { name: 'Fixed costs previous month' }));
+  expect(await screen.findByText('Spending in October 2026')).toBeInTheDocument();
+  expect(requests.at(-1)?.url).toBe('/api/ledger/fixed-costs?month=2026-10');
+
+  const next = screen.getByRole('button', { name: 'Fixed costs next month' });
+  fireEvent.click(screen.getByRole('button', { name: 'Add fixed cost' }));
+  expect(next).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(next).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm Electricity amount' }));
+  expect(next).toBeDisabled();
 });

@@ -167,6 +167,11 @@ export function dayBefore(day: string) {
   return date.toISOString().slice(0, 10);
 }
 
+/** The merchants of `entries`, each once, in the order they come (#361). */
+export const merchantsOf = (entries: readonly { merchant: string }[]) => [
+  ...new Set(entries.map((entry) => entry.merchant).filter(Boolean)),
+];
+
 /** Up to `limit` visible categories among `choices` used by the newest entries (newest first), most recent first. */
 export function recentCategories(
   entries: readonly { categoryId: number | null }[],

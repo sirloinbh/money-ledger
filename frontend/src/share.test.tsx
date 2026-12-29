@@ -20,6 +20,7 @@ vi.mock('./lib/share-target', () => ({
 const health = { state: 'ok', today: '2026-12-05' } as const;
 let requests: { method: string; url: string; type?: string | undefined; body: unknown }[];
 let photoFails: boolean;
+let latest: { id: number; categoryId: number; merchant: string }[];
 
 const share = (patch: Partial<Share> = {}): Share => ({
   title: '',
@@ -42,6 +43,7 @@ beforeEach(() => {
   taken.calls = 0;
   requests = [];
   photoFails = false;
+  latest = [];
   URL.createObjectURL = vi.fn(() => 'blob:preview');
   URL.revokeObjectURL = vi.fn();
   vi.stubGlobal(
@@ -59,6 +61,15 @@ beforeEach(() => {
                 { id: 1, kind: 'expense', name: 'Food', hidden: false },
                 { id: 2, kind: 'expense', name: 'Household', hidden: false },
               ],
+            }),
+          ),
+        );
+      if (method === 'GET' && url === '/api/ledger/entries?page=1&size=100')
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              entries: latest,
+              total: latest.length,
             }),
           ),
         );
@@ -196,4 +207,15 @@ test('explains a share the service worker could not read', async () => {
   taken.share = share({ failed: true, combined: '' });
   open();
   expect(await screen.findByText(/The share could not be read/)).toBeTruthy();
+});
+
+test('offers the merchants and categories of the latest entries (#587)', async () => {
+  latest = [{ id: 1, categoryId: 2, merchant: 'Neighborhood bakery' }];
+  taken.share = share();
+  open();
+  expect(await screen.findByRole('group', { name: 'Recent' })).toHaveTextContent('Household');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Merchant' }), {
+    target: { value: 'Neigh' },
+  });
+  expect(await screen.findByRole('option', { name: 'Neighborhood bakery' })).toBeInTheDocument();
 });

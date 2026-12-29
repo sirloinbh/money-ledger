@@ -15,6 +15,7 @@ import {
   useEntryCategories,
   useEntryListing,
   useFilterCleanup,
+  useRecentEntries,
 } from './entry-hooks';
 import { EntryList } from './entry-list';
 import {
@@ -26,6 +27,7 @@ import {
   type Entry,
   entryLabel,
   entryRequest,
+  merchantsOf,
   pageSize,
   recentCategories,
   sameDraft,
@@ -117,10 +119,14 @@ export function EntryManager({ day }: { day?: string } = {}) {
     draft,
     editing?.categoryId,
   );
-  // #361: merchants of the listed entries, newest first, offered while typing a merchant.
-  const merchants = [...new Set((entries ?? []).map((entry) => entry.merchant).filter(Boolean))];
-  // #454: the categories of the newest entries come first in the category picker.
-  const recent = recentCategories(entries ?? [], choices);
+  // #587: the newest entries of any date come first, then the listed ones: the day log lists one day, which is empty
+  // before its first entry.
+  const newest = useRecentEntries(adding || editing !== undefined);
+  const known = [...newest, ...(entries ?? [])];
+  // #361: their merchants are offered while typing a merchant.
+  const merchants = merchantsOf(known);
+  // #454: their categories come first in the category picker.
+  const recent = recentCategories(known, choices);
   const change = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
 
   const startEdit = (entry: Entry) => {

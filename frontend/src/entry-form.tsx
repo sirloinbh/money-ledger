@@ -167,7 +167,7 @@ export function EntryForm({
   /** The chosen category is no longer offered and must be chosen again. */
   stale: boolean;
   categoryId: string;
-  /** Merchants of the entries already listed, offered as suggestions (#361). */
+  /** Merchants of the latest entries, offered as suggestions (#361). */
   merchants: readonly string[];
   dateRef: RefObject<HTMLInputElement | null>;
   /** Shown above the buttons of the sheet, where the notice of the page is covered (sheet only). */

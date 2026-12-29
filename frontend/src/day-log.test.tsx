@@ -83,3 +83,27 @@ test('a bad date in the address shows today', () => {
   show('?date=2026-02-30');
   expect(screen.getByLabelText('Day')).toHaveValue('2026-11-27');
 });
+
+test('a day without entries offers the merchants and categories of earlier days (#587)', async () => {
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
+  vi.mocked(fetch).mockImplementation((input, init) => {
+    const url = input as string;
+    if (url === '/api/ledger/categories')
+      return json({ categories: [{ id: 1, kind: 'expense', name: 'Food', hidden: false }] });
+    // Only the read without a day knows the entry of an earlier day.
+    if (url === '/api/ledger/entries?page=1&size=100')
+      return json({
+        entries: [{ id: 1, date: '2026-11-20', categoryId: 1, merchant: 'Neighborhood bakery' }],
+        total: 1,
+      });
+    return answer(input, init);
+  });
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Add entry' }));
+  expect(await screen.findByRole('group', { name: 'Recent' })).toHaveTextContent('Food');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Merchant' }), {
+    target: { value: 'Neigh' },
+  });
+  expect(await screen.findByRole('option', { name: 'Neighborhood bakery' })).toBeInTheDocument();
+});

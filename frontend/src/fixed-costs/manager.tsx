@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
 
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -9,11 +8,11 @@ import { addDueOnce, fixedCostsPath } from '../fixed-costs-api';
 import { formatWon } from '../format';
 import { ledgerKeys, refreshLedger } from '../ledger-query';
 import { type RequestError, requestJson } from '../lib/api';
-import { serviceToday } from '../lib/format';
 import { type ApiRequest, useApiMutation, useApiQuery } from '../lib/query';
 import { useNotice } from '../lib/use-notice';
-import { readSummaryMonth } from '../summary-month';
+import { MonthStepper } from '../month-stepper';
 import { monthLabel } from '../trend-series';
+import { useSummaryMonth } from '../use-summary-month';
 import { FixedCostForm } from './form';
 import { Category, FixedCosts } from './model';
 import { FixedCostRow } from './row';
@@ -23,8 +22,7 @@ import { FixedCostRow } from './row';
  * reloads the other sections.
  */
 export function FixedCostManager() {
-  const [searchParams] = useSearchParams();
-  const month = readSummaryMonth(searchParams, serviceToday());
+  const { month, goMonth } = useSummaryMonth();
   const client = useQueryClient();
   // The first load waits for the entries the app adds when it opens (addDueOnce runs once per page load).
   const list = useQuery<FixedCosts, RequestError>({
@@ -98,11 +96,17 @@ export function FixedCostManager() {
   const shown = data?.month === month ? data : undefined;
   return (
     <section aria-labelledby="fixed-costs-title" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="fixed-costs-title" ref={title} tabIndex={-1} className="outline-none">
           Fixed costs
         </h2>
-        <p className="text-body-sm text-muted-foreground">As of {monthLabel(month)}</p>
+        {/* An open form or amount belongs to the month shown and would lose what is typed: close it first. */}
+        <MonthStepper
+          label="Fixed costs"
+          month={month}
+          disabled={saving || form !== undefined || confirming !== undefined}
+          onChange={goMonth}
+        />
       </div>
       <Notice id="fixed-costs-notice" notice={notice.notice} />
       {failed ? (
@@ -148,7 +152,6 @@ export function FixedCostManager() {
                       <FixedCostForm
                         item={item}
                         categories={categories}
-                        month={month}
                         saving={saving}
                         onCancel={closeForm}
                         onSave={async (body) => {
@@ -209,7 +212,6 @@ export function FixedCostManager() {
             {form === 'new' ? (
               <FixedCostForm
                 categories={categories}
-                month={month}
                 saving={saving}
                 onCancel={closeForm}
                 onSave={async (body) => {
