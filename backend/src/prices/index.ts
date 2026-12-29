@@ -13,7 +13,8 @@ export { pricesRouter } from './router.js';
 export type { PriceSources } from './sources.js';
 
 /** Writes one JSON line per price event, like the request error log. Never holds keys or URLs. */
-export const logPriceEvent: PriceLog = (event) => console.log(JSON.stringify(event));
+export const logPriceEvent: PriceLog = (event) =>
+  console.log(JSON.stringify({ time: new Date().toISOString(), ...event }));
 
 const key = (value: string | undefined) => (value?.trim() ? value.trim() : undefined);
 

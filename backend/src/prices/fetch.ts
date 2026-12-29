@@ -65,9 +65,10 @@ export async function runDailyFetch(
   const failed = async (source: string, scope: string, error: unknown) => {
     const message = messageOf(error);
     complete = false;
-    log({ event: 'price_fetch_failed', source, scope, message });
+    // #579 `level: 'error'` is what the daily server report counts (deploy/report.sh).
+    log({ level: 'error', event: 'price_fetch_failed', source, scope, message });
     await markFailed(pool, source, scope, message, now).catch((cause: unknown) =>
-      log({ event: 'price_state_error', source, scope, message: errorText(cause) }),
+      log({ level: 'error', event: 'price_state_error', source, scope, message: errorText(cause) }),
     );
   };
 
@@ -152,6 +153,8 @@ export async function runDailyFetch(
     // 'known_missing' (asked within the last 7 days, still unknown) is skipped without a log line each day.
     if (result === 'fetch_failed' || result === 'not_found') {
       log({
+        // A ticker Tiingo does not know is not a broken source: it is not retried, so it raises no alert.
+        level: result === 'not_found' ? 'warn' : 'error',
         event: 'price_fetch_failed',
         source: stateSources.tiingo,
         scope: security.symbol,
