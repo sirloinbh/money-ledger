@@ -192,7 +192,7 @@ export function Payslips() {
       showStatus(`Saved the ${form.payMonth} payslip`);
       setYear(Number(form.payMonth.slice(0, 4)));
       reset();
-      await refreshLedger(client, key);
+      await refreshLedger(client);
     } catch (cause) {
       showError(cause, 'Could not save the payslip');
     } finally {
@@ -207,7 +207,7 @@ export function Payslips() {
       await write.mutateAsync({ path: `${basePath}/${payslip.id}`, method: 'DELETE' });
       showStatus(`Deleted the ${payslip.payMonth} payslip and its salary entry`);
       if (form.id === payslip.id) reset();
-      await refreshLedger(client, key);
+      await refreshLedger(client);
     } catch (cause) {
       showError(cause, 'Could not delete the payslip');
     } finally {

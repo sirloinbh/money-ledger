@@ -67,7 +67,7 @@ export function CardDeductionEstimate() {
       });
       showStatus(`Saved the ${year} total salary`);
       setSalary('');
-      await refreshLedger(client, key);
+      await refreshLedger(client);
     } catch (cause) {
       showError(cause, 'Could not save the salary');
     } finally {

@@ -117,7 +117,7 @@ export function YearEndSettlement() {
         },
       });
       showStatus(`Saved the ${year} settlement`);
-      await refreshLedger(client, key);
+      await refreshLedger(client);
     } catch (cause) {
       showError(cause, 'Could not save the settlement');
     } finally {
@@ -131,7 +131,7 @@ export function YearEndSettlement() {
     try {
       await write.mutateAsync({ path: `${basePath}/${year}`, method: 'DELETE' });
       showStatus(`Deleted the ${year} settlement and its entry`);
-      await refreshLedger(client, key);
+      await refreshLedger(client);
     } catch (cause) {
       showError(cause, 'Could not delete the settlement');
     } finally {
