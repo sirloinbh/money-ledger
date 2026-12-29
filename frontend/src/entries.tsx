@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
-import { MAX_WON_TEXT } from '../../shared/contract';
 import { CardImport } from './card-import';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
@@ -24,9 +23,8 @@ import {
   entriesPath,
   type Entry,
   entryLabel,
+  entryRequest,
   pageSize,
-  parseAmount,
-  partsFromDraft,
   recentCategories,
 } from './entry-model';
 import { formatWon } from './format';
@@ -138,40 +136,16 @@ export function EntryManager({ day }: { day?: string } = {}) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const amount = parseAmount(draft.amount);
     if (saving.current) return;
-    if (amount === undefined) {
-      setInvalid('amount');
-      showError(`Enter the amount as a whole number of won, from 0 to ${MAX_WON_TEXT}`);
-      return;
-    }
-    const split = draft.kind === 'expense' && draft.splits.length > 0;
-    const checked = split ? partsFromDraft(draft.splits, amount) : undefined;
-    if (checked && 'error' in checked) {
-      showError(checked.error);
-      return;
-    }
-    if (stale && !split) {
-      setInvalid('category');
-      showError('The chosen category cannot be used. Choose a category again');
+    const { body, error, field } = entryRequest(draft, { stale, categoryId });
+    if (!body) {
+      if (field) setInvalid(field);
+      showError(error);
       return;
     }
     setInvalid(undefined);
     saving.current = true;
     setBusy(true);
-    const body = {
-      date: draft.date,
-      kind: draft.kind,
-      amount,
-      // Empty is Uncategorized: the server fills it from a matching keyword rule, if any.
-      categoryId: categoryId ? Number(categoryId) : null,
-      merchant: draft.merchant,
-      memo: draft.memo,
-      // Only an expense has one; "not set" is sent as null so an edit can clear it.
-      paymentMethod: draft.kind === 'expense' && draft.paymentMethod ? draft.paymentMethod : null,
-      // #292 The parts of a split payment; null undoes a split.
-      splits: checked && 'parts' in checked ? checked.parts : null,
-    };
     try {
       try {
         await write.mutateAsync(
@@ -185,7 +159,7 @@ export function EntryManager({ day }: { day?: string } = {}) {
       }
       const done = editing
         ? 'Entry updated'
-        : `${kindLabel[draft.kind]} ${formatWon(amount)} recorded`;
+        : `${kindLabel[draft.kind]} ${formatWon(body.amount)} recorded`;
       if (editing) {
         stopEdit();
       } else {

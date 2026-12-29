@@ -55,7 +55,10 @@ beforeEach(() => {
         return Promise.resolve(
           new Response(
             JSON.stringify({
-              categories: [{ id: 1, kind: 'expense', name: 'Food', hidden: false }],
+              categories: [
+                { id: 1, kind: 'expense', name: 'Food', hidden: false },
+                { id: 2, kind: 'expense', name: 'Household', hidden: false },
+              ],
             }),
           ),
         );
@@ -115,6 +118,45 @@ test('saves the payment with the shared photo as its receipt', async () => {
   });
   expect(receipt.url).toBe('/api/ledger/entries/9/photos');
   expect(receipt.type).toBe('image/jpeg');
+});
+
+// #580 The page dropped the parts and said "recorded".
+const splitPayment = async (amounts: [string, string]) => {
+  taken.share = share();
+  open();
+  await screen.findByRole('option', { name: 'Household' });
+  fireEvent.change(screen.getByLabelText('Amount (KRW)'), { target: { value: '50000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Split this payment' }));
+  for (const [index, amount] of amounts.entries()) {
+    const part = index + 1;
+    fireEvent.change(screen.getByLabelText(`Part ${part} category`), {
+      target: { value: String(part) },
+    });
+    fireEvent.change(screen.getByLabelText(`Part ${part} amount`), {
+      target: { value: amount },
+    });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+};
+
+test('a split payment is saved with its parts', async () => {
+  await splitPayment(['30000', '20000']);
+  expect(await screen.findByText('Expense ₩50,000 recorded')).toBeTruthy();
+  expect(must(writes()[0]).body).toMatchObject({
+    amount: 50000,
+    splits: [
+      { categoryId: 1, amount: 30000 },
+      { categoryId: 2, amount: 20000 },
+    ],
+  });
+});
+
+test('parts that do not add up are refused with the message of the entry screen', async () => {
+  await splitPayment(['30000', '10000']);
+  expect(
+    await screen.findByText('The parts add up to ₩40,000 but the payment is ₩50,000'),
+  ).toBeTruthy();
+  expect(writes()).toHaveLength(0);
 });
 
 test('the photo can be left off the payment', async () => {

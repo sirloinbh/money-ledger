@@ -1,7 +1,6 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
-import { MAX_WON_TEXT } from '../../shared/contract';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
@@ -13,7 +12,7 @@ import {
   emptyDraft,
   entriesPath,
   type Entry,
-  parseAmount,
+  entryRequest,
 } from './entry-model';
 import { formatWon } from './format';
 import type { Health } from './health';
@@ -111,15 +110,10 @@ function SharedEntry({ share }: { share: Share }) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving.current) return;
-    const amount = parseAmount(draft.amount);
-    if (amount === undefined) {
-      setInvalid('amount');
-      showError(`Enter the amount as a whole number of won, from 0 to ${MAX_WON_TEXT}`);
-      return;
-    }
-    if (stale) {
-      setInvalid('category');
-      showError('The chosen category cannot be used. Choose a category again');
+    const { body, error, field } = entryRequest(draft, { stale, categoryId });
+    if (!body) {
+      if (field) setInvalid(field);
+      showError(error);
       return;
     }
     setInvalid(undefined);
@@ -128,25 +122,12 @@ function SharedEntry({ share }: { share: Share }) {
     try {
       let entry: Entry;
       try {
-        ({ entry } = await write.mutateAsync({
-          path: entriesPath,
-          body: {
-            date: draft.date,
-            kind: draft.kind,
-            amount,
-            categoryId: categoryId ? Number(categoryId) : null,
-            merchant: draft.merchant,
-            memo: draft.memo,
-            paymentMethod:
-              draft.kind === 'expense' && draft.paymentMethod ? draft.paymentMethod : null,
-            splits: null,
-          },
-        }));
+        ({ entry } = await write.mutateAsync({ path: entriesPath, body }));
       } catch (cause) {
         showError(cause);
         return;
       }
-      const saved = `${draft.kind === 'income' ? 'Income' : 'Expense'} ${formatWon(amount)} recorded`;
+      const saved = `${draft.kind === 'income' ? 'Income' : 'Expense'} ${formatWon(body.amount)} recorded`;
       if (photo && keepPhoto) {
         try {
           await requestBytes(`${entriesPath}/${entry.id}/photos`, photo.blob);

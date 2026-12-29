@@ -1,3 +1,4 @@
+import { MAX_WON_TEXT } from '../../shared/contract';
 import { categoryLabel } from './category-label';
 import type { FilterCategory, Kind } from './entry-filters-state';
 import { formatWon, wonFromDigits } from './format';
@@ -99,6 +100,46 @@ export function partsFromDraft(parts: DraftPart[], total: number) {
     };
   }
   return { parts: out };
+}
+
+/**
+ * The request body that saves the draft, or the message (and the field) that says what to fix. `choice` is the draft's
+ * `categoryChoice`. The entry screen and the share page both send this, so neither can drop a field (#580).
+ */
+export function entryRequest(draft: Draft, choice: { stale: boolean; categoryId: string }) {
+  const amount = parseAmount(draft.amount);
+  if (amount === undefined) {
+    return {
+      error: `Enter the amount as a whole number of won, from 0 to ${MAX_WON_TEXT}`,
+      field: 'amount' as const,
+    };
+  }
+  const expense = draft.kind === 'expense';
+  const split = expense && draft.splits.length > 0;
+  const checked = split ? partsFromDraft(draft.splits, amount) : { parts: null, error: undefined };
+  if (checked.error !== undefined) return { error: checked.error };
+  // The parts of a split carry their own categories.
+  if (choice.stale && !split) {
+    return {
+      error: 'The chosen category cannot be used. Choose a category again',
+      field: 'category' as const,
+    };
+  }
+  return {
+    body: {
+      date: draft.date,
+      kind: draft.kind,
+      amount,
+      // Empty is Uncategorized: the server fills it from a matching keyword rule, if any.
+      categoryId: choice.categoryId ? Number(choice.categoryId) : null,
+      merchant: draft.merchant,
+      memo: draft.memo,
+      // Only an expense has one; "not set" is sent as null so an edit can clear it.
+      paymentMethod: expense && draft.paymentMethod ? draft.paymentMethod : null,
+      // #292 The parts of a split payment; null undoes a split.
+      splits: checked.parts,
+    },
+  };
 }
 
 /** "12,500" or "12500" → 12500; anything else (sign, decimals, letters) → undefined. */
