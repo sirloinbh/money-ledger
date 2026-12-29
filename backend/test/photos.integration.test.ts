@@ -82,17 +82,18 @@ test('receipt photos against the real database', { skip: !url }, async (t) => {
     const view = await fetch(`${base}/api/ledger/entries/${entryId}/photos/${photoId}`);
     assert.equal(view.status, 200);
     assert.equal(view.headers.get('content-type'), 'image/jpeg');
-    // #591 Kept by the browser, never by a shared cache.
-    assert.equal(view.headers.get('cache-control'), 'private, max-age=604800, immutable');
+    // #629 Kept by the browser, but asked for every time; unchanged is a 304.
+    assert.equal(view.headers.get('cache-control'), 'private, no-cache');
+    const again = await fetch(`${base}/api/ledger/entries/${entryId}/photos/${photoId}`, {
+      // max-age=0 as a browser sends it; Node's fetch would add `no-cache`, a forced reload.
+      headers: { 'if-none-match': view.headers.get('etag') ?? '', 'cache-control': 'max-age=0' },
+    });
+    assert.equal(again.status, 304);
     assert.deepEqual(Buffer.from(await view.arrayBuffer()), stored!.bytes);
     // Another entry cannot read it by guessing the id.
     const wrong = await fetch(`${base}/api/ledger/entries/${entryId + 1}/photos/${photoId}`);
     assert.equal(wrong.status, 404);
-    assert.doesNotMatch(
-      wrong.headers.get('cache-control') ?? '',
-      /max-age/,
-      'a refusal is not kept',
-    );
+    assert.equal(wrong.headers.get('etag') === view.headers.get('etag'), false);
     const del = await fetch(`${base}/api/ledger/entries/${entryId}/photos/${photoId}`, {
       method: 'DELETE',
     });

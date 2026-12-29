@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import express, { type NextFunction, Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
@@ -76,6 +76,10 @@ export async function deleteEntryRow(client: PoolClient, entryId: number) {
   await client.query('DELETE FROM ledger_entries WHERE id = $1', [entryId]);
   return keys;
 }
+
+/** A hash, because a restored key is any text and a header is not. */
+const photoTag = (storageKey: string) =>
+  `"${createHash('sha256').update(storageKey).digest('hex')}"`;
 
 const notSetUp = 'Photo storage is not set up on this server';
 
@@ -171,13 +175,22 @@ export function photosRouter(pool: Pool, storage: ObjectStorage | undefined) {
       'SELECT * FROM ledger_entry_photos WHERE id = $1 AND entry_id = $2',
       [photoId, entryId],
     );
-    const found = rows[0] ? await store.get(rows[0].storage_key) : null;
-    if (!rows[0] || !found) throw new HttpError(404, 'Photo not found');
+    if (!rows[0]) throw new HttpError(404, 'Photo not found');
+    // #629 `no-cache`: the browser keeps its copy but asks before every use, so the sign-in is checked each time and a
+    // signed-out browser gets 401. The file under a storage key never changes, so the key is the ETag: an unchanged
+    // photo is a 304 that does not even read the storage.
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.setHeader('ETag', photoTag(rows[0].storage_key));
+    if (req.fresh) {
+      res.status(304).end();
+      return;
+    }
+    const found = await store.get(rows[0].storage_key);
+    if (!found) {
+      res.removeHeader('ETag'); // the error is not the photo
+      throw new HttpError(404, 'Photo not found');
+    }
     res.setHeader('Content-Type', rows[0].content_type);
-    // #591 A photo never changes under its id, so the browser keeps it for 7 days instead of downloading it on every
-    // view. `private` keeps it out of shared caches. The server checks the sign-in before it sends a photo, but a copy
-    // this browser already has is shown without asking (docs/changes/300-receipt-photos.md).
-    res.setHeader('Cache-Control', 'private, max-age=604800, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(found.bytes);
   });
