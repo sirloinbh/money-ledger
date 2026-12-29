@@ -124,8 +124,12 @@ const backedUp = (name: string) => entered.has(name) || replaceable.has(name);
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 /** Rows per INSERT when restoring. */
 const chunk = 1000;
-/** The restore body limit: a personal ledger is a few megabytes; this leaves room for years of data. */
-const restoreLimit = '400mb';
+/**
+ * The restore body limit. A real backup was about 22 MB in December 2026, most of it saved prices. The web server in
+ * front allows this size on the restore path only (registry service.largeBodies in project-standards, #565), and the
+ * restore screen (frontend/src/backup.tsx) names the same number: change all three together.
+ */
+const restoreLimit = '100mb';
 
 type Column = { name: string; type: string; identity: boolean };
 
