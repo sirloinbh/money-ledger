@@ -57,10 +57,13 @@ export async function selectPage(
   return { rows: list.rows, total: Number(onlyRow(count.rows).total) };
 }
 
-/** The entries with no category (transfers excluded), newest first, for the classify screen. */
+/** An entry still to be classified. A transfer (a savings deposit) never has a category, so it is not one (#390, #577). */
+export const uncategorized = `e.category_id IS NULL AND e.kind <> 'transfer'`;
+
+/** The uncategorized entries, newest first, for the classify screen. */
 export async function selectUncategorized(db: Db) {
   const { rows } = await db.query<Row>(
-    `${select} WHERE e.category_id IS NULL AND e.kind <> 'transfer' ORDER BY e.entry_date DESC, e.id DESC LIMIT ${maxClassify}`,
+    `${select} WHERE ${uncategorized} ORDER BY e.entry_date DESC, e.id DESC LIMIT ${maxClassify}`,
   );
   return rows;
 }
