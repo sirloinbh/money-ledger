@@ -13,8 +13,8 @@ beforeAll(async () => {
   await preloadPages();
 }, 60_000);
 
-// Every list (categories, entries, assets, trend months, budgets, fixed costs, reports) is empty and there is no
-// mock account. One body serves every listed request; each screen reads only its own keys.
+// Every list (categories, entries, assets, trend months, budgets, fixed costs, reports) is empty.
+// One body serves every listed request; each screen reads only its own keys.
 const empty = {
   categories: [],
   entries: [],
@@ -39,8 +39,6 @@ const empty = {
   gains: { overseasKrw: 0, domesticKrw: 0, otherKrw: 0, sales: [] },
   overseasTax: { gainKrw: 0, deductionKrw: 0, taxableKrw: 0, percent: 22, estimateKrw: 0 },
   totals: { assetsKrw: 0, debtsKrw: 0, netKrw: 0, uncounted: 0, fixed: 0, other: 0 },
-  account: null,
-  closedAccounts: [],
   reports: [],
   payslips: [],
   created: [],
@@ -49,7 +47,6 @@ const empty = {
 // The requests the pages make, by method and path (the query depends on today's date).
 const answered = new Set([
   'GET /api/goals',
-  'GET /api/kakao/status',
   'GET /api/ledger/budgets',
   'GET /api/ledger/categories',
   'GET /api/ledger/entries',
@@ -66,8 +63,6 @@ const answered = new Set([
   'GET /api/ledger/summary',
   'GET /api/ledger/tax/card-deduction',
   'GET /api/ledger/trend',
-  'GET /api/mock/accounts',
-  'GET /api/picks',
   'GET /api/portfolio/assets',
   'GET /api/portfolio/income',
   'GET /api/portfolio/net-worth',
@@ -133,7 +128,6 @@ const areas = [
   { label: 'Ledger', path: '/ledger', content: 'Monthly summary' },
   { label: 'Asset portfolio', path: '/portfolio', content: 'Assets and liabilities' },
   { label: 'Goals', path: '/goals', content: 'Savings goals' },
-  { label: 'Mock trading', path: '/mock-trading', content: 'Create a mock trading account' },
 ];
 
 test.each(areas)('the main menu opens the $label page', async ({ label, path, content }) => {
@@ -181,7 +175,6 @@ test('the main menu lists the pages in the shared order (#359)', () => {
     'Asset portfolio',
     'Reports',
     'Goals',
-    'Mock trading',
     'Dashboard',
     'Level',
     'Settings',
@@ -196,9 +189,10 @@ test('the Dashboard is at /dashboard and is the last page before Settings (#359)
   expect(window.location.pathname).toBe('/dashboard');
 });
 
-test('an unknown address falls back to the day log', async () => {
+// #383: mock trading has its own app, so its old address is an unknown one here.
+test.each(['/no-such-page', '/mock-trading'])('%s falls back to the day log', async (path) => {
   health({ today: '2026-10-26' });
-  window.history.replaceState(null, '', '/no-such-page');
+  window.history.replaceState(null, '', path);
   render(<App queryClient={testQueryClient()} />);
   expect(await screen.findByRole('heading', { level: 1, name: 'Day log' })).toBeInTheDocument();
   expect(window.location.pathname).toBe('/');

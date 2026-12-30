@@ -8,7 +8,6 @@ const pages = [
   '/ledger',
   '/portfolio',
   '/goals',
-  '/mock-trading',
   '/reports',
   '/dashboard',
   '/level',

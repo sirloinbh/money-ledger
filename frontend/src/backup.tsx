@@ -7,7 +7,7 @@ import { RequestError, requestJson } from './lib/api';
 import { useNotice } from './lib/use-notice';
 
 // #298 Settings card: download every table as one backup file, and restore such a file into an empty database.
-// The file never holds the KakaoTalk tokens or other secrets (the server leaves those tables out).
+// The file never holds sign-in tokens or other secrets (the server leaves those tables out).
 
 const backupPath = '/api/backup';
 /** The API's own limit (backend/src/backup.ts). */
@@ -63,8 +63,8 @@ export function BackupSettings() {
       <CardHeader>
         <CardTitle asHeading="h2">Backup and restore</CardTitle>
         <CardDescription>
-          One file with your entries, rules, fixed costs, assets, goals and mock accounts. KakaoTalk
-          sign-in tokens are never in it.
+          One file with your entries, rules, fixed costs, assets and goals, and the old mock trading
+          records.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

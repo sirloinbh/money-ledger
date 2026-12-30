@@ -3,7 +3,7 @@ import { useReadsReload } from './query-reads';
 
 // #278 Query keys of the portfolio page. Every portfolio read starts with `portfolioKey`, so a save to an asset, a
 // trade, a use or the net worth refreshes the asset list, its totals, the trade and use lists and the net worth
-// trend at once (the same shape as `ledgerKey` and `mockKey`).
+// trend at once (the same shape as `ledgerKey`).
 
 const portfolioPath = '/api/portfolio';
 

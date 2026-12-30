@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 
 import type { RequestError } from './lib/api';
 
-// #213 Helpers for a page whose reads share a root key (the Ledger page's `ledgerKey`, Mock trading's `mockKey`):
+// #213 Helpers for a page whose reads share a root key (the Ledger page's `ledgerKey`):
 // a write refreshes every read under the root, and a section checks its own list after that.
 
 /**
