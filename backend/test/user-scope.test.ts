@@ -117,20 +117,6 @@ test('a pool without connect (a test double) is returned as it is', () => {
   assert.equal(scopedPool(double), double);
 });
 
-test('a fixed user runs every query as that user, in or out of a request (the jobs and the Kakao skill, #444)', async () => {
-  const { pool, calls, state } = fakePool();
-  const owner = scopedPool(pool, 'owner-1');
-  await owner.query('SELECT 1');
-  const client = await owner.connect();
-  await client.query('SELECT 2');
-  client.release();
-  await new Promise((resolve) => setImmediate(resolve));
-  const sets = calls.filter((c) => c.text.startsWith('SELECT set_config'));
-  assert.equal(sets.length, 2);
-  assert.ok(sets.every((c) => c.values?.[1] === 'owner-1'));
-  assert.equal(state.open, 0);
-});
-
 test('while the database role skips row-level security only the owner is let in (#444)', async () => {
   const rule = { ownerUserId: 'owner', isolated: false };
   const other = await runAsAccess(rule, { path: '/ledger/entries', user: { id: 'user-b' } });
@@ -145,7 +131,7 @@ test('while the database role skips row-level security only the owner is let in 
 });
 
 // #570: the single-owner routes are guarded at their mounts, so any spelling Express routes there is checked.
-test('the KakaoTalk, Level and restore routes are the owner’s alone, in any letter case', async () => {
+test('the Level and restore routes are the owner’s alone, in any letter case', async () => {
   const pool = {
     query: async () => ({ rows: [], rowCount: 0 }),
   } as unknown as Pool;
@@ -157,8 +143,6 @@ test('the KakaoTalk, Level and restore routes are the owner’s alone, in any le
     pool,
     async (call) => {
       for (const [path, method] of [
-        ['/api/kakao/connection', 'GET'],
-        ['/api/Kakao/connection', 'GET'],
         ['/api/level', 'GET'],
         ['/api/LEVEL/', 'GET'],
         ['/api/level/plan', 'POST'],

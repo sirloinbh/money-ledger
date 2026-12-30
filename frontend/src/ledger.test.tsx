@@ -8,6 +8,7 @@ import { readLedgerTab } from './ledger-tabs';
 
 // Each section is a stub: this test is about which sections the open tab mounts.
 vi.mock('./monthly-summary', () => ({ MonthlySummary: () => <p>section monthly-summary</p> }));
+vi.mock('./budget-banner', () => ({ BudgetBanner: () => <p>budget banner</p> }));
 vi.mock('./budget-progress', () => ({ BudgetProgress: () => <p>section budget-progress</p> }));
 vi.mock('./monthly-trend', () => ({ MonthlyTrend: () => <p>section monthly-trend</p> }));
 vi.mock('./entries', () => ({ EntryManager: () => <p>section entries</p> }));
@@ -58,6 +59,7 @@ test.each([
 ])('%s mounts only its own sections', (path, expected) => {
   show(path);
   expect(sections()).toEqual(expected);
+  expect(screen.getByText('budget banner')).toBeInTheDocument();
 });
 
 test('every section is in exactly one tab', () => {

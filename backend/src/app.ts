@@ -5,11 +5,7 @@ import { types } from 'pg';
 
 import { tools } from './ai-tools.js';
 import { backupRouter } from './backup.js';
-import { benchmarkRouter } from './benchmark.js';
 import { goalsRouter } from './goals.js';
-import { kakaoRouter } from './kakao/router.js';
-import type { KakaoService } from './kakao/service.js';
-import { skillHandlers, type SkillOptions } from './kakao/skill.js';
 import { budgetsRouter } from './ledger/budgets.js';
 import { cardDeductionRouter } from './ledger/card-deduction.js';
 import { cardImportRouter } from './ledger/card-import.js';
@@ -33,21 +29,11 @@ import { supportRouter } from './ledger/support.js';
 import { type SupportProgramSource, supportProgramsRouter } from './ledger/support-programs.js';
 import { supportRemindersRouter } from './ledger/support-reminders.js';
 import { trendRouter } from './ledger/trend.js';
-import { mockAccountsRouter } from './mock/accounts.js';
-import { mockHoldingsRouter } from './mock/holdings.js';
-import { addNextDayRoute, mockQuestionsRouter } from './mock/long-hold.js';
-import { mockOrdersRouter } from './mock/orders.js';
-import { mockAccountPositionsRouter, mockPositionsRouter } from './mock/positions.js';
-import { mockQuotesRouter } from './mock/quotes.js';
-import { mockSnapshotsRouter } from './mock/snapshots.js';
-import { type NewsLog, newsRouter, type NewsSource } from './news/index.js';
 import { recordPersonOnFirstRequest } from './people.js';
-import { type PickDeps, picksRouter } from './picks/index.js';
 import { assetsRouter } from './portfolio/assets.js';
 import { incomeRouter } from './portfolio/income.js';
 import { netWorthRouter } from './portfolio/net-worth.js';
 import { type PriceLog, type PriceSources, pricesRouter } from './prices/index.js';
-import type { KisSource } from './prices/kis.js';
 import { searchRouter } from './search.js';
 import { setInt8Parser } from './standard/db.js';
 import { appCommit } from './standard/health.js';
@@ -76,33 +62,19 @@ type AppOptions = {
   // Price sources for immediate fetches (#51). None by default: tests and a server without keys fetch nothing.
   prices?: PriceSources | undefined;
   priceLog?: PriceLog | undefined;
-  // #305 Live prices and the order book (KIS). None by default: /api/mock/quotes then answers 503.
-  kis?: KisSource | undefined;
   // #187 Receives work that runs after an answer was sent (the fetch on linking an asset). By default it just
   // runs; tests collect and await it so none outlives its test.
   background?: ((task: Promise<void>) => void) | undefined;
-  // #306 Economy news source. None by default: the manual fetch then answers 503.
-  news?: NewsSource | undefined;
-  // #308 The daily pick's Claude client and buy. None by default: the manual run then answers 503.
-  pick?: PickDeps | undefined;
-  newsLog?: NewsLog | undefined;
   // The shared sign-in session check (#149). None by default: tests and local development run open.
   auth?: express.RequestHandler | undefined;
   // Read-only background job status (ADR-0018). Mounted after `auth`, so it needs the shared sign-in.
   jobsStatus?: express.RequestHandler | undefined;
   // shared-ai's public key (project-standards#711). None by default: /internal/tools is then a JSON 404.
   toolsPublicKey?: string | undefined;
-  // #311 The KakaoTalk connection and the URL of the web app (for the login return and message links). None: no /api/kakao.
-  kakao?: { service: KakaoService; appUrl?: string | undefined };
-  // #312 The public chatbot webhook at /kakao/skill (not under /api, so not behind the sign-in). With no config every
-  // request is refused.
-  kakaoSkill?: SkillOptions | undefined;
   /** Who may use the API while the database role skips row-level security (#444); none: everyone signed in. */
   access?: Access | undefined;
   /** The token shared-auth sends to read a user's summary (#1600); none: only the signed-in route exists. */
   meSummaryToken?: string | undefined;
-  /** The user the public Kakao skill acts for (it has no sign-in): the owner's shared-auth id, or the local user. */
-  skillUserId?: string | undefined;
   // #433 The government support program lookup (Gov24 on data.go.kr). None by default: the lookup answers 503.
   supportPrograms?: SupportProgramSource | undefined;
 };
@@ -151,8 +123,6 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
       ['savings_goals', 'updated_at'],
       ['portfolio_assets', 'updated_at'],
       ['portfolio_trades', 'updated_at'],
-      ['mock_accounts', 'created_at'],
-      ['mock_orders', 'created_at'],
     ],
     serviceToken: options.meSummaryToken,
   });
@@ -171,17 +141,6 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   // it replaces the shared tables too.
   app.use('/api/backup/restore', ownerOnly(options.access));
   app.use('/api/backup', backupRouter(pool, { today, storage: options.photoStorage }));
-  // #312 Public webhook: before the app-wide JSON parser, so nothing is parsed before the secret is checked.
-  if (options.kakaoSkill)
-    app.use(
-      '/kakao/skill',
-      ...skillHandlers(options.skillUserId ? scopedPool(basePool, options.skillUserId) : pool, {
-        ...options.kakaoSkill,
-        today,
-        kis: options.kakaoSkill.kis ?? options.kis,
-        now: options.kakaoSkill.now ?? now,
-      }),
-    );
   app.use(express.json({ limit: '256kb' }));
   // #1327, #543: per-user time zone and currency; `saved: false` tells the first-run guide to show.
   const settings = settingsHandlers(pool);
@@ -229,25 +188,6 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   app.use('/api/portfolio/net-worth', netWorthRouter(pool, { today }));
   app.use('/api/portfolio/income', incomeRouter(pool, today));
   app.use('/api/search', searchRouter(pool));
-  // #570 One KakaoTalk connection, the owner's.
-  app.use('/api/kakao', ownerOnly(options.access));
-  if (options.kakao)
-    app.use('/api/kakao', kakaoRouter(options.kakao.service, { appUrl: options.kakao.appUrl }));
-  app.use('/api/mock/accounts/:accountId/orders', mockOrdersRouter(pool, today));
-  app.use('/api/mock/accounts/:accountId/holdings', mockHoldingsRouter(pool, today));
-  app.use('/api/mock/accounts/:accountId/snapshots', mockSnapshotsRouter(pool));
-  app.use('/api/mock/accounts/:accountId/return', benchmarkRouter(pool, today));
-  app.use('/api/mock/accounts', mockAccountsRouter(pool));
-  app.use('/api/mock/quotes', mockQuotesRouter(pool, options.kis));
-  app.use(
-    '/api/mock/accounts/:accountId/positions',
-    mockAccountPositionsRouter(pool, today, options.kis),
-  );
-  app.use(
-    '/api/mock/positions',
-    mockPositionsRouter(pool, (router) => addNextDayRoute(router, pool, options.kis, now)),
-  );
-  app.use('/api/mock/accounts/:accountId/next-day-questions', mockQuestionsRouter(pool, now));
   app.use(
     '/api/prices',
     pricesRouter(pool, {
@@ -257,16 +197,6 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
       log: options.priceLog ?? (() => undefined),
     }),
   );
-  app.use(
-    '/api/news',
-    newsRouter(pool, {
-      source: options.news,
-      today,
-      now,
-      log: options.newsLog ?? (() => undefined),
-    }),
-  );
-  app.use('/api/picks', picksRouter(pool, { deps: options.pick, today, now }));
   // #425: the Level menu (central module, project-standards#1268). Its tables have no user_id: the owner's alone (#570).
   app.use('/api/level', ownerOnly(options.access));
   registerLevelRoutes(app, pool);

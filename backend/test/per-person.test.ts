@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { listPeople, recordPersonOnFirstRequest } from '../src/people.js';
-import { forEachPerson, ownerOnlyMessenger } from '../src/per-person.js';
+import { forEachPerson } from '../src/per-person.js';
 import { currentUserId, runAsUser } from '../src/user-scope.js';
 
 // #539 A job runs once per person; one person's failure never stops the others.
@@ -87,17 +87,4 @@ test('a person is recorded once per process, and a failed write is tried again',
   assert.equal(await call(), undefined);
   assert.equal(await call(), undefined);
   assert.deepEqual(writes, ['user-a', 'user-a'], 'written twice (one retry), then remembered');
-});
-
-test("a notice goes out through the owner's KakaoTalk only for the owner (user choice C)", async () => {
-  const sent: string[] = [];
-  const messenger = ownerOnlyMessenger(
-    { send: () => Promise.resolve(void sent.push(currentUserId() ?? 'none')) },
-    'owner',
-  );
-  const template = { object_type: 'text', text: 't', link: {} } as never;
-  await runAsUser('other', () => messenger.send(template));
-  await runAsUser('owner', () => messenger.send(template));
-  await messenger.send(template);
-  assert.deepEqual(sent, ['owner', 'none']);
 });

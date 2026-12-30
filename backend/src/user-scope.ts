@@ -29,7 +29,7 @@ export function currentIsOwner(): boolean {
 }
 
 /**
- * For the mount of a route that holds single-owner data (no user_id yet): the KakaoTalk connection, the Level tables
+ * For the mount of a route that holds single-owner data (no user_id yet): the Level tables
  * and the whole-database restore (#570). Mounted with the route's own path, so the check and the route match the same
  * requests. Register it after `userScope`.
  */
@@ -134,18 +134,17 @@ async function scopedClient(pool: Pool, userId: string): Promise<PoolClient> {
 
 /**
  * The pool a request uses. Inside a request (`userScope` ran) every `connect()` and `query()` runs on a connection
- * whose `app.user_id` is the signed-in user; outside a request it is the plain pool. With `fixedUserId` every
- * connection runs as that user, request or not: the jobs, the Kakao skill and the Kakao notices act for the owner
- * until they are made multi-user (#444).
+ * whose `app.user_id` is the signed-in user; outside a request it is the plain pool. The jobs
+ * run inside `runAsUser`, one person at a time (#539).
  */
-export function scopedPool(pool: Pool, fixedUserId?: string): Pool {
+export function scopedPool(pool: Pool): Pool {
   // A test double that only has `query` cannot hand out a connection to scope; real pools always can.
   if (typeof pool.connect !== 'function') return pool;
   return new Proxy(pool, {
     get(target, property, receiver) {
       if (property === 'connect') {
         return (...args: unknown[]) => {
-          const userId = fixedUserId ?? currentUserId();
+          const userId = currentUserId();
           if (userId === undefined || args.length > 0)
             return (target.connect as (...a: unknown[]) => unknown)(...args);
           return scopedClient(target, userId);
@@ -153,7 +152,7 @@ export function scopedPool(pool: Pool, fixedUserId?: string): Pool {
       }
       if (property === 'query') {
         return async (...args: unknown[]) => {
-          const userId = fixedUserId ?? currentUserId();
+          const userId = currentUserId();
           if (userId === undefined) return (target.query as (...a: unknown[]) => unknown)(...args);
           const client = await scopedClient(target, userId);
           try {

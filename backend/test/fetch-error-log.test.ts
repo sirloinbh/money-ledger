@@ -4,8 +4,6 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { runBaseRateFetch } from '../src/benchmark-fetch.js';
-import { ecosBaseRateSource } from '../src/prices/ecos.js';
 import { runDailyFetch } from '../src/prices/fetch.js';
 import { logPriceEvent } from '../src/prices/index.js';
 import { koreaEximSource } from '../src/prices/koreaexim.js';
@@ -51,11 +49,6 @@ for (const { name, event, run } of [
         now,
         logPriceEvent,
       ),
-  },
-  {
-    name: 'a base rate fetch',
-    event: 'benchmark_fetch_failed',
-    run: () => runBaseRateFetch(emptyDb, ecosBaseRateSource(secret), now, logPriceEvent),
   },
 ]) {
   test(`${name} that fails writes an error line the report counts, without the key or the URL`, async (t) => {

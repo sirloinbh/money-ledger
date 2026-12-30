@@ -4,16 +4,15 @@ Last updated: **2026-11-08 (Asia/Seoul)**. Decision issue: [#36](https://github.
 
 ## Decision (confirmed by the user on 2026-11-06)
 
-| Item             | Decision                                                                            |
-| ---------------- | ----------------------------------------------------------------------------------- |
-| Target markets   | Start with Korean stocks (KOSPI, KOSDAQ, ETFs) and US stocks                        |
-| Price type       | Use only the **closing price**, fetched once a day. No intraday or real-time prices |
-| Mock trade fills | Fill at the **latest stored closing price** at the time of the order                |
-| Cost             | Prefer free sources                                                                 |
-| Korean source    | KRX Open API: daily trading data for KOSPI, KOSDAQ, and ETFs                        |
-| US source        | Tiingo End-of-Day API (free Starter plan)                                           |
-| KRW/USD rate     | Korea Eximbank current exchange rate API, USD basic rate                            |
-| Key issuance     | The user does it: [#85](https://github.com/sirloinbh/money-ledger/issues/85)        |
+| Item           | Decision                                                                            |
+| -------------- | ----------------------------------------------------------------------------------- |
+| Target markets | Start with Korean stocks (KOSPI, KOSDAQ, ETFs) and US stocks                        |
+| Price type     | Use only the **closing price**, fetched once a day. No intraday or real-time prices |
+| Cost           | Prefer free sources                                                                 |
+| Korean source  | KRX Open API: daily trading data for KOSPI, KOSDAQ, and ETFs                        |
+| US source      | Tiingo End-of-Day API (free Starter plan)                                           |
+| KRW/USD rate   | Korea Eximbank current exchange rate API, USD basic rate                            |
+| Key issuance   | The user does it: [#85](https://github.com/sirloinbh/money-ledger/issues/85)        |
 
 ## Candidate comparison
 
@@ -90,9 +89,9 @@ This is a user decision from 2026-11-08.
 - Retry only on an HTTP error or a timeout. Retry every hour until 18:00. If the server was off at 12:00, fetch once the next time it starts.
 - **What is fetched**
   - Korea: call once a day per market (KOSPI, KOSDAQ, ETF) and store the closes of **all tickers**. That is about 3,000 to 4,000 rows a day, and the number of calls equals the number of markets regardless of the number of tickers. So even a Korean ticker searched for the first time already has a close.
-  - US: one call is needed per ticker, so only **tracked tickers** are fetched. Tracked tickers are held assets (#47), tickers held in mock investing (#53), and tickers whose detail was opened within the last 30 days (#51).
+  - US: one call is needed per ticker, so only **tracked tickers** are fetched. Tracked tickers are held assets (#47) and tickers whose detail was opened within the last 30 days (#51).
   - If you open the detail of a US ticker that is **not tracked**, or register it as an asset, the latest close is fetched once on the spot and the ticker is added to the tracked tickers. For an asset, that fetch runs right after the save is answered, so a slow Tiingo never holds up the save; the next list load shows the close (#187). A ticker that dropped out after 30 days is handled the same way when opened again.
-  - Opening a detail on the screen is a `POST /api/prices/securities/:id/view`; only that request fetches and tracks. `GET /api/prices/securities/:id` reads stored data only, so a link preview or someone walking ids spends no calls (#98). A ticker that is not tracked yet is added only while fewer than 450 US tickers are tracked (all three kinds together), under Tiingo's free 500 tickers a month. Past that it is neither fetched nor tracked, and the screen says so; a stored close is still shown.
+  - Opening a detail on the screen is a `POST /api/prices/securities/:id/view`; only that request fetches and tracks. `GET /api/prices/securities/:id` reads stored data only, so a link preview or someone walking ids spends no calls (#98). A ticker that is not tracked yet is added only while fewer than 450 US tickers are tracked (both kinds together), under Tiingo's free 500 tickers a month. Past that it is neither fetched nor tracked, and the screen says so; a stored close is still shown.
   - The Tiingo limit (50 per hour) is shared by on-the-spot fetches and the daily fetch. The daily fetch uses at most 40 per hour, leaving 10 for on-the-spot fetches. Over the limit, the detail screen shows "No price. Try again shortly".
   - A ticker Tiingo does not have (404) is not called for 7 days after the last call, by the daily fetch or by an on-the-spot fetch, and is answered as a ticker the price source cannot find. The daily fetch writes no failure log when it skips it (#96).
   - A US ticker with no close at all (for example, a halted ticker that returns an empty answer) is not called again within 1 hour of the last call when its detail is reopened, and the previous result is shown. The daily fetch keeps retrying every hour as before (#96).
@@ -103,16 +102,6 @@ This is a user decision from 2026-11-08.
 - One exchange rate record stores the **base date and the USD basic rate**.
 - The unit price and exchange rate formats follow ["Quantity, foreign currency, and exchange rate" in AGENTS.project.md](../AGENTS.project.md) (#35). The close is `numeric(20,4)` plus `currency`, and the exchange rate is `numeric(12,4)`.
 - The Korean ticker list (ticker code and name) is filled from the daily trading data response. The US ticker list is filled weekly from the Tiingo file, as described in "US ticker list (#51)" above.
-
-## Mock trade fill price
-
-- An order fills at the **latest stored closing price** at that moment. The order record keeps the fill price together with the base date of that close.
-  - The Korean close of day D is stored at 12:00 on day D+1. So on the morning of day D+1, orders fill at the close of day D-1.
-- The trading-day exchange rate for US stocks (`fx_rate` in AGENTS.project.md) is the **latest stored basic rate at order time**. The order record also keeps the exchange rate base date.
-- You cannot order a ticker that has no stored close. Korea fetches all tickers, so this only applies on about the first day of a new listing. For the US, the close is fetched on the spot when the detail is opened.
-- If there is no stored exchange rate, you cannot order US stocks, because a USD trade row cannot be stored without an exchange rate (AGENTS.project.md `CHECK ((currency = 'KRW') = (fx_rate IS NULL))`).
-- You can order with a close whose base date is old. The order screen shows the base date.
-- There is no separate dollar cash (user decision on 2026-11-08, #52). Buying and selling use the account's single KRW cash balance, and for US stocks `amount_krw = round(quantity × fill price × fx_rate)` is computed in SQL `numeric` using the latest basic rate at order time. The fee rate is an account setting (default 0), and tax is not included. Quantity is a whole number of shares. The implementation is `backend/src/mock/orders.ts`.
 
 ## Storing API keys
 
@@ -128,7 +117,7 @@ This is a user decision from 2026-11-08.
 
 ## Implementation (#51)
 
-The shared module is `backend/src/prices/`, and the table is in `database/migrations/009_prices.sql`. Mock investing (#52 to #54) and the asset current price (#47) use it together.
+The shared module is `backend/src/prices/`, and the table is in `database/migrations/009_prices.sql`. The asset current price (#47) uses it.
 
 | File                                  | What it does                                                                                                                                                                                                                     |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -142,9 +131,9 @@ The shared module is `backend/src/prices/`, and the table is in `database/migrat
 | `router.ts`                           | `GET /api/prices/securities?q=` (search) and `GET /api/prices/securities/:id` (detail; a US ticker that is not tracked is fetched on the spot)                                                                                   |
 
 - Environment variables: with `PRICE_SOURCE=fake`, all three sources use the fake. The server refuses to start with it when `NODE_ENV=production`, where fake closes would be stored as real ones; any other non-empty value is logged (`price_source_unknown`) and the real sources are used (#193). With `PRICE_JOBS=off` (or `JOBS_MODE=off`), pg-boss is not started and the daily fetch does not run (when you start one more server on the same DB). `JOBS_MODE=send` only queues jobs. Job status: `GET /api/jobs/status`, behind the shared sign-in.
-- A failure in one source, including a DB error while reading or saving its state, is logged and recorded for that source only; the run goes on with the others and retries the failed one in the next hour (#193). A KRX answer whose items lack the code, name, close, open or volume fields is a failure, not an empty day, so a changed format cannot mark trading days as checked. A Tiingo 404 is stored as the `price_fetch_state.not_found` flag, not recognized from the message text. A failed fetch of a price, the exchange rate or the base rate writes a JSON line with `"level":"error"`, so the daily server report (`deploy/report.sh`) counts it and sends its fail signal; a ticker Tiingo does not know is only a `warn` (#579). The hourly job itself still ends as ok: the error lines already raise the alert, and a failed job would report the same cause twice.
+- A failure in one source, including a DB error while reading or saving its state, is logged and recorded for that source only; the run goes on with the others and retries the failed one in the next hour (#193). A KRX answer whose items lack the code, name, close, open or volume fields is a failure, not an empty day, so a changed format cannot mark trading days as checked. A Tiingo 404 is stored as the `price_fetch_state.not_found` flag, not recognized from the message text. A failed fetch of a price, or the exchange rate writes a JSON line with `"level":"error"`, so the daily server report (`deploy/report.sh`) counts it and sends its fail signal; a ticker Tiingo does not know is only a `warn` (#579). The hourly job itself still ends as ok: the error lines already raise the alert, and a failed job would report the same cause twice.
 - Tiingo calls are recorded in `price_api_calls`, and the calls within the last hour are counted. The daily fetch uses up to 40, and the on-the-spot fetch from the screen up to 50. The count survives a server restart.
-- `trackedUsSecurities` adds the assets linked to a US ticker with a quantity from #47, and the US tickers held by open mock investing accounts from #53 (holdings of closed accounts are excluded).
+- `trackedUsSecurities` adds the assets linked to a US ticker with a quantity from #47.
 - **KRX checked with the real key (2026-11-23, #102).** The address `data-dbg.krx.co.kr/svc/apis/{sto/stk_bydd_trd, sto/ksq_bydd_trd, etp/etf_bydd_trd}?basDd=YYYYMMDD` with the `AUTH_KEY` header answers `OutBlock_1`, whose rows have these fields, every value a string (numbers with thousands commas):
   - Stocks: `BAS_DD`, `ISU_CD`, `ISU_NM`, `MKT_NM`, `SECT_TP_NM`, `TDD_CLSPRC`, `CMPPREVDD_PRC`, `FLUC_RT`, `TDD_OPNPRC`, `TDD_HGPRC`, `TDD_LWPRC`, `ACC_TRDVOL`, `ACC_TRDVAL`, `MKTCAP`, `LIST_SHRS`. ETFs add NAV and index fields.
   - `ISU_CD` is already the 6-character short code (`005930`, `0184E0`). There is no `ISU_SRT_CD`.
@@ -177,79 +166,6 @@ The shared module is `backend/src/prices/`, and the table is in `database/migrat
 - Funds other than Korean ETFs, crypto, and overseas markets other than the US are out of scope.
 - For delisted or halted tickers, the fetched close always takes priority, so it cannot be replaced by a manual entry. If it becomes necessary, consider a per-ticker setting that prefers the manual entry.
 
-## Live prices (KIS)
+## Moved to mock-trading (#384)
 
-Added for mock investing v2 ([#303](https://github.com/sirloinbh/money-ledger/issues/303), [#305](https://github.com/sirloinbh/money-ledger/issues/305)). This extends the "closing price only" decision above for Korean stocks in mock trading: all-in buys, sells and the day trade check need prices during the day. Daily closes for valuation stay as they are.
-
-The values below come from the KIS Open API guide as recalled by the agent, **not** checked against a live account: the key is still pending ([#304](https://github.com/sirloinbh/money-ledger/issues/304)). Confidence is **Secondary**. Recheck every row after the first real call and fix this table.
-
-| Item              | Value                                                                                                                                                                                                                                 | Confirmed |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| Host              | `https://openapi.koreainvestment.com:9443` (real account)                                                                                                                                                                             | Secondary |
-| Access token      | `POST /oauth2/tokenP` with `grant_type=client_credentials`, `appkey`, `appsecret`. Answer has `access_token` and `expires_in` (about 24 hours). Asking again soon returns the same token, and issuing is limited (about 1 per minute) | Secondary |
-| Current price     | `GET /uapi/domestic-stock/v1/quotations/inquire-price`, `tr_id` `FHKST01010100`, query `FID_COND_MRKT_DIV_CODE=J`, `FID_INPUT_ISCD=<6-digit code>`. Price in `output.stck_prpr`                                                       | Secondary |
-| Order book        | `GET /uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn`, `tr_id` `FHKST01010200`, same query. `output1` has `askp1..10` (ask prices, lowest first), `bidp1..10`, `askp_rsqn1..10`, `bidp_rsqn1..10`                     | Secondary |
-| Headers           | `authorization: Bearer <token>`, `appkey`, `appsecret`, `tr_id`, `custtype: P`                                                                                                                                                        | Secondary |
-| Call limit        | About 20 calls per second per account on a real account (2 on a mock-investing account). Error `EGW00201` or HTTP 429 when exceeded                                                                                                   | Secondary |
-| Errors            | `rt_cd` other than `"0"` with `msg_cd`: `EGW00201` rate limit, `EGW00123` token expired, `EGW00103` / `EGW00105` bad app key or secret                                                                                                | Secondary |
-| Outside the hours | Every order book level is `0`                                                                                                                                                                                                         | Secondary |
-
-How the app uses it:
-
-- `backend/src/prices/kis.ts` keeps one access token in memory, renews it 5 minutes before it expires, and lets callers that arrive together wait for the same token request. An `EGW00123` answer drops the token and retries once. The app secret and token are never stored in the DB, logged or put in an error message.
-- One quote is two calls (current price and order book). Prices stay won decimal strings.
-- `lastPrice(symbol)` is one call to the current-price endpoint alone. It works when the market is closed (then it is the last close), unlike `quote`, which reports an empty order book as market closed. It returns when it was read, not when it was traded: the answer's own trade time field has not been checked against a real account (#304). Use it for after-hours values and for the per-minute day trade check (#309).
-- Errors map to `bad_key` (502), `rate_limit` (429), `market_closed` (409, both sides of the book are empty) and `unavailable` (502).
-- `KIS_APP_KEY` and `KIS_APP_SECRET` turn it on. `PRICE_SOURCE=fake` uses `prices/kis-fake.ts` instead (not in production). With neither, `GET /api/mock/quotes/:securityId` answers 503.
-- Korean securities only. KIS calls are made when a person or a job asks; nothing polls on its own in this issue.
-
-## KRX holidays (#321)
-
-The research date is 2026-11-24. The v2 jobs (morning keep-or-sell #310, day trade checks #309, news #306, pick #308) run only on KRX business days, so they need the closed days ahead of time. `krx_market_days` (#97) only learns a day after its data arrives, which is too late. **Secondary** means a value seen only in search results or a blog; nothing here was read from an answer of a real account.
-
-| Source                                                                                                                                                                                     | Data                                                                                                       | Key and cost                                                    | KRX-only closures (Labour Day May 1, last business day of the year)          | Confirmed                                                                             | Verdict                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| **KIS 국내휴장일조회** (`GET /uapi/domestic-stock/v1/quotations/chk-holiday`, `tr_id CTCA0903R`, query `BASS_DT=YYYYMMDD`; each row has `bass_dt` and `opnd_yn`, whether the market opens) | A list of calendar days from the base date, about a month per call. The exchange's own open or closed flag | The KIS app key and secret already needed for #305 (no new key) | Included, because it is the market's own flag                                | Endpoint, `tr_id`, `BASS_DT`, `opnd_yn`: secondary. Mock-trading domain not supported | **Adopted.** One source, no new key. The official example asks for one call a day at most, which a monthly read respects |
-| Public Data Portal special-day API (Korea Astronomy and Space Science Institute, `getRestDeInfo`)                                                                                          | Public holidays and substitute holidays by year and month                                                  | A separate data.go.kr service key, free                         | **Missing**: Labour Day and the year-end closing day are not public holidays | Secondary                                                                             | Backup. Would need the two rules below and a second key (#304)                                                           |
-| KRX Data Marketplace holiday page                                                                                                                                                          | A web page of the year's closures                                                                          | None                                                            | Included                                                                     | Secondary                                                                             | Excluded. A page to scrape, not an API; automated scraping risks violating the terms                                     |
-
-How the calendar is filled (`backend/src/prices/krx-calendar.ts`, migration 047):
-
-- `krx_holidays` rows have a `source`: `kis` (read from KIS), `rule` (computed by the app), or `manual` (added by hand).
-- **Rules** (no key needed, so they hold before #304 is done): Labour Day when May 1 is a weekday, and the last weekday of December. They are added for this year and the next on every run.
-- **KIS** is read once the last read is older than 25 days, from today to the end of next year (about 25 calls, one page after another). A failed or empty read changes nothing and is tried again the next day (the job runs daily at 06:00 KST). When it works, the `kis` rows of the range read are replaced as a whole, so a day KIS later reports as open goes away. `manual` and `rule` rows are never changed or removed by it.
-- **One function** answers "is this a KRX business day": `isBusinessDay(db, date)` in the same file (a weekday that is not in `krx_holidays`). Every v2 job calls it; do not write another weekday check.
-- KIS may not know the next year's closures far ahead; the daily gate means the read repeats about monthly and picks them up when KIS publishes them.
-- Not confirmed against a real account: waiting on #304. If KIS rejects the call, the rules and manual rows still work, and the problem shows in the log as a failed `krx-holidays` job.
-
-## Base rate (ECOS)
-
-Added for the return comparison of the mock account ([#294](https://github.com/sirloinbh/money-ledger/issues/294), user decision 2026-11-24: a deposit at the Bank of Korea base rate, applied as it changes). No index source is used: the user dropped KOSPI and S&P 500 from the comparison.
-
-The values below come from the ECOS Open API guide as recalled by the agent, **not** checked with a real key: the key is still pending ([#304](https://github.com/sirloinbh/money-ledger/issues/304)). Confidence is **Secondary**. Search results disagreed about the table code, so recheck the table and item codes with `StatisticTableList` and `StatisticItemList` on the first real call and fix this table.
-
-| Item         | Value                                                                                                                                                                                             | Confirmed |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| Request      | `GET https://ecos.bok.or.kr/api/StatisticSearch/<key>/json/kr/1/10000/722Y001/D/<yyyymmdd>/<yyyymmdd>/0101000` (table 722Y001, daily cycle, item 0101000 = the base rate). The key is in the path | Secondary |
-| Answer       | `StatisticSearch.row[]` with `TIME` (`YYYYMMDD`) and `DATA_VALUE` (annual percent as text). The parser accepts one row per day or only the days the rate changed                                  | Secondary |
-| No data      | `RESULT.CODE` `INFO-200`: an empty list, not a failure                                                                                                                                            | Secondary |
-| Other errors | Any other `RESULT.CODE` (for example `ERROR-100`, a bad key) is a failure; only the code is kept in the message, never the URL or key                                                             | Secondary |
-| Limits       | One call a day is far below the limits seen in secondary sources (about 1,000 a day, 300 in 3 minutes)                                                                                            | Secondary |
-
-How the app uses it:
-
-- `backend/src/prices/ecos.ts` is the source, `backend/src/benchmark-fetch.ts` the daily job (queue `benchmarks`, hourly from 12:30 to 18:30 Asia/Seoul, half an hour after the price fetch; the next hour is the retry). The first run asks from 2020-01-01 so the rate in effect at any account start is known; later runs ask from the day after the last checked day to today. An empty answer counts as checked.
-- Rows go to `base_rates` (`effective_date`, `rate_pct numeric(7,4)`), one per published day. The rate in effect on a day is the latest row on or before it. Fetch state is in `price_fetch_state` under source `ECOS`, scope `BASE_RATE`.
-- `ECOS_API_KEY` turns it on. `PRICE_SOURCE=fake` uses a fake that answers 2.5% since 2025-05-29 (not in production). With neither, the deposit comparison shows "No rate yet".
-
-## Benchmarks for the account return
-
-`GET /api/mock/accounts/:accountId/return` answers the time-weighted return of the account and three benchmarks over the same days (from the first value of the period to its last value), as percent strings rounded to 2 places in SQL `numeric`:
-
-| Benchmark                              | How                                                                                                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Deposit at the Bank of Korea base rate | For each day after the start, `1 + rate / 100 / 365` with the rate in effect that day, multiplied together. `null` when a day has no rate (no row on or before the start) |
-| Warren Buffett, 20% a year             | `(1 + 0.20) ^ (days / 365) - 1`                                                                                                                                           |
-| Renaissance fund, 66% a year           | `(1 + 0.66) ^ (days / 365) - 1`                                                                                                                                           |
-
-The two fixed yearly rates are in one place, `fixedBenchmarks` in `backend/src/benchmark.ts`. They are the user's chosen reference points, not market data. With no period yet (no value after the start) every benchmark is `null`.
+Live prices (KIS), the KRX holiday calendar, the Bank of Korea base rate (ECOS), the benchmarks and the mock trade fill price served only mock trading. They live in [mock-trading](https://github.com/sirloinbh/mock-trading), whose own `docs/price-source.md` describes them.

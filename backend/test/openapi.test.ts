@@ -7,11 +7,9 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { createApp } from '../src/app.js';
-import type { KakaoService } from '../src/kakao/service.js';
 import { document, operations } from '../src/openapi.js';
 import { schemaOf } from '../src/standard/openapi.js';
 
-const accounts = '/api/mock/accounts';
 const assets = '/api/portfolio/assets';
 
 type Layer = {
@@ -51,19 +49,7 @@ const mounts: Record<string, string[]> = {
     '/api/portfolio/net-worth',
     '/api/portfolio/income',
     '/api/search',
-    '/api/kakao',
-    `${accounts}/:accountId/orders`,
-    `${accounts}/:accountId/holdings`,
-    `${accounts}/:accountId/snapshots`,
-    `${accounts}/:accountId/return`,
-    accounts,
-    '/api/mock/quotes',
-    `${accounts}/:accountId/positions`,
-    '/api/mock/positions',
-    `${accounts}/:accountId/next-day-questions`,
     '/api/prices',
-    '/api/news',
-    '/api/picks',
   ],
   [assets]: ['/:id/trades'],
 };
@@ -92,8 +78,6 @@ function registeredRoutes(app: express.Express) {
 const app = () =>
   createApp({} as Pool, {
     jobsStatus: (_req, res) => void res.end(),
-    // #311 The Kakao routes exist only with a service; a stub registers them.
-    kakao: { service: {} as KakaoService },
   });
 
 test('docs/openapi.json is up to date with the operation table', async () => {
@@ -153,7 +137,6 @@ test('every guarded route documents 401, 429 and 503; the health check documents
 test('the drifted routes list what their handlers answer (#181)', () => {
   const paths = document.paths as Responses;
   assert.ok('422' in paths['/api/ledger/fixed-costs/{id}']!['patch']!.responses);
-  assert.ok('409' in paths['/api/mock/accounts/{accountId}/orders/preview']!['get']!.responses);
   assert.deepEqual(Object.keys(paths['/api/jobs/status']!['get']!.responses), [
     '200',
     '401',
