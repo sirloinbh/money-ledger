@@ -1,5 +1,5 @@
 <!-- Managed file. Edit it in sirloinbh/project-standards templates/app/ -->
-# Contributing to Ledger, Assets, Mock Trading
+# Contributing to Ledger and Assets
 
 How to build, run and change this app. The product description is in [README.md](README.md).
 

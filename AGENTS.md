@@ -1,7 +1,7 @@
 <!-- Managed file. Edit it in sirloinbh/project-standards templates/app/ -->
 # Money Ledger Project Instructions
 
-A personal service for recording income, spending, and an asset portfolio to see the flow of money, and for practicing investment decisions with mock trading. Sign-in is the shared one (sirloinbh/shared-auth): the API answers any signed-in user, and tables of user data have a user_id and row-level security.
+A personal service for recording income, spending, and an asset portfolio to see the flow of money. Sign-in is the shared one (sirloinbh/shared-auth): the API answers any signed-in user, and tables of user data have a user_id and row-level security.
 
 This file holds the instructions shared by all apps. **Always read and follow [AGENTS.project.md](AGENTS.project.md) as well**; it has the rules that apply only to this project (domain rules, extra verification commands, project-specific skills). If the two files differ, AGENTS.project.md wins.
 
