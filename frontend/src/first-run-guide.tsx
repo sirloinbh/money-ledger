@@ -45,11 +45,10 @@ export function FirstRunGuide({ children }: { children: ReactNode }) {
     return (
       <WelcomeScreen
         title="Welcome to Money Ledger"
-        description="Record your income and spending, your assets and your mock trades in one place."
+        description="Record your income and spending and your assets in one place."
         highlights={[
           'Log what you spend and earn each day',
           'Track your assets, budgets and goals',
-          'Practice with a mock trading account',
         ]}
         onStart={() => setStep('form')}
         onSkip={() => {

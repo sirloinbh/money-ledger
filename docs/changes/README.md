@@ -14,3 +14,4 @@ For each issue, create `<issue-number>-<slug>.md` and record the purpose, the ch
 - [449-decimal-patterns.md](449-decimal-patterns.md): the decimal digit limits live in shared/contract.ts instead of 14 copies
 - [502-kit-line-chart.md](502-kit-line-chart.md): the monthly trend draws with the design-system LineChart instead of recharts
 - [504-kit-data-table.md](504-kit-data-table.md): the net worth history table uses the design-system DataTable (sort, paging)
+- [383-remove-mock-trading-screens.md](383-remove-mock-trading-screens.md): Mock trading page, menu item, dashboard card and KakaoTalk settings removed from the frontend

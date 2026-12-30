@@ -1,5 +1,5 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ChartPie, FileText, Milestone, PiggyBank, TrendingUp, Wallet } from 'lucide-react';
+import { ChartPie, FileText, Milestone, PiggyBank, Wallet } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
@@ -18,10 +18,8 @@ import {
   BackupSettings,
   DashboardPage,
   GoalsPage,
-  KakaoSettings,
   LedgerPage,
   LevelPage,
-  MockTradingPage,
   PortfolioPage,
   preloadPages,
   ReportPage,
@@ -39,7 +37,6 @@ const pages = {
   ledger: '/ledger',
   portfolio: '/portfolio',
   goals: '/goals',
-  mockTrading: '/mock-trading',
   reports: '/reports',
   // #425: the long-term goal as levels Lv0 to Lv11 (central module, project-standards#1268).
   level: '/level',
@@ -56,7 +53,6 @@ const nav: NavItem[] = [
   { to: pages.portfolio, label: 'Asset portfolio', icon: ChartPie },
   { to: pages.reports, label: 'Reports', icon: FileText },
   { to: pages.goals, label: 'Goals', icon: PiggyBank },
-  { to: pages.mockTrading, label: 'Mock trading', icon: TrendingUp },
   { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
   { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
@@ -107,7 +103,7 @@ function Workspace() {
   return (
     <>
       <AppShell
-        appName="Ledger, Assets, Mock Trading"
+        appName="Ledger and Assets"
         nav={nav}
         navigation="adaptive"
         actions={<AccountActions />}
@@ -129,7 +125,6 @@ function Workspace() {
             <Route path={pages.ledger} element={<LedgerPage health={health} />} />
             <Route path={pages.portfolio} element={<PortfolioPage health={health} />} />
             <Route path={pages.goals} element={<GoalsPage health={health} />} />
-            <Route path={pages.mockTrading} element={<MockTradingPage health={health} />} />
             <Route path={pages.reports} element={<ReportsPage health={health} />} />
             <Route path={`${pages.reports}/:id`} element={<ReportPage health={health} />} />
             {/* #425 LevelPage renders its own header, so it is not wrapped in Page. */}
@@ -138,12 +133,12 @@ function Workspace() {
               path={pages.settings}
               element={
                 <Page title="Settings" health={health}>
-                  <KakaoSettings />
                   <BackupSettings />
                 </Page>
               }
             />
             <Route path={pages.share} element={<SharePage health={health} />} />
+            {/* #383 The old /mock-trading address also ends here: mock trading has its own app now. */}
             <Route path="*" element={<Navigate to={pages.dayLog} replace />} />
           </Routes>
         </Suspense>
