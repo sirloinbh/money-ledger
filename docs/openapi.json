@@ -1558,7 +1558,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelDone"
+                }
+              }
+            }
           },
           "401": {
             "description": "Sign-in required",
@@ -1619,7 +1626,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelDone"
+                }
+              }
+            }
           },
           "401": {
             "description": "Sign-in required",
@@ -1680,7 +1694,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelDone"
+                }
+              }
+            }
           },
           "401": {
             "description": "Sign-in required",
@@ -1749,7 +1770,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelDone"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -4900,7 +4928,14 @@
         "summary": "The goal, its metrics, the current plan, results, ladder with computed status, plan changes, sub-goals and links",
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelView"
+                }
+              }
+            }
           },
           "401": {
             "description": "Sign-in required",
@@ -8751,7 +8786,14 @@
         },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelCreated"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -8821,7 +8863,14 @@
         "summary": "Fix the plan: version 1 from the Lv0 setup",
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelView"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -8891,7 +8940,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelView"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -8981,7 +9037,14 @@
         },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelCreated"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -9061,7 +9124,14 @@
         },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelCreated"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -9131,7 +9201,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelView"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -10096,7 +10173,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelView"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -10246,6 +10330,653 @@
         "required": [
           "error"
         ]
+      },
+      "LevelDone": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "LevelView": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "fixed": {
+            "type": "boolean"
+          },
+          "fixedOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lv0Start": {
+            "type": "string"
+          },
+          "lv1Start": {
+            "type": "string"
+          },
+          "currentLevel": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "metrics": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "curve",
+                    "hold",
+                    "milestone"
+                  ]
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "up",
+                    "down"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "roundingUnit": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "curve": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "log",
+                        "linear",
+                        "exponential",
+                        "geometric",
+                        "table"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "baseline": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "final": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "table": {
+                  "anyOf": [
+                    {
+                      "maxItems": 12,
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bandMin": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "bandMax": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "items": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "level": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "title",
+                      "level"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "label",
+                "kind",
+                "direction",
+                "unit",
+                "roundingUnit",
+                "curve",
+                "baseline",
+                "final",
+                "table",
+                "bandMin",
+                "bandMax",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "plan": {
+            "maxItems": 240,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "metricId": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "level": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "start": {
+                  "type": "string"
+                },
+                "end": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "items": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "level": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "title",
+                      "level"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "metricId",
+                "level",
+                "start",
+                "end",
+                "target",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "results": {
+            "maxItems": 100000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "metricId": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "level": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "value": {
+                  "type": "number"
+                },
+                "itemKey": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "measuredOn": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "metricId",
+                "level",
+                "value",
+                "itemKey",
+                "measuredOn"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ladder": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "start": {
+                  "type": "string"
+                },
+                "end": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "met",
+                        "partial",
+                        "missed"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "late": {
+                  "type": "boolean"
+                },
+                "metrics": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "metricId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "target": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "actual": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "rate": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "over",
+                              "met",
+                              "partial",
+                              "missed"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "measuredOn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "metricId",
+                      "target",
+                      "actual",
+                      "rate",
+                      "status",
+                      "measuredOn"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "level",
+                "start",
+                "end",
+                "rate",
+                "status",
+                "late",
+                "metrics"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "revisions": {
+            "maxItems": 100000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "metricId": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "level": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "field": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "metricId",
+                "level",
+                "field",
+                "from",
+                "to",
+                "reason",
+                "date"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "subGoals": {
+            "maxItems": 100000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "level": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "block": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                },
+                "deadline": {
+                  "type": "string"
+                },
+                "metricId": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "target": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "actual": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "done": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "over",
+                        "met",
+                        "partial",
+                        "missed"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "level",
+                "block",
+                "title",
+                "startDate",
+                "deadline",
+                "metricId",
+                "target",
+                "actual",
+                "done",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "links": {
+            "maxItems": 100000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "level": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "targetProject": {
+                  "type": "string"
+                },
+                "targetLevel": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "prerequisite",
+                    "related"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "level",
+                "targetProject",
+                "targetLevel",
+                "kind",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "today",
+          "fixed",
+          "fixedOn",
+          "lv0Start",
+          "lv1Start",
+          "currentLevel",
+          "version",
+          "metrics",
+          "plan",
+          "results",
+          "ladder",
+          "revisions",
+          "subGoals",
+          "links"
+        ],
+        "additionalProperties": false
       },
       "Settings": {
         "type": "object",
@@ -11116,6 +11847,20 @@
           "kind",
           "label"
         ]
+      },
+      "LevelCreated": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
       },
       "LevelReplan": {
         "type": "object",
