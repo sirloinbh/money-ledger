@@ -1,7 +1,7 @@
 {
-  "name": "Ledger, Assets, Mock Trading",
+  "name": "Ledger and Assets",
   "short_name": "Money Ledger",
-  "description": "Track income, spending, and assets, and practice investing with mock trades.",
+  "description": "Track income, spending, and assets.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",
