@@ -92,16 +92,13 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     await runMigration(pool, '009_prices.sql');
     await runMigration(pool, '012_krx_listing.sql');
     await runMigration(pool, '024_price_fetch_not_found.sql');
-    // The daily fetch also covers US securities linked to portfolio assets (#47) and held in the mock
-    // account (#53).
+    // The daily fetch also covers US securities linked to portfolio assets (#47).
     for (const file of [
       '004_portfolio_assets.sql',
       '007_depreciable_assets.sql',
       '010_prepaid_assets.sql',
       '013_asset_trades.sql',
       '016_asset_valuation.sql',
-      '005_mock_accounts.sql',
-      '015_mock_orders.sql',
     ]) {
       await runMigration(pool, file);
     }
@@ -347,39 +344,6 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       // The server was off at 12:00 and starts at 20:00: it fetches once.
       assert.equal(await due('2026-11-11T11:00:00Z'), true);
       assert.equal(await due('2026-11-11T12:00:00Z'), false);
-    },
-  );
-
-  await t.test(
-    'each run of the daily fetch calls the after-fetch step; its failure is logged apart (#54)',
-    async () => {
-      await reset();
-      const runs: string[] = [];
-      const logged: Record<string, unknown>[] = [];
-      const log = (event: Record<string, unknown>) => logged.push(event);
-      assert.equal(
-        await runIfDue(pool, counted().sources, noon, log, (now) => {
-          runs.push(now.toISOString());
-          return Promise.reject(new Error('snapshot failed'));
-        }),
-        true,
-      );
-      assert.deepEqual(runs, [noon.toISOString()]);
-      assert.ok(
-        logged.some(
-          (event) =>
-            event['event'] === 'price_after_fetch_error' && event['message'] === 'snapshot failed',
-        ),
-      );
-      // The fetch itself still counts as done for today.
-      assert.equal(
-        await runIfDue(pool, counted().sources, at('2026-11-09T04:00:00Z'), log, () => {
-          runs.push('again');
-          return Promise.resolve();
-        }),
-        false,
-      );
-      assert.equal(runs.length, 1);
     },
   );
 
@@ -940,33 +904,6 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     assert.ok(logged.some((event) => event['event'] === 'price_fetch_limited'));
   });
 
-  await t.test('US securities the open mock account holds stay on the daily fetch', async () => {
-    await reset();
-    await runDailyFetch(pool, counted().sources, noon, quiet);
-    // Earlier tests in this database may have left an open account; only one can be open.
-    await pool.query('UPDATE mock_accounts SET closed_at = now() WHERE closed_at IS NULL');
-    const closed = await pool.query<{ id: string }>(
-      `INSERT INTO mock_accounts (initial_cash_krw, cash_krw, created_at, closed_at)
-       VALUES (10000000, 0, now(), now()) RETURNING id`,
-    );
-    const open = await pool.query<{ id: string }>(
-      'INSERT INTO mock_accounts (initial_cash_krw, cash_krw) VALUES (10000000, 0) RETURNING id',
-    );
-    await pool.query(
-      `INSERT INTO mock_holdings (account_id, security_id, quantity, cost_krw)
-       SELECT $1::bigint, id, 1, 300000 FROM securities WHERE symbol = 'AAPL'
-       UNION ALL SELECT $2::bigint, id, 1, 600000 FROM securities WHERE symbol = 'MSFT'`,
-      [must(open.rows[0]).id, must(closed.rows[0]).id],
-    );
-    const { sources, calls } = counted();
-    await runDailyFetch(pool, sources, at('2026-11-10T03:00:00Z'), quiet);
-    // AAPL is held by the open account and never opened; MSFT only by a closed one.
-    assert.deepEqual(
-      calls.closes.map((call) => call.split(' ')[0]),
-      ['AAPL'],
-    );
-  });
-
   await t.test(
     'the weekly US list marks tickers that left it inactive and hides them from search',
     async () => {
@@ -1060,17 +997,7 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       await reset();
       const { sources, calls } = counted();
       let clock = noon;
-      const runs: string[] = [];
-      const queue = priceQueue(
-        pool,
-        sources,
-        quiet,
-        (now) => {
-          runs.push(now.toISOString());
-          return Promise.resolve();
-        },
-        () => clock,
-      );
+      const queue = priceQueue(pool, sources, quiet, () => clock);
       assert.equal(queue.name, 'daily-prices');
       assert.equal(queue.policy, 'singleton'); // one run at a time, also across servers
       assert.equal(queue.schedule, '0 12-18 * * *');
@@ -1084,7 +1011,6 @@ test('shared price store against the real database', { skip: !url }, async (t) =
       const fetched = calls.fx.length;
       await queue.handler({}, info); // a duplicate job (start-up job plus the cron) does nothing
       assert.equal(calls.fx.length, fetched);
-      assert.deepEqual(runs, [noon.toISOString()]); // the after-fetch step ran once
     },
   );
 

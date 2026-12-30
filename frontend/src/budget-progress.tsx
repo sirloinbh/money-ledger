@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 
 import { MAX_WON_TEXT } from '../../shared/contract';
 import { BudgetBullet } from './budget-bullet';
+import { type Budget, type Budgets, overspent, shownName } from './budget-model';
 import { CategoryEntriesLink } from './category-entries-link';
 import { categoryLabel } from './category-label';
 import { Button } from './components/ui/button';
@@ -27,23 +28,6 @@ import { monthLabel } from './trend-series';
 // months after it that have none of their own. 0 or an empty field means no budget ("Not set").
 // #61 The budget is also the overspending line (decided 2026-11-16): spending equal to it already counts. The
 // server says which (`status`), and the spending review lists the categories that reached or passed it.
-
-type Budget = {
-  categoryId: number;
-  name: string;
-  hidden: boolean;
-  spent: number;
-  budget: number | null;
-  /** The month the budget was saved for: this month, or an earlier one it carries on from. */
-  budgetMonth: string | null;
-  remaining: number | null;
-  over: number | null;
-  /** Spent as a percentage of the budget with one decimal, from the server: "112.5". */
-  percent: string | null;
-  /** From the server: reached (exactly the budget) and over are overspending. */
-  status: 'unset' | 'within' | 'reached' | 'over';
-};
-type Budgets = { month: string; budgets: Budget[] };
 
 /**
  * Digits, optionally with commas as thousands separators only ("1,00" is refused) → whole won; empty is 0 (no
@@ -341,10 +325,6 @@ function BudgetRow({
     </>
   );
 }
-
-const shownName = (budget: Budget) =>
-  budget.hidden ? `${categoryLabel(budget.name)} (hidden)` : categoryLabel(budget.name);
-const overspent = (budget: Budget) => budget.status === 'reached' || budget.status === 'over';
 
 /** #61 The categories that reached or passed their budget this month, each with the reason in words. */
 function SpendingReview({

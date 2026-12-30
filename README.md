@@ -20,10 +20,9 @@ The app runs at `money-ledger.<root domain>` behind the shared owner-only sign-i
 - **Fixed costs and recurring**: fixed costs, recurring-entry suggestions, loans, savings, and prepaid balances.
 - **Tax**: card deduction tracking, payslips, and a year-end view.
 - **Asset portfolio**: assets with allocation and net-worth history, investment income, and valuation in KRW at the latest stored closing price and exchange rate (KRW and USD).
-- **Goals and budgets**: savings goals with a target amount and date, and budget progress by category.
+- **Goals and budgets**: savings goals with a target amount and date, budget progress by category, and a banner when a category reaches its budget.
 - **Reports and dashboard**: day log, monthly summary and trend, category share, and saved reports.
 - **Support programs**: a list of public support programs with reminders.
-- **KakaoTalk summaries**: a daily summary and alerts sent to me through KakaoTalk.
 - **Backup** and read tools for shared-ai: entries and a daily summary can be asked about through the shared AI service.
 
 ## Architecture

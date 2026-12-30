@@ -168,13 +168,13 @@ test(
     });
 
     // #570 The single-owner routes, and the Level tables in the backup file.
-    await t.test('only the owner reaches KakaoTalk, Level and restore', async () => {
+    await t.test('only the owner reaches Level and restore', async () => {
       await withApi(
         rolePool,
         async (call) => {
           const as = (user: string) => ({ 'x-test-user': user });
           for (const [path, method] of [
-            ['/api/Kakao/connection', 'GET'],
+            ['/api/Level', 'GET'],
             ['/api/level', 'GET'],
             ['/api/backup/restore', 'POST'],
           ] as const) {

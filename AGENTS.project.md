@@ -1,4 +1,4 @@
-# Household ledger, assets, and mock investing: project-specific instructions
+# Household ledger and assets: project-specific instructions
 
 This file holds rules that apply only to money-ledger. The shared instructions are in [AGENTS.md](AGENTS.md), which becomes a centrally managed file after the central standards sync (`sirloinbh/project-standards`). If the two files differ, this file wins.
 
@@ -32,6 +32,6 @@ On top of the amount rules in the central `docs/conventions/domain.md` (whole wo
 - A trade row stores the quantity, the unit price, `currency`, the exchange rate (`fx_rate`), and the KRW trade amount (`amount_krw bigint NOT NULL`). The exchange rate is `NULL` for KRW, and for USD the trading-day exchange rate must be set (`CHECK ((currency = 'KRW') = (fx_rate IS NULL))`). Even if the exchange rate changes later, the KRW amount of the trade record does not change.
 - The KRW trade amount is computed once, when it is stored: `amount_krw = round(quantity × unit price × coalesce(fx_rate, 1))`. Do not round an intermediate result such as the foreign currency total first.
 - The foreign currency trade total is not stored; compute it when needed as `quantity × unit price`. A value to show on screen is produced in SQL as `round(quantity × unit price, 2)` (cents) and sent. Do not round on screen with `Number(...).toFixed()`.
-- Valuation (current value) is converted to KRW at the latest exchange rate at query time: `round(quantity × current price × latest exchange rate)`. The price and exchange rate sources and the update cycle follow [docs/price-source.md](docs/price-source.md) (#36): use the closing price fetched once a day and the Korea Eximbank basic rate. The trading-day exchange rate of a mock order is the latest basic rate stored at order time.
+- Valuation (current value) is converted to KRW at the latest exchange rate at query time: `round(quantity × current price × latest exchange rate)`. The price and exchange rate sources and the update cycle follow [docs/price-source.md](docs/price-source.md) (#36): use the closing price fetched once a day and the Korea Eximbank basic rate.
 - Rounding uses PostgreSQL `round(numeric)`, which rounds 0.5 away from zero (`round(2.5) = 3`, `round(-2.5) = -3`). All operands must be `numeric`. If `double precision` gets mixed in, it switches to round-half-to-even. Do not substitute JS `Math.round`, which turns -2.5 into -2.
 - Totals add up KRW-converted amounts. Do not add foreign amounts of different currencies as they are.

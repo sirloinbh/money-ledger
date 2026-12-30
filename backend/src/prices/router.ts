@@ -13,7 +13,7 @@ import {
 import type { PriceSources } from './sources.js';
 import { trackedDays, trackedUsLimit, trackingRoom, trackOpened } from './store.js';
 
-// #51 Security search and quote API, shared by mock trading and the portfolio (#47).
+// #51 Security search and quote API, used by the portfolio (#47).
 // Search reads the DB only. US securities are found by ticker; a US name is saved when the detail is first
 // opened and is searchable from then on (2026-11-08 decision). Opening a US security that is not on the
 // daily fetch fetches its recent closes right away (docs/price-source.md). Since #98 the GET is read-only and

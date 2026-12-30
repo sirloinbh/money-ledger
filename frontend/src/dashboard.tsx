@@ -2,6 +2,7 @@ import { type QueryKey, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
+import { BudgetBanner } from './budget-banner';
 import { BentoGrid, BentoItem } from './components/dashboard/grids';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
@@ -75,6 +76,7 @@ export function DashboardPage({ health }: { health: Health }) {
     setParams(next === 'summary' ? {} : { view: next }, { replace: true });
   return (
     <Page title="Dashboard" health={health}>
+      <BudgetBanner linked />
       <SegmentedControl
         label="Dashboard view"
         options={views}

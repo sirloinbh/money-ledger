@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router';
 
+import { BudgetBanner } from './budget-banner';
 import { BudgetProgress } from './budget-progress';
 import { CardDeductionEstimate } from './card-deduction';
 import { CategoryManager } from './categories';
@@ -38,6 +39,7 @@ export function LedgerPage({ health }: { health: Health }) {
     );
   return (
     <Page title="Ledger" health={health}>
+      <BudgetBanner />
       <SegmentedControl
         label="Ledger tab"
         options={ledgerTabs}

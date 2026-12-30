@@ -57,20 +57,20 @@ test(
       rolePool,
       async (call) => {
         assert.equal((await call('/api/me/summary')).status, 401, 'no session, no summary');
-        const created = await call('/api/mock/accounts', {
+        const created = await call('/api/goals', {
           method: 'POST',
           headers: as('user-a'),
-          body: { initialCashKrw: 20_000_000 },
+          body: { name: 'Trip', targetAmount: 20_000_000, source: 'surplus' },
         });
         assert.equal(created.status, 201);
 
         const a = await call('/api/me/summary', { headers: as('user-a') });
         assert.equal(a.status, 200);
         assert.equal(a.data['app'], 'money-ledger');
-        assert.equal(count(a.data, 'mock_accounts'), 1);
+        assert.equal(count(a.data, 'savings_goals'), 1);
         const b = await call('/api/me/summary', { headers: as('user-b') });
         assert.equal(b.status, 200);
-        assert.equal(count(b.data, 'mock_accounts'), 0, 'user B counts none of user A’s rows');
+        assert.equal(count(b.data, 'savings_goals'), 0, 'user B counts none of user A’s rows');
         assert.equal(JSON.stringify(a.data).includes('20000000'), false, 'no row content');
 
         assert.equal((await call('/internal/users/user-a/summary')).status, 401);
@@ -82,11 +82,11 @@ test(
           headers: { authorization: 'Bearer service-secret' },
         });
         assert.equal(service.status, 200);
-        assert.equal(count(service.data, 'mock_accounts'), 1);
+        assert.equal(count(service.data, 'savings_goals'), 1);
         const other = await call('/internal/users/user-b/summary', {
           headers: { authorization: 'Bearer service-secret' },
         });
-        assert.equal(count(other.data, 'mock_accounts'), 0);
+        assert.equal(count(other.data, 'savings_goals'), 0);
       },
       { auth: asHeader, meSummaryToken: 'service-secret' },
     );

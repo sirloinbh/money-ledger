@@ -1,4 +1,4 @@
-# Household ledger, assets, and mock investing: PostgreSQL
+# Household ledger and assets: PostgreSQL
 
 PostgreSQL 17. The only source of the migrations is `migrations/NNN_<description>.sql`.
 

@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 
 import type { JobQueue } from '../standard/jobs.js';
 import type { PriceLog } from './fetch.js';
-import { type AfterFetch, runIfDue } from './scheduler.js';
+import { runIfDue } from './scheduler.js';
 import type { PriceSources } from './sources.js';
 
 export const PRICE_QUEUE = 'daily-prices';
@@ -17,7 +17,6 @@ export function priceQueue(
   pool: Pool,
   sources: PriceSources,
   log: PriceLog,
-  afterFetch?: AfterFetch,
   now: () => Date = () => new Date(),
   heldByPeople?: () => Promise<number[]>,
 ): JobQueue {
@@ -27,7 +26,7 @@ export function priceQueue(
     retryLimit: 0,
     schedule: '0 12-18 * * *',
     handler: async () => {
-      await runIfDue(pool, sources, now(), log, afterFetch, heldByPeople);
+      await runIfDue(pool, sources, now(), log, heldByPeople);
     },
   };
 }

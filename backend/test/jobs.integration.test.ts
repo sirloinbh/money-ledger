@@ -23,14 +23,12 @@ test(
   async () => {
     const pool = new Pool({ connectionString: url });
     const logged: Record<string, unknown>[] = [];
-    const ran: Date[] = [];
+    const ran: unknown[] = [];
     const queue = priceQueue(
       pool,
       fakeSources(),
-      () => undefined,
-      (now) => {
-        ran.push(now);
-        return Promise.resolve();
+      (event) => {
+        if (event['event'] === 'price_fetch_run') ran.push(event);
       },
       () => new Date('2026-11-09T03:00:00Z'), // 12:00 in Seoul: due
     );

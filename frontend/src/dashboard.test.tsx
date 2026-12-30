@@ -49,6 +49,7 @@ const normal = (): Record<string, Answer> => ({
         };
       }),
     }),
+  'GET /api/ledger/budgets?month=2026-11': () => json({ month: '2026-11', budgets: [] }),
   'POST /api/ledger/fixed-costs/generate': () => json({ added: 0 }),
   'POST /api/reports/generate': () => json({ created: [] }),
   'GET /api/reports': () => json({ reports: [] }),
@@ -159,6 +160,7 @@ test('the month is Seoul time: 15:30 UTC on Nov 30 is already December', async (
   answers['GET /api/ledger/summary?month=2026-12'] = must(
     answers['GET /api/ledger/summary?month=2026-11'],
   );
+  answers['GET /api/ledger/budgets?month=2026-12'] = () => json({ month: '2026-12', budgets: [] });
   answers['GET /api/ledger/periods?from=2026-12-01&unit=day&count=31'] = () =>
     json({ unit: 'day', periods: [] });
   show();
@@ -166,6 +168,29 @@ test('the month is Seoul time: 15:30 UTC on Nov 30 is already December', async (
   expect(within(ledger).getByText('Income and spending in December 2026')).toBeInTheDocument();
   expect(await within(ledger).findByText('₩3,000,000')).toBeInTheDocument();
   expect(within(ledger).getByRole('link')).toHaveAttribute('href', '/ledger?month=2026-12');
+});
+
+test('a budget that is passed shows a banner with a link to the budgets (#384)', async () => {
+  answers['GET /api/ledger/budgets?month=2026-11'] = () =>
+    json({
+      month: '2026-11',
+      budgets: [
+        {
+          categoryId: 1,
+          name: 'Food',
+          hidden: false,
+          over: 5000,
+          percent: '105.0',
+          status: 'over',
+        },
+      ],
+    });
+  show();
+  const link = await screen.findByRole('link', { name: 'See the budgets' });
+  expect(link).toHaveAttribute('href', '/ledger?month=2026-11');
+  expect(link.closest('[role=alert]')).toHaveTextContent(
+    'Food is ₩5,000 over its budget (105.0%).',
+  );
 });
 
 test('new spending reports are announced with links until they are opened (#62)', async () => {

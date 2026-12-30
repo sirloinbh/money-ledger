@@ -14,9 +14,6 @@ import { getState, markAttempt, markChecked, stateSources } from './store.js';
 const firstHour = 12;
 const lastRetryHour = 18;
 
-/** Called after each run of the daily fetch, with the run's time (#54: the mock account's daily value). */
-export type AfterFetch = (now: Date) => Promise<void>;
-
 /** Held for a whole run, so the due check and the run cannot interleave with another caller's (#193). */
 const runLock = "hashtext('daily_price_fetch')";
 
@@ -30,7 +27,6 @@ export async function runIfDue(
   sources: PriceSources,
   now: Date,
   log: PriceLog,
-  afterFetch?: AfterFetch,
   heldByPeople?: () => Promise<number[]>,
 ) {
   const lock = await pool.connect();
@@ -41,7 +37,7 @@ export async function runIfDue(
     );
     if (!onlyRow(rows).locked) return false;
     try {
-      return await runLocked(pool, sources, now, log, afterFetch, heldByPeople);
+      return await runLocked(pool, sources, now, log, heldByPeople);
     } finally {
       try {
         await lock.query(`SELECT pg_advisory_unlock(${runLock})`);
@@ -61,7 +57,6 @@ async function runLocked(
   sources: PriceSources,
   now: Date,
   log: PriceLog,
-  afterFetch?: AfterFetch,
   heldByPeople?: () => Promise<number[]>,
 ) {
   const today = serviceDate(now);
@@ -78,12 +73,5 @@ async function runLocked(
   const { complete } = await runDailyFetch(pool, sources, now, log, heldByPeople);
   if (complete) await markChecked(pool, stateSources.job, 'all', today, now);
   log({ event: 'price_fetch_run', today, complete });
-  // A failure here is logged on its own and does not count as a failed fetch.
-  await afterFetch?.(now).catch((error: unknown) =>
-    log({
-      event: 'price_after_fetch_error',
-      message: error instanceof Error ? error.message : String(error),
-    }),
-  );
   return true;
 }

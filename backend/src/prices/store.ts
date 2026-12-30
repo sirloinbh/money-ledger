@@ -278,8 +278,8 @@ export const trackedDays = 30;
 export type UsSecurity = { id: number; symbol: string; name: string | null };
 
 /**
- * US securities the daily fetch covers: the ones opened in the last 30 days (#51), the ones a portfolio asset
- * holding a quantity is linked to (#47), and the ones the open mock trading account holds (#53).
+ * US securities the daily fetch covers: the ones opened in the last 30 days (#51) and the ones a portfolio
+ * asset holding a quantity is linked to (#47).
  */
 export async function trackedUsSecurities(
   db: Db,
@@ -296,13 +296,11 @@ export async function trackedUsSecurities(
   return rows.map((row) => ({ id: row.id, symbol: row.symbol, name: row.name }));
 }
 
-/** The US security ids the current person holds: portfolio assets with a quantity and the open mock account's holdings. */
+/** The US security ids the current person holds: portfolio assets with a quantity. */
 export async function heldUsSecurityIds(db: Db): Promise<number[]> {
   const { rows } = await db.query<{ id: number }>(
-    `SELECT s.id FROM securities s WHERE s.currency = 'USD' AND (
-       s.id IN (SELECT security_id FROM portfolio_assets WHERE security_id IS NOT NULL AND quantity IS NOT NULL)
-       OR EXISTS (SELECT 1 FROM mock_holdings h JOIN mock_accounts a ON a.id = h.account_id
-                  WHERE h.security_id = s.id AND a.closed_at IS NULL))`,
+    `SELECT s.id FROM securities s WHERE s.currency = 'USD'
+       AND s.id IN (SELECT security_id FROM portfolio_assets WHERE security_id IS NOT NULL AND quantity IS NOT NULL)`,
   );
   return rows.map((row) => row.id);
 }
@@ -311,8 +309,6 @@ export async function heldUsSecurityIds(db: Db): Promise<number[]> {
 const trackedUs = `s.currency = 'USD' AND (
   s.viewed_at > $1::timestamptz - make_interval(days => $2)
   OR s.id IN (SELECT security_id FROM portfolio_assets WHERE security_id IS NOT NULL AND quantity IS NOT NULL)
-  OR EXISTS (SELECT 1 FROM mock_holdings h JOIN mock_accounts a ON a.id = h.account_id
-             WHERE h.security_id = s.id AND a.closed_at IS NULL)
 )`;
 
 /**

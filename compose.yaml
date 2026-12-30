@@ -39,10 +39,6 @@ services:
       # off pauses the background jobs from the server .env (PRICE_JOBS is the old switch); send only queues them.
       PRICE_JOBS: ${PRICE_JOBS:-}
       JOBS_MODE: ${JOBS_MODE:-}
-      # Live Korean prices (#305) and the Bank of Korea base rate (#294). If empty, that feature says it is not set up.
-      KIS_APP_KEY: ${KIS_APP_KEY:-}
-      KIS_APP_SECRET: ${KIS_APP_SECRET:-}
-      ECOS_API_KEY: ${ECOS_API_KEY:-}
       # Gov24 support program lookup (#433).
       DATA_GO_KR_SERVICE_KEY: ${DATA_GO_KR_SERVICE_KEY:-}
       # Receipt photos (#300). The AWS pair may only read and write the photo bucket; the S3 client reads it by these names.
@@ -50,32 +46,15 @@ services:
       AWS_REGION: ${AWS_REGION:-ap-northeast-2}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-}
-      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-}
-      NEWS_SOURCE: ${NEWS_SOURCE:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      PICK_MODEL: ${PICK_MODEL:-}
-      PICK_SOURCE: ${PICK_SOURCE:-}
       # #149: the shared sign-in (sirloinbh/shared-auth) checks each /api session on its network.
       AUTH_INTERNAL_URL: ${AUTH_INTERNAL_URL:-http://shared-auth-api:3110}
       # shared-ai's public key; /internal/tools is served only when it is set (project-standards#711).
       AI_TOOLS_PUBLIC_KEY: ${AI_TOOLS_PUBLIC_KEY:-}
-      # The shared-auth user id of the owner (#444): the jobs and the Kakao skill act for this user, and while the database role skips row-level security only this user may use the API.
+      # The shared-auth user id of the owner (#444): while the database role skips row-level security only this user may use the API.
       OWNER_USER_ID: ${OWNER_USER_ID:-}
       # shared-auth's token for GET /internal/users/:id/summary (#1600); empty: only the signed-in /api/me/summary exists.
       ME_SUMMARY_TOKEN: ${ME_SUMMARY_TOKEN:-}
-      # KakaoTalk "send to me" (#311). Without the key, the redirect URI and the token key the card says it is not set up.
-      KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
-      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
-      KAKAO_REDIRECT_URI: ${KAKAO_REDIRECT_URI:-}
-      KAKAO_TOKEN_KEY: ${KAKAO_TOKEN_KEY:-}
-      KAKAO_APP_URL: ${KAKAO_APP_URL:-}
-      # Kakao chatbot webhook (#312, #314). Both empty: POST /kakao/skill refuses every request (fail closed).
-      KAKAO_SKILL_SECRET: ${KAKAO_SKILL_SECRET:-}
-      KAKAO_ALLOWED_USER_IDS: ${KAKAO_ALLOWED_USER_IDS:-}
-    # Loopback only, never 0.0.0.0 (#314): the shared host nginx's Kakao origin block (port 8443) proxies
-    # POST /kakao/skill straight to this port, so that request never passes the web nginx. Everything under /api/
-    # still goes through web. The app's own exact-path, rate-limit, secret and allowlist checks apply.
+    # Loopback only, never 0.0.0.0: everything under /api/ goes through web.
     ports: ['127.0.0.1:${API_PORT:-3105}:3105']
     networks:
       default: {}

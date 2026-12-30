@@ -4,9 +4,7 @@
 import { z } from 'zod/v4';
 
 import * as backup from './backup.js';
-import * as benchmark from './benchmark.js';
 import * as goals from './goals.js';
-import * as kakao from './kakao/router.js';
 import * as budgets from './ledger/budgets.js';
 import * as cardDeduction from './ledger/card-deduction.js';
 import * as cardImport from './ledger/card-import.js';
@@ -26,12 +24,6 @@ import * as support from './ledger/support.js';
 import * as supportPrograms from './ledger/support-programs.js';
 import * as supportReminders from './ledger/support-reminders.js';
 import * as trend from './ledger/trend.js';
-import * as accountsModule from './mock/accounts.js';
-import * as longHold from './mock/long-hold.js';
-import * as orders from './mock/orders.js';
-import * as positions from './mock/positions.js';
-import * as news from './news/router.js';
-import * as picks from './picks/router.js';
 import * as assetsModule from './portfolio/asset-schema.js';
 import * as income from './portfolio/income.js';
 import * as netWorth from './portfolio/net-worth.js';
@@ -41,7 +33,6 @@ import { searchQuery } from './search.js';
 import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
-const accounts = '/api/mock/accounts';
 const assets = '/api/portfolio/assets';
 
 // The create routes below take this optional header (#446): a repeated key answers with the first result (422 for another body, 409 while the first request runs).
@@ -92,21 +83,6 @@ const table: Record<string, Operation> = {
     // 503 also when background jobs are off, still starting, or failed to start (#178).
     status: [200],
   },
-  'GET /api/kakao/status': { summary: 'Get whether KakaoTalk is connected', status: [200] },
-  'POST /api/kakao/connect': {
-    summary: 'Start the Kakao Login and get the URL to open',
-    status: [200, 503],
-  },
-  'GET /api/kakao/callback': {
-    summary: 'Finish the Kakao Login and send the browser back to Settings',
-    query: kakao.callbackQuery,
-    status: [302, 400],
-  },
-  'POST /api/kakao/test': {
-    summary: 'Send a test message to my KakaoTalk',
-    status: [200, 409, 502, 503],
-  },
-  'DELETE /api/kakao/connection': { summary: 'Disconnect KakaoTalk', status: [204] },
   'GET /api/ledger/entries/csv': {
     summary: 'Export the filtered entries as a CSV file',
     query: entries.listQuery,
@@ -521,113 +497,6 @@ const table: Record<string, Operation> = {
   'POST /api/portfolio/net-worth': {
     summary: 'Save the net worth snapshot of today',
     status: [200, 422],
-  },
-  [`GET ${accounts}/:accountId/orders`]: {
-    summary: 'List the orders of a mock trading account, newest first, a page at a time',
-    query: orders.historyQuery,
-    status: [200, 400, 404],
-  },
-  [`GET ${accounts}/:accountId/orders/journal`]: {
-    summary: 'List mock orders with their notes and the result so far, newest first (#293)',
-    query: orders.journalQuery,
-    status: [200, 400, 404],
-  },
-  [`PATCH ${accounts}/:accountId/orders/:id/notes`]: {
-    summary: 'Write or change the note and the review note of a mock order (#293)',
-    body: ['MockOrderNotesBody', orders.noteBody],
-    status: [200, 400, 404],
-  },
-  [`GET ${accounts}/:accountId/orders/preview`]: {
-    summary: 'Preview the fill of a mock order',
-    query: orders.previewQuery,
-    // 409: the account was already reset (closed).
-    status: [200, 400, 404, 409],
-  },
-  [`POST ${accounts}/:accountId/orders`]: {
-    summary:
-      'Place a mock order; 201 for a new order, 200 when the same request key was already filled',
-    body: ['MockOrderBody', orders.orderBody],
-    status: [201, 400, 404, 409],
-  },
-  [`GET ${accounts}/:accountId/holdings`]: {
-    summary: 'Get the holdings and the value of a mock trading account',
-    status: [200, 400, 404],
-  },
-  [`GET ${accounts}/:accountId/snapshots`]: {
-    summary: 'List the daily value snapshots of a mock trading account',
-    status: [200, 400, 404],
-  },
-  [`GET ${accounts}/:accountId/return`]: {
-    summary: 'Get the time-weighted return of a mock trading account for a period',
-    query: benchmark.returnQuery,
-    status: [200, 400, 404],
-  },
-  'GET /api/mock/quotes/:securityId': {
-    summary:
-      'Get the live price and 10-level order book of an active Korean security (503 when live prices are not set up, 409 when the market is closed)',
-    status: [200, 400, 404, 409, 429, 502, 503],
-  },
-  [`GET ${accounts}/:accountId/positions`]: {
-    summary: 'List the open positions of a mock trading account and the latest closed ones',
-    status: [200, 400, 404],
-  },
-  [`GET ${accounts}/:accountId/positions/preview`]: {
-    summary:
-      'Preview an all-in buy at the best ask (503 when live prices are not set up, 409 when the market is closed)',
-    query: positions.previewQuery,
-    status: [200, 400, 404, 409, 429, 502, 503],
-  },
-  [`POST ${accounts}/:accountId/positions`]: {
-    summary:
-      'Buy all-in at the best ask; 201 for a new position, 200 when the same request key was already filled',
-    body: ['MockAllInBody', positions.buyBody],
-    status: [200, 201, 400, 404, 409, 429, 502, 503],
-  },
-  'POST /api/mock/positions/:id/strategy': {
-    summary: 'Choose day trade or long hold for an open position that is still undecided',
-    body: ['MockStrategyBody', positions.strategyBody],
-    status: [200, 400, 404, 409],
-  },
-  [`GET ${accounts}/:accountId/next-day-questions`]: {
-    summary: "List today's keep-or-sell questions of the long holds of a mock trading account",
-    status: [200, 400, 404],
-  },
-  'POST /api/mock/positions/:id/next-day': {
-    summary:
-      "Answer this morning's keep-or-sell question of a long hold (409 when already answered or closed at 15:00)",
-    body: ['MockNextDayBody', longHold.nextDayBody],
-    status: [200, 400, 404, 409],
-  },
-  [`GET ${accounts}`]: { summary: 'List the mock trading accounts', status: [200] },
-  [`POST ${accounts}`]: {
-    summary: 'Open the mock trading account',
-    body: ['MockAccountBody', accountsModule.accountBody],
-    status: [201, 400, 409],
-  },
-  [`POST ${accounts}/:id/reset`]: {
-    summary: 'Close a mock trading account and open a new one',
-    body: ['MockAccountBody', accountsModule.accountBody],
-    status: [200, 400, 404, 409],
-  },
-  'GET /api/news': {
-    summary: 'List the economy news headlines stored on a date (default today)',
-    query: news.listQuery,
-    status: [200, 400],
-  },
-  'POST /api/news/fetch': {
-    summary: 'Fetch and store the economy news headlines now',
-    // 503: no news source is configured.
-    status: [200, 503],
-  },
-  'GET /api/picks': {
-    summary: 'Get the Claude pick of a date (default today) with the news behind it',
-    query: picks.dateQuery,
-    status: [200, 400],
-  },
-  'POST /api/picks/run': {
-    summary: 'Run the daily pick now: ask Claude, store the pick and place the all-in buy',
-    // 503: no Claude client is configured.
-    status: [200, 503],
   },
   'GET /api/prices/securities': {
     summary: 'Search the securities by name or symbol',
