@@ -1,5 +1,5 @@
 {
-  "centralSha": "d42f90363a8ea6ed9b3cd518638f96e834ce81e7",
+  "centralSha": "e206a0a263d7b4e802e6ac6d81d19dd67590368e",
   "profile": "app",
   "project": "money-ledger",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "6bd6beef713c664e560d7bdc9a910ad71145a5c720a3f2285016b3e9c15dcc43",
+      "sha256": "9f144f4ec0d7738c03783a344238412ee38838fbe1b03ad6c997fc9f39312461",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".github/workflows/dependabot-auto-merge.yml": {
@@ -190,7 +190,7 @@
     },
     ".standards/check.mjs": {
       "mode": "full",
-      "sha256": "83853dfcd3d0ef560b3ee6d54591a81fe85543a508e4e75a0c2844cf4f6f88d1",
+      "sha256": "2c2d782e517052f511d84c70accc37f87dca5c30d8c32043c683ff1b5d1a817f",
       "source": "scripts/standards-check.mjs"
     },
     ".standards/ci-migrate.sh": {
@@ -386,7 +386,7 @@
     },
     "backend/src/standard/openapi.ts": {
       "mode": "full",
-      "sha256": "3b8f5544b7c9836939c9460085ae18059d155fc755d5739725208123f8e0286d",
+      "sha256": "bab945265c638d4c298bcb0dfdb36cc6ac87648a5efd60d0d843c9434c8dff73",
       "source": "templates/app/backend/src/standard/openapi.ts"
     },
     "backend/src/standard/rate-limit.ts": {
@@ -431,7 +431,7 @@
     },
     "backend/test/standard/response.ts": {
       "mode": "full",
-      "sha256": "3b24756e17cc0b715aaffb776d87d538ec131e680bdb15e94e6771a694568640",
+      "sha256": "25f0eb47bea7621e2fe9d6fca5eafed7ec46e66cd8ffed0c5f87f3d56cbb3aa9",
       "source": "templates/app/backend/test/standard/response.ts"
     },
     "backend/tsconfig.check.json": {
@@ -466,7 +466,7 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "58e8dba12973a7245167768d4abe06a9a66ec2d99e36577d348a919380ce6e1c",
+      "sha256": "442e551da8289a25d032515049d9a3661c5c61dfa73eb5e43a4b81448a44a711",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
@@ -491,7 +491,7 @@
     },
     "deploy/bootstrap-env.sh": {
       "mode": "full",
-      "sha256": "fea61970f752d136d6c9b29df260977905a39e52153be0956c09bdd2a73c6da6",
+      "sha256": "eb8385e8c12a7ff5db545cdbf5bfd7bae7fade393b3297b2eef15ad95236e721",
       "source": "templates/app/deploy/bootstrap-env.sh.tmpl"
     },
     "deploy/health.service": {
@@ -521,7 +521,7 @@
     },
     "deploy/remote-deploy.sh": {
       "mode": "full",
-      "sha256": "d8175d38cd5ba8ed078874b9103db606130a9680f4223e93f50cc47184ad6129",
+      "sha256": "0f8178f58978c3ec0e7a77e09d1e14d2d4d4da64a2cbb1eb5ff190778e97fe9f",
       "source": "templates/deploy/deploy/remote-deploy.sh.tmpl"
     },
     "deploy/report.service": {
@@ -591,7 +591,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "8f82c324aea307d6f487d32e7739611141a1b27f6fec31a2746a729f0b93e5e1",
+      "sha256": "9376d6540f759153750001ac741f668ddb7b9544d9ac6509888e96d7315597fc",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
@@ -2226,7 +2226,7 @@
     },
     "frontend/src/level/level-page.tsx": {
       "mode": "full",
-      "sha256": "2e97b7ef51baf8aea092694e3633554c911d74265358a2c5ac189b43029bfb15",
+      "sha256": "344cb1a1d83320667e1edea83ae9c97c355d6d03752878b11c243b7e47bad7a2",
       "source": "templates/query/frontend/src/level/level-page.tsx"
     },
     "frontend/src/level/level-results.tsx": {
@@ -2451,7 +2451,7 @@
     },
     "frontend/src/sign-in.tsx": {
       "mode": "full",
-      "sha256": "796215a48b5a46c23184b06035653125adfb505817dda1b1486f1aa699f9d527",
+      "sha256": "257888f5c297dfc3a016839bdda1408b0f1b3dad252c4df436adc787350ddc58",
       "source": "templates/ui/frontend/src/sign-in.tsx"
     },
     "frontend/src/test/standard-setup.ts": {
